@@ -1,11 +1,11 @@
-import { datos, MODO_PRUEBA } from './datos.js?v=16';
-import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir, oficiales } from './imagenes.js?v=16';
-import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, boletinesCaidos, problemasDeFuentes, salida, semaforo, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=16';
-import { CLASES_BANCO, DIAS_REVISION, PROVINCIAS_BANCO, conPrecio, deBanco, enIdealista, porRevisar, portalDe, portales, preciosDe, revisadoEl, ultimoCambio } from './bancos.js?v=16';
-import { FASES, FASES_BANCO, calendario, coste, parecidas, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=16';
-import { enCanarias, pintarMapa } from './mapa.js?v=16';
-import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=16';
-import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=16';
+import { datos, MODO_PRUEBA } from './datos.js?v=17';
+import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir, oficiales } from './imagenes.js?v=17';
+import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, boletinesCaidos, problemasDeFuentes, salida, semaforo, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=17';
+import { CLASES_BANCO, DIAS_REVISION, PROVINCIAS_BANCO, conPrecio, deBanco, enIdealista, porRevisar, portalDe, portales, preciosDe, revisadoEl, ultimoCambio } from './bancos.js?v=17';
+import { FASES, FASES_BANCO, calendario, coste, parecidas, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=17';
+import { enCanarias, pintarMapa } from './mapa.js?v=17';
+import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=17';
+import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=17';
 
 const DIA = 86_400_000;
 const MAX_FOTOS = 8;
@@ -28,7 +28,7 @@ const OTROS_PORTALES = [
   ['Portal de Subastas del BOE', 'https://subastas.boe.es/subastas_ava.php', 'Juzgados, Hacienda y muchos ayuntamientos. Tus alertas de este portal llegan al correo.'],
 ];
 // Organismos que no dejan leer sus subastas: en el panel van en rojo, con el motivo y su enlace.
-const NO_DEJA = 'Prohíbe la lectura automática.', CON_IA = 'Prohíbe expresamente la lectura con IA.', BLOQUEA = 'Bloquea la lectura automática.', CORTA = 'Su web corta la conexión con programas.', EN_BOE = 'Subasta en el portal del BOE y en su web no da la lista de bienes.', SIN_LISTA = 'No he encontrado una lista de subastas en su web.',
+const NO_ENTRA = 'No deja entrar al servidor que hace las lecturas. Desde tu navegador sí se abre.', NO_DEJA = 'Prohíbe la lectura automática.', CON_IA = 'Prohíbe expresamente la lectura con IA.', BLOQUEA = 'Bloquea la lectura automática.', CORTA = 'Su web corta la conexión con programas.', EN_BOE = 'Subasta en el portal del BOE y en su web no da la lista de bienes.', SIN_LISTA = 'No he encontrado una lista de subastas en su web.',
   EN_CIDO = ' Las ventas de sus ayuntamientos llegan por CIDO.', PERSONA = 'Comprueba que quien entra es una persona.';
 const SIN_ACCESO = [
   ['Portal de Subastas del BOE', 'https://subastas.boe.es/subastas_ava.php', 'Prohíbe la lectura automática y pide registro para pujar. Los números de sus subastas sí llegan por el BOE.'],
@@ -59,11 +59,19 @@ const SIN_ACCESO = [
   ['IAG Auction, vehículos del Ayuntamiento de Madrid', 'https://iagauction.com/es/lotes/vehiculos', 'Prohíbe copiar sus anuncios y pide registro para pujar.'],
   // Boletines provinciales y autonomicos: ahi anuncian sus ventas los ayuntamientos pequenos.
   ...[
+    ['Teruel', 'https://236ws.dpteruel.es/DPT/bopt.nsf', NO_ENTRA],
+    ['Alicante', 'https://sede.diputacionalicante.es/consultas-bop/', NO_ENTRA],
+    ['Asturias', 'https://miprincipado.asturias.es/bopa', NO_ENTRA],
+    ['Valladolid', 'https://bop.sede.diputaciondevalladolid.es/', NO_ENTRA],
+    ['Salamanca', 'https://sede.diputaciondesalamanca.gob.es/BOP/', NO_ENTRA],
+    ['Zaragoza', 'https://boletin.dpz.es/BOPZ/', NO_ENTRA],
+    ['Pontevedra', 'https://boppo.depo.gal/', NO_ENTRA],
+    ['Navarra', 'https://bon.navarra.es/', NO_ENTRA],
     ['Badajoz', 'https://www.dip-badajoz.es/bop/', NO_DEJA], ['Girona', 'https://ssl4.ddgi.cat/bopV1/', NO_DEJA + EN_CIDO], ['Lleida', 'https://bop.diputaciolleida.cat/', NO_DEJA + EN_CIDO], ['Tarragona', 'https://www.dipta.cat/ebop/', NO_DEJA + EN_CIDO],
     ['Málaga', 'https://www.bopmalaga.es/', NO_DEJA], ['Toledo', 'https://bop.diputoledo.es/', NO_DEJA], ['Segovia', 'https://www.dipsegovia.es/bop', NO_DEJA], ['Las Palmas', 'https://www.boplaspalmas.net/', NO_DEJA],
     ['Illes Balears', 'https://www.caib.es/eboibfront/es/', NO_DEJA],
     ['Almería', 'https://www.dipalme.org/bop', PERSONA], ['Bizkaia', 'https://www.bizkaia.eus/es/bob', PERSONA],
-    ['Jaén', 'https://bop.dipujaen.es/', 'Rechaza la conexión del servidor que hace las lecturas.'], ['La Rioja', 'https://web.larioja.org/bor-portada', 'Rechaza la conexión del servidor que hace las lecturas.'], ['Cuenca', 'https://www.dipucuenca.es/boletin', 'Rechaza la conexión del servidor que hace las lecturas.'], ['Ciudad Real', 'https://bop.dipucr.es/', 'El certificado de seguridad de su web está incompleto.'], ['Burgos', 'https://bopbur.diputaciondeburgos.es/', CORTA], ['Albacete', 'https://bop.dipualba.es/', NO_DEJA],
+    ['Jaén', 'https://bop.dipujaen.es/', NO_ENTRA], ['La Rioja', 'https://web.larioja.org/bor-portada', NO_ENTRA], ['Cuenca', 'https://www.dipucuenca.es/boletin', NO_ENTRA], ['Ciudad Real', 'https://bop.dipucr.es/', 'El certificado de seguridad de su web está incompleto.'], ['Burgos', 'https://bopbur.diputaciondeburgos.es/', CORTA], ['Albacete', 'https://bop.dipualba.es/', NO_DEJA],
     ['Extremadura', 'https://doe.juntaex.es/', CON_IA], ['Castilla-La Mancha', 'https://docm.jccm.es/', NO_DEJA], ['la Generalitat Valenciana', 'https://dogv.gva.es/es/alertas-del-diari-oficial', NO_DEJA + ' Ofrece avisos por correo si te apuntas en su web.'],
     ['Gipuzkoa', 'https://egoitza.gipuzkoa.eus/', CON_IA],
     ['Palencia', 'https://www.diputaciondepalencia.es/servicios/boletin-oficial-provincia', 'Solo publica el boletín en PDF y prohíbe que lo lea un programa.'],
@@ -1155,11 +1163,11 @@ const LEIDAS = {
 };
 /** Boletines que se leen, con su web. */
 const BOLETINES = {
-  'A Coruña': 'bop.dacoruna.gal/bopportal/', Álava: 'www.araba.eus/botha/', Alicante: 'sede.diputacionalicante.es/consultas-bop/', Asturias: 'miprincipado.asturias.es/bopa', Ávila: 'www.diputacionavila.es/boletin-oficial/',
+  'A Coruña': 'bop.dacoruna.gal/bopportal/', Álava: 'www.araba.eus/botha/', Ávila: 'www.diputacionavila.es/boletin-oficial/',
   Cáceres: 'bop.dip-caceres.es/', Cádiz: 'www.bopcadiz.es/', Cantabria: 'boc.cantabria.es/boces/', Castellón: 'bop.dipcas.es/PortalBOP/', Córdoba: 'bop.dipucordoba.es/',
   Granada: 'bop.dipgra.es/', Guadalajara: 'boletin.dguadalajara.es/boletin/', Huelva: 's2.diphuelva.es/servicios/bope_web/UltimoBop', Huesca: 'bop.dphuesca.es/', León: 'bop.dipuleon.es/', Lugo: 'www.deputacionlugo.gal/boletin-oficial-da-provincia-de-lugo',
-  Madrid: 'www.bocm.es/', Murcia: 'www.borm.es/', Navarra: 'bon.navarra.es/', Ourense: 'bop.depourense.es/', Pontevedra: 'boppo.depo.gal/', Salamanca: 'sede.diputaciondesalamanca.gob.es/BOP/', 'Santa Cruz de Tenerife': 'www.bopsantacruzdetenerife.es/',
-  Sevilla: 'bopsevilla.dipusevilla.es/', Soria: 'bop.dipsoria.es/', Teruel: '236ws.dpteruel.es/DPT/bopt.nsf', Valencia: 'bop.dival.es/', Valladolid: 'bop.sede.diputaciondevalladolid.es/', Zamora: 'www.diputaciondezamora.es/servicios/BOP/', Zaragoza: 'boletin.dpz.es/BOPZ/',
+  Madrid: 'www.bocm.es/', Murcia: 'www.borm.es/', Ourense: 'bop.depourense.es/', 'Santa Cruz de Tenerife': 'www.bopsantacruzdetenerife.es/',
+  Sevilla: 'bopsevilla.dipusevilla.es/', Soria: 'bop.dipsoria.es/', Valencia: 'bop.dival.es/', Zamora: 'www.diputaciondezamora.es/servicios/BOP/',
   Andalucía: 'www.juntadeandalucia.es/boja', Aragón: 'www.boa.aragon.es/', Canarias: 'www.gobiernodecanarias.org/boc/', 'Castilla y León': 'bocyl.jcyl.es/', Galicia: 'www.xunta.gal/diario-oficial-galicia', 'País Vasco': 'www.euskadi.eus/bopv2/datos/Ultimo.shtml',
 };
 /** Los que no contestaron la ultima vez pasan a rojo con los demas. */
