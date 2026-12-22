@@ -36,7 +36,7 @@ export function situacion(l) {
 const aMedias = (e) => e.fuente === 'boletines' && e.leidas > 0;
 /** Boletines que no contestaron en la ultima lectura: [[provincia, motivo]]. */
 export const boletinesCaidos = (errores) => (errores ?? '').split('\n').map((x) => x.match(/^(?!BOP-)([^:]+): (.+)$/)).filter(Boolean)
-  .map(([, n, m]) => [n, /403/.test(m) ? 'Rechazó la conexión en la última lectura.' : /formato/.test(m) ? 'Su página ha cambiado y hay que revisarla.' : 'No contestó en la última lectura. Se reintenta en cada una.']);
+  .map(([, n, m]) => [n, /403/.test(m) ? 'Rechazó la conexión en la última lectura.' : /faltan días/.test(m) ? 'Se lee, pero pueden faltar anuncios de los días que estuvo sin leerse.' : /formato/.test(m) ? 'Su página ha cambiado y hay que revisarla.' : 'No contestó en la última lectura. Se reintenta en cada una.']);
 
 export function problemasDeFuentes(ejecuciones, ahora = Date.now()) {
   const porFuente = new Map();

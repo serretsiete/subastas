@@ -1,12 +1,12 @@
-import { datos, MODO_PRUEBA } from './datos.js?v=19';
-import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir, oficiales } from './imagenes.js?v=19';
-import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, boletinesCaidos, problemasDeFuentes, salida, semaforo, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=19';
-import { CLASES_BANCO, DIAS_REVISION, PROVINCIAS_BANCO, conPrecio, deBanco, enIdealista, porRevisar, portalDe, portales, preciosDe, revisadoEl, ultimoCambio } from './bancos.js?v=19';
-import { FASES, FASES_BANCO, calendario, coste, parecidas, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=19';
-import { enCanarias, pintarMapa } from './mapa.js?v=19';
-import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=19';
-import { combinar, esDelPortal, leerTexto } from './rellenar.js?v=19';
-import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=19';
+import { datos, MODO_PRUEBA } from './datos.js?v=20';
+import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir, oficiales } from './imagenes.js?v=20';
+import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, boletinesCaidos, problemasDeFuentes, salida, semaforo, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=20';
+import { CLASES_BANCO, DIAS_REVISION, PROVINCIAS_BANCO, conPrecio, deBanco, enIdealista, porRevisar, portalDe, portales, preciosDe, revisadoEl, ultimoCambio } from './bancos.js?v=20';
+import { FASES, FASES_BANCO, calendario, coste, parecidas, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=20';
+import { enCanarias, pintarMapa } from './mapa.js?v=20';
+import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=20';
+import { combinar, esDelPortal, leerTexto } from './rellenar.js?v=20';
+import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=20';
 
 const DIA = 86_400_000;
 const MAX_FOTOS = 8;
@@ -81,6 +81,7 @@ const SIN_ACCESO = [
 const CORAZON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.500S3.500 15.400 3.500 9.300A4.700 4.700 0 0 1 12 6.600a4.700 4.700 0 0 1 8.500 2.700c0 6.100-8.500 11.200-8.500 11.200z"/></svg>';
 
 let subastas = [];
+let descartadas = new Set(); // identificadores, para no volver a guardarlas
 let fotos = [];
 let lecturas = [];
 let provincias = [];
@@ -1040,7 +1041,7 @@ function ficha(id) {
       const d = l.detalles ?? {}, ref = refCatastral(l);
       const sal = salida(s, l), dep = deposito(s, l), dist = distancia(l);
       const dato = (k, v) => fila(k, v || 'Sin publicar');
-      const datosLote = `${banco ? dato('Precio', eur(l.valor_subasta)) : `${dato('Puja desde', sal && eur(sal.valor))}${dato('Depósito para pujar', dep && eur(dep.valor))}${dato('Valor de subasta', eur(l.valor_subasta))}${fila('Tasación', eur(l.tasacion))}${dato('Cargas anteriores', d.cargas === 0 ? 'Ninguna' : eur(d.cargas))}`}
+      const datosLote = `${banco ? dato('Precio', eur(l.valor_subasta)) : `${dato('Puja desde', sal && eur(sal.valor))}${dato('Depósito para pujar', dep && eur(dep.valor))}${dato('Valor de subasta', eur(l.valor_subasta))}${fila('Tasación', eur(l.tasacion))}${dato('Cargas anteriores', d.cargas === 0 ? 'Ninguna' : d.cargas_minimo ? `Al menos ${eur(d.cargas)}` : eur(d.cargas))}`}
         ${fila('Modalidad', l.detalles?.modalidad)}${fila('Se vende', parteDe(l))}${l.tipo === 'sin_clasificar' ? '' : fila(l.tipo === 'vehiculo' && s.fuente === 'seg_social' ? 'Provincia que lo subasta' : 'Ubicación', nombreLugar(l))}${fila(`Distancia a ${ORIGEN.nombre}`, dist && `${dist.km} km en línea recta${dist.aprox ? ', hasta la capital de la provincia' : ''}`)}
         ${l.tipo === 'inmueble' ? `${dato('Superficie', d.superficie && `${miles(d.superficie)} m²`)}${dato('Referencia catastral', d.referencia_catastral)}` : ''}
         ${l.tipo === 'vehiculo' ? `${dato('Marca', d.marca)}${dato('Modelo', d.modelo)}${dato(d.anio_estimado ? 'Año aproximado, por la matrícula' : 'Año', d.anio)}${dato('Kilómetros', d.kilometros && miles(d.kilometros))}${dato('Combustible', d.combustible)}${dato('Matrícula', d.matricula)}${dato('Llaves', d.llaves)}${dato('Documentación', d.documentacion)}` : ''}${fila('Situación posesoria', d.posesion)}${fila('Se puede visitar', d.visitable)}${fila('Vivienda habitual', d.vivienda_habitual)}`;
@@ -1083,7 +1084,7 @@ function campoLote(l = {}, i) {
   const tipo = l.tipo ?? 'inmueble';
   const campo = (n, t, v, extra = 'type="text"') => `<label>${t}<input name="${n}" value="${esc(v)}" ${extra}></label>`;
   const num = 'type="number" min="0" step="0.01"';
-  return `<fieldset class="lote-form" data-tipo="${tipo}" data-detalles="${esc(JSON.stringify(d))}"><legend>Lote ${i + 1}</legend><div class="campos">
+  return `<fieldset class="lote-form" data-numero="${l.numero ?? i + 1}" data-tipo="${tipo}" data-detalles="${esc(JSON.stringify(d))}"><legend>Lote ${l.numero ?? i + 1}</legend><div class="campos">
     <label>Tipo<select name="tipo">${Object.entries(TIPOS).map(([k, t]) => `<option value="${k}" ${k === tipo ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
     <label class="con-clase">Clase<select name="d_subtipo">${opcionesClase(tipo, d.subtipo)}</select></label>
     <label>Provincia<select name="cod_provincia"><option value="">Sin indicar</option>${provincias.map((p) => `<option value="${p.cod}" ${p.cod === l.cod_provincia ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('')}</select></label>
@@ -1140,7 +1141,7 @@ async function guardarFormulario(form) {
       if (valor) detalles[k] = ['superficie', 'anio', 'kilometros'].includes(k) ? Number(valor) : valor;
     }
     if (detalles.anio !== JSON.parse(fs.dataset.detalles).anio) delete detalles.anio_estimado;
-    return { tipo, descripcion: c('descripcion') || null, cod_provincia: c('cod_provincia') || null, cod_municipio: c('cod_municipio') || null,
+    return { numero: Number(fs.dataset.numero), tipo, descripcion: c('descripcion') || null, cod_provincia: c('cod_provincia') || null, cod_municipio: c('cod_municipio') || null,
       valor_subasta: n(c('valor_subasta')), tasacion: n(c('tasacion')), puja_minima: n(c('puja_minima')), deposito: n(c('deposito')), detalles };
   });
   const portal = v.enlace.match(/[?&]\w+=(SUB-[A-Z]+-\d{4}-\w+)/)?.[1];
@@ -1181,21 +1182,25 @@ function entender(form) {
   const { lista, avisos } = leerTexto(texto, { municipios: [...municipios], provincias });
   if (avisos.length) return { cambios: [], motivo: avisos[0] };
   if (!lista.length) return { cambios: [], motivo: 'No encuentro datos de una subasta en este texto. Copia la página entera del portal o el correo de alerta completo.' };
-  if (s && !lista.some((x) => (x.id ?? s.id_oficial) === s.id_oficial)) return { cambios: [], motivo: `Este texto es de otra subasta (${lista[0].id}).` };
+  const suya = (x) => (x.id ?? s?.id_oficial) === s?.id_oficial;
+  if (s && !lista.some(suya)) return { cambios: [], motivo: `Este texto es de otra subasta (${lista[0].id}).` };
   if (!s && lista.some((x) => !x.id)) return { cambios: [], motivo: 'Falta el identificador de la subasta (SUB-…). Copia también la pestaña de información general.' };
-  return { cambios: lista.filter((x) => !s || (x.id ?? s.id_oficial) === s.id_oficial).map((x) => {
+  const fuera = s ? lista.filter((x) => !suya(x)) : lista.filter((x) => descartadas.has(x.id)), ids = fuera.map((x) => x.id).join(', ');
+  const nota = !fuera.length ? '' : s ? `El texto trae también datos de otra subasta (${ids}). Esos no se guardan aquí.` : `${fuera.length === 1 ? 'Hay una que descartaste y se queda' : `Hay ${fuera.length} que descartaste y se quedan`} fuera: ${ids}.`;
+  const buenas = lista.filter((x) => !fuera.includes(x));
+  if (!buenas.length) return { cambios: [], motivo: nota };
+  return { nota, cambios: buenas.map((x) => {
     const previa = s ?? subastas.find((y) => y.id_oficial === x.id) ?? null;
     return { previa, p: combinar(previa, x, [...municipios]) };
   }) };
 }
-
 function verPegado(form) {
-  const { cambios, motivo } = entender(form), nuevas = cambios.filter((c) => !c.previa).length;
+  const { cambios, motivo, nota } = entender(form), nuevas = cambios.filter((c) => !c.previa).length;
   form.querySelector('button').disabled = !cambios.length;
   document.getElementById('entendido').innerHTML = motivo ? `<p class="ambito"><strong>${esc(motivo)}</strong></p>` : !cambios.length ? '' : `
-    <h2>Se va a guardar</h2>${cambios.length > 1 ? `<p class="ambito">${plural(cambios.length - nuevas, 'subasta completada', 'subastas completadas')} y ${plural(nuevas, 'nueva', 'nuevas')}.</p>` : ''}
+    <h2>Se va a guardar</h2>${nota ? `<p class="ambito">${esc(nota)}</p>` : ''}${cambios.length > 1 ? `<p class="ambito">${plural(cambios.length - nuevas, 'subasta completada', 'subastas completadas')} y ${plural(nuevas, 'nueva', 'nuevas')}.</p>` : ''}
     <ul class="pendientes">${cambios.map(({ p }) => {
-      const [l] = p.lotes, d = l.detalles, datos = [TIPOS[l.tipo], l.cod_provincia && nombreLugar(l), ...clavesDe(l), l.valor_subasta != null && `Valor ${eur(l.valor_subasta)}`, l.deposito != null && `Depósito ${eur(l.deposito)}`, d.cargas != null && `Cargas ${eur(d.cargas)}`, p.fin && `Hasta el ${fecha(p.fin)}`];
+      const [l] = p.lotes, d = l.detalles, datos = [TIPOS[l.tipo], l.cod_provincia && nombreLugar(l), ...clavesDe(l), l.valor_subasta != null && `Valor ${eur(l.valor_subasta)}`, l.deposito != null && `Depósito ${eur(l.deposito)}`, d.cargas != null && `Cargas ${d.cargas_minimo ? 'de al menos ' : ''}${eur(d.cargas)}`, p.fin && `Hasta el ${fecha(p.fin)}`, p.estado !== 'activa' && `Estado: ${p.estado}`];
       return `<li><div><strong>${esc(p.titulo)}</strong><span>${esc(datos.filter(Boolean).join(' · '))}</span></div></li>`;
     }).join('')}</ul>`;
 }
@@ -1347,6 +1352,7 @@ async function recargar() {
   const clave = await datos.ajuste('google_maps');
   if (clave !== claveMapas) usarClaveGoogle(claveMapas = clave);
   lecturas = await datos.ejecuciones().catch(() => []); // si falla, la web sigue sirviendo
+  descartadas = new Set(await datos.descartadas());
   subastas = (await datos.listar()).map((s) => ({ ...s, seguimiento: Array.isArray(s.seguimiento) ? s.seguimiento[0] ?? null : s.seguimiento }));
 }
 
@@ -1392,7 +1398,7 @@ const acciones = {
   async clasificar(b) {
     const s = buscarSubasta(b.dataset.id);
     const { id_oficial, fuente, organismo, titulo, estado: e, publicada, inicio: i, fin, celebracion, enlace, enlace_boe } = s;
-    const lotes = [...s.lotes].sort((x, y) => x.numero - y.numero).map(({ id, subasta_id, numero, ...l }) => (l.tipo === 'sin_clasificar' ? { ...l, tipo: b.dataset.tipo } : l));
+    const lotes = [...s.lotes].sort((x, y) => x.numero - y.numero).map(({ id, subasta_id, ...l }) => (l.tipo === 'sin_clasificar' ? { ...l, tipo: b.dataset.tipo } : l));
     await datos.guardar({ id_oficial, fuente, organismo, titulo, estado: e, publicada, inicio: i, fin, celebracion, enlace, enlace_boe, lotes }, s.id);
     await recargar();
     pintarSinSaltar();
@@ -1463,10 +1469,10 @@ const acciones = {
   },
   limpiar(b) { const k = b.dataset.seccion; filtros[k] = { ...FILTRO_VACIO, orden: filtros[k].orden }; pintarSinSaltar(); },
   volver(_, e) { if (history.length > 1) { e.preventDefault(); history.back(); } },
-  'otro-lote'() { const c = document.getElementById('lotes'); c.insertAdjacentHTML('beforeend', campoLote({}, c.children.length)); },
+  'otro-lote'() { const c = document.getElementById('lotes'); c.insertAdjacentHTML('beforeend', campoLote({}, Math.max(0, ...[...c.children].map((x) => Number(x.dataset.numero))))); },
   'quitar-lote'(b) {
-    b.closest('fieldset').remove();
-    document.querySelectorAll('#lotes legend').forEach((l, i) => (l.textContent = `Lote ${i + 1}`));
+    b.closest('fieldset').remove(); // los demás conservan su número, que es el del anuncio
+
   },
   exportar() { bajar(`subastas-${new Date().toISOString().slice(0, 10)}.json`, 'application/json', JSON.stringify(subastas.map((s) => ({ ...s, fotos: fotosDe(s.id).map((f) => f.datos) })), null, 2)); },
   async sincronizar(b) {

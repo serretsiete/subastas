@@ -30,6 +30,15 @@ function conSupabase() {
         if (parte.length < 1000) return todo;
       }
     },
+    /** Identificadores de las descartadas: siguen guardadas, pero no salen en la lista. */
+    async descartadas() {
+      const todo = [];
+      for (let desde = 0; ; desde += 1000) {
+        const parte = ok(await sb.from('subastas').select('id_oficial').eq('descartada', true).order('id').range(desde, desde + 999));
+        todo.push(...parte.map((s) => s.id_oficial));
+        if (parte.length < 1000) return todo;
+      }
+    },
     async guardar(p, id) { return ok(await sb.rpc('guardar_subasta', { p, p_id: id ?? null })); },
     async seguir(subasta_id, cambios) { ok(await sb.from('seguimiento').upsert({ subasta_id, ...cambios })); },
     async descartar(id, descartada = true) { ok(await sb.from('subastas').update({ descartada }).eq('id', id)); },
@@ -75,8 +84,9 @@ function conEjemplos() {
     async salir() { localStorage.removeItem(CLAVE); filas = ejemplos(); },
     async permitido() { return true; },
     async listar() { return structuredClone(filas.filter((s) => !s.descartada)); },
+    async descartadas() { return filas.filter((s) => s.descartada).map((s) => s.id_oficial); },
     async guardar(p, id) {
-      const lotes = p.lotes.map((l, i) => ({ ...l, numero: i + 1 }));
+      const lotes = p.lotes.map((l, i) => ({ ...l, numero: l.numero ?? i + 1 }));
       if (id) Object.assign(buscar(id), p, { lotes });
       else filas.push({ ...p, lotes, id: (id = Math.max(0, ...filas.map((s) => s.id)) + 1), creada: new Date().toISOString(), seguimiento: null });
       guardarTodo();

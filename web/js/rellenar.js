@@ -115,13 +115,17 @@ function vehiculo(texto) {
 }
 
 function parteDe(t) {
-  if (/mitad indivisa|\b50 ?% (?:del? )?(?:pleno dominio|en pleno)/.test(t)) return '1/2';
-  const pct = t.match(/\b(\d{1,2}(?:,\d+)?) ?% (?:del? )?pleno dominio/);
-  if (pct) return `${pct[1]} %`;
+  if (/mitad indivisa/.test(t)) return '1/2';
+  // El numero entero con sus decimales: "100,00 %" no es "00 %".
+  const pct = t.match(/(?<![\d.,])(\d{1,3}(?:[.,]\d+)?) ?% (?:del? |en )?pleno/);
+  if (pct) {
+    const n = Number(pct[1].replace(',', '.'));
+    if (n === 50) return '1/2';
+    if (n > 0 && n < 100) return `${pct[1].replace('.', ',')} %`;
+  }
   const f = t.match(/\b(\d{1,2})\/(\d{1,3})\b(?=[^.]{0,30}(?:indivis|pleno dominio))/);
   return f && +f[1] < +f[2] ? `${f[1]}/${f[2]}` : null;
 }
-
 /** Sin los linderos ni el bastidor: llevan nombres de vecinos y no ayudan a decidir. */
 const limpiarDescripcion = (s) => s.replace(/^(?:DESCRIPCI[OÓ]N(?: COMPLETA DEL LOTE| DE LA FINCA HIPOTECADA)?\s*:\s*)/i, '')
   .replace(/\s*[-–.,;y]*\s*\b(?:LINDA(?:NTE|NDO|N)?|Linda(?:nte|ndo|n)?|LIMITA|Limita)\b[\s\S]*$/, '.')
@@ -132,7 +136,9 @@ const VACIA = /^(?:ver detalle en|seg[uú]n consta|vehiculo$|inmueble$|vehículo
 export function loteDeTexto(crudo, { pista = null, prov = null, municipios = [] } = {}) {
   const texto = crudo.replace(/_/g, ' '); // "FR 1270_CASA"
   const t = plano(texto), clase = claseDe(t), detalles = {};
-  const tipo = /^inmueble$/.test(t.trim()) ? 'inmueble' : ES_VEHICULO.test(t) && !ES_INMUEBLE.test(t) ? 'vehiculo' : ES_INMUEBLE.test(t) || (clase && pista !== 'vehiculo') ? 'inmueble' : pista ?? 'sin_clasificar';
+  // "Plaza de garaje para vehículo" es un inmueble; "Turismo depositado en una nave", no.
+  const enCoche = t.search(ES_VEHICULO), delInmueble = clase && pista !== 'vehiculo' && clase[2] < enCoche;
+  const tipo = /^inmueble$/.test(t.trim()) ? 'inmueble' : enCoche >= 0 && !ES_INMUEBLE.test(t) && !delInmueble ? 'vehiculo' : ES_INMUEBLE.test(t) || (clase && pista !== 'vehiculo') ? 'inmueble' : pista ?? 'sin_clasificar';
   const lote = { tipo, descripcion: VACIA.test(texto.trim()) ? null : recortar(limpiarDescripcion(texto), 1500), detalles };
   if (tipo === 'vehiculo') Object.assign(detalles, vehiculo(texto));
   if (tipo === 'inmueble') {
@@ -148,19 +154,48 @@ export function loteDeTexto(crudo, { pista = null, prov = null, municipios = [] 
 }
 
 // ---------------------------------------------------------------- Correo de alerta
+const ESTADOS = [['suspendida', /suspend/], ['cancelada', /cancel|anulad/], ['finalizada', /conclu|finaliz/], ['activa', /celebr|proxim|abiert/]];
+const estadoDe = (v) => ESTADOS.find(([, r]) => r.test(plano(v)))?.[0] ?? null;
+
+/** Los lotes de una descripcion, con el numero que les da el portal. */
+function partesDe(texto) {
+  if (!/^Subasta con varios lotes/i.test(texto)) return [[1, texto]];
+  const cortes = [];
+  // Un "Lote 3:" dentro de una descripcion no cuenta si rompe el orden.
+  for (const m of texto.matchAll(/(?:^|\s)Lote (\d{1,3}): /g)) if (+m[1] > (cortes.at(-1)?.n ?? 0)) cortes.push({ n: +m[1], en: m.index, desde: m.index + m[0].length });
+  return cortes.map((c, i) => [c.n, texto.slice(c.desde, cortes[i + 1]?.en).trim()]);
+}
+
 function leerAlerta(texto, lugares) {
-  const t = texto.replace(/\s+/g, ' '), salida = [];
+  const t = texto.replace(/\s+/g, ' ');
   const cortes = [...t.matchAll(/Mi b[uú]squeda "([^"]*)"/g)].map((m) => ({ en: m.index, nombre: m[1] }));
-  for (const m of t.matchAll(/SUBASTA: (SUB-[A-Z]{2}-\d{4}-\w+) ?(?:\(\d+ lotes\))? ?Estado: ?(.*?) ?\[?Fecha prevista de finalizaci[oó]n: ?([^\]]*?)\]? ?Descripci[oó]n: ?(.*?) ?Ver subasta:/g)) {
+  const cabezas = [...t.matchAll(/SUBASTA: (SUB-[A-Z]{2}-\d{4}-\w+)/g)];
+  // Cada anuncio se lee por separado: si a uno le falta un dato, no se coge el del siguiente.
+  return cabezas.map((m, i) => {
+    const trozo = t.slice(m.index + m[0].length, cabezas[i + 1]?.index).split(/Ver subasta:|Mi b[uú]squeda "/)[0].replace(/\s\d+\.\s*$/, '');
+    const d = trozo.search(/Descripci[oó]n:/), cabeza = d < 0 ? trozo : trozo.slice(0, d), desc = d < 0 ? '' : trozo.slice(d).replace(/^Descripci[oó]n:\s*/, '').trim();
     const nombre = cortes.filter((c) => c.en < m.index).at(-1)?.nombre ?? '', b = plano(nombre);
     const pista = /inmueble/.test(b) ? 'inmueble' : /vehiculo/.test(b) ? 'vehiculo' : null;
     const prov = pista === 'inmueble' ? provinciaDe(nombre.replace(/inmuebles?/i, ''), lugares.provincias) : null;
-    const partes = /^Subasta con varios lotes/i.test(m[4]) ? m[4].split(/(?:^|\s)Lote \d+: /).slice(1) : [m[4]];
-    salida.push({ id: m[1], alerta: true, fin: fechaDe(m[3].replace(/ a las /, ' ')), organismo: null, lotes: partes.map((x, i) => ({ numero: i + 1, ...loteDeTexto(x, { pista, prov, municipios: lugares.municipios }) })) });
-  }
-  return salida;
+    return {
+      id: m[1], alerta: true, estado: estadoDe(cabeza.match(/Estado:([^[]*?)(?=\[|Fecha prevista|$)/)?.[1]), organismo: null,
+      fin: fechaDe((cabeza.match(/Fecha prevista de finalizaci[oó]n:([^\]]*)/)?.[1] ?? '').replace(/ a las /, ' ')),
+      lotes: partesDe(desc).map(([numero, x]) => ({ numero, ...loteDeTexto(x, { pista, prov, municipios: lugares.municipios }) })),
+    };
+  });
 }
 
+/** La misma subasta en dos alertas: se queda lo que sepa cualquiera de las dos. */
+function juntarAlertas(a, b) {
+  const completar = (x, y) => ({ ...y, ...Object.fromEntries(Object.entries(x).filter(([, v]) => !vacio(v))) });
+  const lotes = [...a.lotes];
+  for (const l of b.lotes) {
+    const i = lotes.findIndex((x) => x.numero === l.numero), x = lotes[i];
+    if (!x) lotes.push(l);
+    else if (x.tipo === l.tipo || vacio(x.tipo) || vacio(l.tipo)) lotes[i] = { ...completar(x, l), tipo: vacio(x.tipo) ? l.tipo : x.tipo, detalles: completar(x.detalles, l.detalles) };
+  }
+  return { ...completar(a, b), lotes: lotes.sort((x, y) => x.numero - y.numero) };
+}
 // ---------------------------------------------------------------- Ficha del portal
 const CAMPOS = ['identificador', 'tipo de subasta', 'cuenta expediente', 'fecha de inicio', 'fecha de conclusion', 'cantidad reclamada', 'lotes', 'anuncio boe', 'valor subasta', 'valor de subasta', 'tasacion', 'puja minima', 'tramos entre pujas', 'importe del deposito', 'descripcion', 'idufir', 'referencia catastral', 'direccion', 'codigo postal', 'localidad', 'provincia', 'vivienda habitual', 'situacion posesoria', 'visitable', 'cargas', 'inscripcion registral', 'titulo juridico', 'informacion adicional', 'marca', 'modelo', 'matricula', 'numero de bastidor', 'fecha de matriculacion', 'fecha de adquisicion', 'codigo', 'telefono', 'fax', 'correo electronico', 'superficie', 'kilometros'];
 const ETIQUETA = new RegExp(`^(${[...CAMPOS].sort((a, b) => b.length - a.length).join('|')})(?:\\s*:\\s*|\\t\\s*|\\s{2,}|$)`);
@@ -182,42 +217,74 @@ function trocear(texto) {
   return salida;
 }
 
-function leerFicha(texto, { provincias, municipios }) {
-  const s = { id: texto.match(ID)?.[0] ?? null, inicio: null, fin: null, organismo: null, lotes: [] }, avisos = [];
-  const cosas = trocear(texto);
+const IMPORTES = { 'valor subasta': 'valor_subasta', 'valor de subasta': 'valor_subasta', tasacion: 'tasacion', 'puja minima': 'puja_minima', 'importe del deposito': 'deposito' };
+const DE_UN_BIEN = ['descripcion', 'cargas', 'referencia catastral', 'provincia', 'localidad', 'marca', 'modelo', 'matricula', 'direccion'];
+const SIN_LOTE = 'No se sabe de qué lote son los datos. Escribe «Lote 2» en una línea, justo encima de lo que has pegado.';
+
+/** Las fichas de varias subastas pegadas seguidas, cada una con lo suyo: [[id, texto]]. */
+function porSubasta(texto) {
+  const trozos = new Map();
+  let actual = null, antes = '';
+  for (const linea of texto.split(/\r?\n/)) {
+    const id = linea.match(/^\s*(?:(?:portal de )?subastas?|identificador)?[\s:]*(SUB-[A-Z]{2}-\d{4}-\w+).{0,40}$/i)?.[1].toUpperCase();
+    if (id && id !== actual) {
+      actual = id;
+      trozos.set(id, `${trozos.get(id) ?? ''}\n${antes}`);
+      antes = '';
+    }
+    if (actual) trozos.set(actual, `${trozos.get(actual)}\n${linea}`); else antes += `${linea}\n`;
+  }
+  return trozos.size ? [...trozos] : [[texto.match(ID)?.[0] ?? null, texto]];
+}
+
+function leerFicha(id, texto, { provincias, municipios }) {
+  const s = { id, inicio: null, fin: null, organismo: null, lotes: [] }, avisos = [];
+  const cosas = trocear(texto), esDato = (c) => c.bien || IMPORTES[c.campo] || DE_UN_BIEN.includes(c.campo);
   // "Lote 1, Lote 2, Lote 3" seguidos son el menu: por si solos no dicen cual se esta viendo.
   for (let i = 0; i < cosas.length; i++) if (cosas[i].lote) {
-    let j = i;
+    let j = i, k = i - 1;
     while (cosas[j + 1]?.lote === cosas[j].lote + 1) j++;
-    if (j > i) { if (!cosas[j + 1]?.lote) avisos.push('No se sabe de qué lote son los datos. Escribe «Lote 2» en una línea, justo encima de lo que has pegado.'); cosas.splice(i, j - i + 1, ...(cosas[j + 1]?.lote ? [] : [{ dudoso: true }])); i--; }
+    if (j === i) continue;
+    while (k >= 0 && !cosas[k].lote && !esDato(cosas[k])) k--;
+    const dicho = cosas[j + 1]?.lote ? null : cosas[k]?.lote; // el que se ha escrito encima de lo pegado
+    if (!cosas[j + 1]?.lote && !dicho) avisos.push(SIN_LOTE);
+    cosas.splice(i, j - i + 1, ...(cosas[j + 1]?.lote ? [] : [dicho ? { lote: dicho } : { dudoso: true }]));
+    i--;
   }
-  let numero = 1, bien = 0, autoridad = false, dudoso = false;
-  const lote = () => { let l = s.lotes.find((x) => x.numero === numero); if (!l) s.lotes.push(l = { numero, bienes: [], v: {} }); return l; };
+  let numero = 1, bien = 0, autoridad = false, dudoso = false, varios = false, general = true, sinUsar = false;
+  const lote = () => { sinUsar = false; let l = s.lotes.find((x) => x.numero === numero); if (!l) s.lotes.push(l = { numero, bienes: [], v: {} }); return l; };
   const tipoDicho = (r) => (/inmueble/.test(r) ? 'inmueble' : /vehiculo|embarcacion|aeronave/.test(r) ? 'vehiculo' : /mueble|joya|otros|derecho/.test(r) ? 'pertenencia' : null);
   for (const x of cosas) {
     if (x.dudoso) { dudoso = true; continue; }
-    if (x.lote) { numero = x.lote; bien = 0; autoridad = dudoso = false; continue; }
-    if (x.bien) { bien = x.bien; autoridad = false; if (!dudoso) lote().bienes[bien - 1] ??= { tipo: tipoDicho(x.resto), clase: claseDe(x.resto)?.[0] ?? null }; continue; }
+    if (x.lote) { numero = x.lote; bien = 0; autoridad = dudoso = general = false; sinUsar = true; continue; }
+    const suelto = varios && general; // con varios lotes, lo general no es de ninguno
+    if (x.bien) { bien = x.bien; autoridad = false; if (suelto) avisos.push(SIN_LOTE); else if (!dudoso) lote().bienes[bien - 1] ??= { tipo: tipoDicho(x.resto), clase: claseDe(x.resto)?.[0] ?? null }; continue; }
     const { campo: k, valor: v } = x;
-    if (k === 'identificador') { autoridad = false; bien = 0; numero = 1; } else if (k === 'codigo') autoridad = true;
+    if (k === 'identificador') { autoridad = false; bien = 0; if (!sinUsar) { numero = 1; general = true; } } else if (k === 'codigo') autoridad = true;
     else if (k === 'fecha de inicio') s.inicio = fechaDe(v);
     else if (k === 'fecha de conclusion') s.fin = fechaDe(v);
-    else if (autoridad) { if (k === 'descripcion' && v) s.organismo = v; } else if (!dudoso && v) {
-      const l = lote(), importes = { 'valor subasta': 'valor_subasta', 'valor de subasta': 'valor_subasta', tasacion: 'tasacion', 'puja minima': 'puja_minima', 'importe del deposito': 'deposito' };
-      if (importes[k]) { const n = euros(v); if (n != null) l.v[importes[k]] = n; } else if (bien || ['descripcion', 'cargas', 'referencia catastral', 'provincia', 'localidad', 'marca', 'modelo', 'matricula', 'direccion'].includes(k)) (l.bienes[Math.max(0, bien - 1)] ??= {})[k] ??= v;
+    else if (k === 'lotes') varios = Number(v.match(/^\d+/)?.[0] ?? 0) > 1;
+    else if (autoridad) { if (k === 'descripcion' && v) s.organismo = v; } else if (!dudoso && !suelto && v) {
+      if (IMPORTES[k]) { const n = euros(v), l = lote(); if (n != null) l.v[IMPORTES[k]] = n; } else if (bien || DE_UN_BIEN.includes(k)) (lote().bienes[Math.max(0, bien - 1)] ??= {})[k] ??= v;
     }
   }
   s.lotes = s.lotes.filter((l) => Object.keys(l.v).length || l.bienes.length).map(({ numero: n, bienes, v }) => {
-    const [b = {}] = bienes.filter(Boolean), dicho = (k) => (b[k] && !/^(?:no consta|sin |-)/i.test(b[k]) ? b[k] : null);
+    const todos = bienes.filter(Boolean), [b = {}] = todos, dichoDe = (y, k) => (y[k] && !/^(?:no consta|sin |-)/i.test(y[k]) ? y[k] : null), dicho = (k) => dichoDe(b, k);
     const prov = provinciaDe(dicho('provincia'), provincias), textos = bienes.filter(Boolean).map((x) => x.descripcion).filter(Boolean);
     if (!bienes.length) return { numero: n, ...v, detalles: {} };
     const l = loteDeTexto(textos.join(' / '), { pista: b.tipo ?? null, prov, municipios }), d = l.detalles;
     if (b.tipo) l.tipo = b.tipo;
     if (l.tipo === 'inmueble' && prov) Object.assign(l, { cod_provincia: prov, cod_municipio: (dicho('localidad') && municipioDe(`en ${dicho('localidad')}`, prov, municipios)) || municipioDe(textos.join(' '), prov, municipios) });
     if (l.tipo === 'inmueble' && b.clase) d.subtipo = b.clase;
-    const cargas = euros(b.cargas ?? '');
-    if (cargas != null) d.cargas = cargas;
-    for (const [de, a] of [['referencia catastral', 'referencia_catastral'], ['direccion', 'direccion'], ['codigo postal', 'codigo_postal'], ['situacion posesoria', 'posesion'], ['visitable', 'visitable'], ['vivienda habitual', 'vivienda_habitual'], ['matricula', 'matricula']]) if (dicho(de)) d[a] = dicho(de);
+    // Las cargas son las de todos los bienes. Si alguno no las dice, no se puede afirmar que no haya.
+    const cargas = todos.map((y) => euros(y.cargas ?? '')), suma = cargas.reduce((n, c) => n + (c ?? 0), 0);
+    if (!cargas.includes(null)) Object.assign(d, { cargas: suma, cargas_minimo: false });
+    else if (suma) Object.assign(d, { cargas: suma, cargas_minimo: true });
+    for (const [de, a] of [['situacion posesoria', 'posesion'], ['visitable', 'visitable'], ['vivienda habitual', 'vivienda_habitual']]) {
+      const xs = [...new Set(todos.map((y) => dichoDe(y, de) ?? 'No consta'))];
+      if (xs.some((y) => y !== 'No consta')) d[a] = xs.length === 1 ? xs[0] : todos.map((y, i) => `Bien ${i + 1}: ${dichoDe(y, de) ?? 'no consta'}`).join('. ');
+    }
+    for (const [de, a] of [['referencia catastral', 'referencia_catastral'], ['direccion', 'direccion'], ['codigo postal', 'codigo_postal'], ['matricula', 'matricula']]) if (dicho(de)) d[a] = dicho(de);
     if (dicho('marca')) d.marca = marcaBonita(dicho('marca'));
     if (dicho('modelo')) d.modelo = modeloBonito(dicho('modelo'));
     const anio = dicho('fecha de matriculacion')?.match(/\b(19|20)\d\d\b/)?.[0];
@@ -230,10 +297,14 @@ function leerFicha(texto, { provincias, municipios }) {
 /** Lo que se entiende de un texto pegado: { lista, avisos }. */
 export function leerTexto(texto, lugares) {
   const alertas = leerAlerta(texto, lugares);
-  if (alertas.length) return { lista: [...new Map(alertas.map((s) => [s.id, s])).values()], avisos: [] };
-  return leerFicha(texto, lugares);
+  if (alertas.length) {
+    const m = new Map();
+    for (const s of alertas) m.set(s.id, m.has(s.id) ? juntarAlertas(m.get(s.id), s) : s);
+    return { lista: [...m.values()], avisos: [] };
+  }
+  const fichas = porSubasta(texto).map(([id, x]) => leerFicha(id, x, lugares));
+  return { lista: fichas.flatMap((f) => f.lista), avisos: [...new Set(fichas.flatMap((f) => f.avisos))] };
 }
-
 // ---------------------------------------------------------------- Juntar con lo guardado
 const vacio = (v) => v == null || v === '' || v === 'sin_clasificar';
 function tituloDe({ lotes }, municipios) {
@@ -262,14 +333,15 @@ export function combinar(previa, leido, municipios) {
     const detalles = { ...v.detalles };
     for (const [k, valor] of Object.entries(x.detalles ?? {})) detalles[k] = junta(detalles[k], valor);
     if (x.detalles?.anio && detalles.anio === x.detalles.anio && !x.detalles.anio_estimado) delete detalles.anio_estimado;
-    return { ...l, tipo: l.tipo ?? 'sin_clasificar', detalles };
+    return { ...l, numero: n, tipo: l.tipo ?? 'sin_clasificar', detalles };
   });
-  if (!lotes.length) lotes.push({ tipo: 'sin_clasificar', descripcion: null, detalles: {} });
-  const generico = !previa || /^Subasta (?:judicial )?SUB-/.test(previa.titulo);
+  if (!lotes.length) lotes.push({ numero: 1, tipo: 'sin_clasificar', descripcion: null, detalles: {} });
+  // El titulo que puso esta misma lectura se puede mejorar; el escrito a mano, no.
+  const generico = !previa || /^Subasta (?:judicial )?SUB-/.test(previa.titulo) || (viejos.length > 0 && previa.titulo === recortar(tituloDe({ lotes: viejos }, municipios) ?? '', 300));
   return {
     id_oficial: previa?.id_oficial ?? leido.id, fuente: previa?.fuente ?? 'boe_alertas', publicada: previa?.publicada ?? null, enlace_boe: previa?.enlace_boe ?? null, celebracion: previa?.celebracion ?? null,
     titulo: recortar((generico && tituloDe({ lotes }, municipios)) || previa?.titulo || `Subasta ${leido.id}`, 300),
     organismo: previa?.organismo && !pisa ? previa.organismo : leido.organismo ?? previa?.organismo ?? (/^SUB-AT/.test(leido.id) ? 'Agencia Tributaria' : null),
-    estado: previa?.estado ?? 'activa', enlace: previa?.enlace ?? enlaceDe(leido.id), inicio: junta(previa?.inicio, leido.inicio), fin: junta(previa?.fin, leido.fin), lotes,
+    estado: leido.estado ?? previa?.estado ?? 'activa', enlace: previa?.enlace ?? enlaceDe(leido.id), inicio: junta(previa?.inicio, leido.inicio), fin: junta(previa?.fin, leido.fin), lotes,
   };
 }
