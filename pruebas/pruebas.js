@@ -8,7 +8,7 @@ import { analizarPlacsp, leerArchivo, mesesPorLeer, reunir, vehiculoDeTexto } fr
 import { leerAduana, leerDecomisos, paginasAduanas, paginasDecomisos } from '../lectores/analizar_estado.mjs';
 import { necesitaPasos } from '../web/js/oficial.js';
 import * as muestras from './muestras.mjs';
-import { FILTRO_VACIO, cumple, deposito, distancia, salida, usarCoordenadas } from '../web/js/calculos.js';
+import { FILTRO_VACIO, cumple, deposito, distancia, problemasDeFuentes, salida, situacion, usarCoordenadas } from '../web/js/calculos.js';
 import { buscarCoche, busquedas, estimarVivienda, usarPrecios } from '../web/js/mercado.js';
 
 const pantalla = document.getElementById('r');
@@ -248,7 +248,16 @@ async function base() {
   igual('La reciente pasa a finalizada', await uno(`select estado from public.subastas where id_oficial = 'reciente'`), 'finalizada');
 }
 
-for (const [nombre, fn] of [['Lector del BOE', lector], ['Seguridad Social y CIDO', seguridadSocial], ['Vehículos de toda España', todaEspana], ['Distancia, precios y filtros', calculos], ['Precio de mercado', mercado], ['Base de datos', base]]) {
+async function avisos() {
+  const hace = (h, fuente, errores = 0) => ({ fuente, errores, momento: new Date(Date.now() - h * 3_600_000).toISOString() });
+  igual('Avisa de la fuente parada', problemasDeFuentes([hace(1, 'cido'), hace(60, 'placsp'), hace(72, 'placsp')]), [{ fuente: 'placsp', dias: 2 }]);
+  igual('Un fallo suelto no avisa, dos seguidos s\u00ed', problemasDeFuentes([hace(1, 'a', 1), hace(9, 'a'), hace(9, 'b', 2), hace(1, 'b', 1)]), [{ fuente: 'b', dias: 0 }]);
+  igual('Sin lecturas no hay avisos', problemasDeFuentes([]), []);
+  usarCoordenadas({ '25120': [41.6, 0.6], '25053': [41.7, 0.6] });
+  igual('Mapa: municipio exacto, capital o nada', [situacion({ cod_municipio: '25053', cod_provincia: '25' }), situacion({ cod_provincia: '25' }), situacion({})], [{ cod: '25053', lat: 41.7, lon: 0.6, aprox: false }, { cod: '25120', lat: 41.6, lon: 0.6, aprox: true }, null]);
+}
+
+for (const [nombre, fn] of [['Lector del BOE', lector], ['Seguridad Social y CIDO', seguridadSocial], ['Vehículos de toda España', todaEspana], ['Distancia, precios y filtros', calculos], ['Precio de mercado', mercado], ['Mapa y avisos', avisos], ['Base de datos', base]]) {
   pantalla.textContent += `\n${nombre}\n`;
   try { await fn(); } catch (e) { fallos++; pantalla.textContent += `ERROR ${e.message}\n${e.stack}\n`; }
 }
