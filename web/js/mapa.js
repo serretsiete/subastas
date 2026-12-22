@@ -2,6 +2,8 @@
 const LEAFLET = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/';
 const CAPA = 'https://www.ign.es/wmts/ign-base?service=WMTS&request=GetTile&version=1.0.0&layer=IGNBaseTodo&style=default&format=image/jpeg&tilematrixset=GoogleMapsCompatible&tilematrix={z}&tilerow={y}&tilecol={x}';
 
+export const enCanarias = (x) => x.lat < 30;
+
 let cargado, mapa;
 function cargar() {
   return (cargado ??= (async () => {
@@ -41,6 +43,8 @@ export async function pintarMapa(caja, lugares, origen, alElegir) {
     p.getElement()?.setAttribute('aria-label', texto);
     return p;
   });
-  if (puntos.length) mapa.fitBounds(L.featureGroup(puntos).getBounds(), { padding: [36, 36], maxZoom: 11, animate: false });
+  // Canarias queda lejos: si hay mas sitios, se empieza por la peninsula y Baleares.
+  const cerca = puntos.filter((_, i) => !enCanarias(lugares[i]));
+  if (puntos.length) mapa.fitBounds(L.featureGroup(cerca.length ? cerca : puntos).getBounds(), { padding: [36, 36], maxZoom: 11, animate: false });
   else mapa.setView([40.2, -3.6], 6);
 }

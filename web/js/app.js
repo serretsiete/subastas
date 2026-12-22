@@ -1,9 +1,9 @@
-import { datos, MODO_PRUEBA } from './datos.js?v=6';
-import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir } from './imagenes.js?v=6';
-import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, problemasDeFuentes, salida, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=6';
-import { pintarMapa } from './mapa.js?v=6';
-import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=6';
-import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=6';
+import { datos, MODO_PRUEBA } from './datos.js?v=7';
+import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir } from './imagenes.js?v=7';
+import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, problemasDeFuentes, salida, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=7';
+import { enCanarias, pintarMapa } from './mapa.js?v=7';
+import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=7';
+import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=7';
 
 const DIA = 86_400_000;
 const MAX_FOTOS = 8;
@@ -507,7 +507,7 @@ async function mapaDe(lista, tipo, f) {
   // Si en una capital hay de las dos clases, se separan un poco para poder pulsar ambas.
   const puntos = [...lugares.values()].map((g) => ({ ...g, cuantas: g.suyas.size, lon: g.lon + (g.aprox && lugares.has(g.cod) ? 0.06 : 0) }));
   const fuera = lista.length - situadas.size, casa = situacion({ cod_municipio: ORIGEN.cod });
-  document.getElementById('nota-mapa').textContent = [puntos.length && 'Pulsa un punto para ver sus subastas.', puntos.some((x) => x.aprox) && 'Los de borde discontinuo solo publican la provincia: están en la capital.', fuera && `${plural(fuera, 'subasta no publica', 'subastas no publican')} dónde está el bien y no ${fuera === 1 ? 'sale' : 'salen'}.`].filter(Boolean).join(' ');
+  document.getElementById('nota-mapa').textContent = [puntos.length && 'Pulsa un punto para ver sus subastas.', puntos.some((x) => x.aprox) && 'Los de borde discontinuo solo publican la provincia: están en la capital.', puntos.some(enCanarias) && !puntos.every(enCanarias) && 'También hay en Canarias: aleja el mapa para verlas.', fuera && `${plural(fuera, 'subasta no publica', 'subastas no publican')} dónde está el bien y no ${fuera === 1 ? 'sale' : 'salen'}.`].filter(Boolean).join(' ');
   await pintarMapa(document.getElementById('mapa'), puntos, casa && { ...casa, nombre: ORIGEN.nombre }, (clave) => {
     const g = lugares.get(clave), caja = document.getElementById('del-lugar');
     caja.innerHTML = `<div class="fila"><h2 tabindex="-1">${esc(g.nombre)}</h2></div>${rejilla([...g.suyas].sort(porCierre), tipo)}`;
