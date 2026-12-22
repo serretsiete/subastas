@@ -10,7 +10,7 @@ import { deBanco, enIdealista, portalDe, portales } from '../web/js/bancos.js';
 import { calendario, coste, impuesto, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from '../web/js/estudio.js';
 import { necesitaPasos } from '../web/js/oficial.js';
 import * as muestras from './muestras.mjs';
-import { FILTRO_VACIO, cumple, deposito, distancia, problemasDeFuentes, salida, situacion, usarCoordenadas } from '../web/js/calculos.js';
+import { FILTRO_VACIO, cumple, deposito, distancia, problemasDeFuentes, salida, semaforo, situacion, usarCoordenadas } from '../web/js/calculos.js';
 import { buscarCoche, busquedas, estimarVivienda, usarPrecios } from '../web/js/mercado.js';
 
 const pantalla = document.getElementById('r');
@@ -257,13 +257,49 @@ async function base() {
   igual('No quedan lotes ni notas sueltos', [+(await uno('select count(*) from public.lotes')), +(await uno('select count(*) from public.seguimiento'))], [11, 1]);
   igual('Las fotos se borran con su subasta', +(await uno('select count(*) from public.fotos')), 1);
   igual('La reciente pasa a finalizada', await uno(`select estado from public.subastas where id_oficial = 'reciente'`), 'finalizada');
+
+  // Panel. Vault y la extension http son de Supabase: aqui se imitan, y GitHub contesta lo que se le diga.
+  await db.exec(`create schema extensions; create schema vault;
+    create table vault.secrets (name text, decrypted_secret text); create view vault.decrypted_secrets as select * from vault.secrets;
+    create type extensions.http_header as (field varchar, value varchar);
+    create type extensions.http_request as (method varchar, uri varchar, headers extensions.http_header[], content_type varchar, content varchar);
+    create function extensions.http_header(f varchar, v varchar) returns extensions.http_header language sql as 'select row($1, $2)::extensions.http_header';
+    create table public.github (estado int, cuerpo text, permiso text); insert into public.github values (204);
+    create function extensions.http(r extensions.http_request) returns table (status int) language plpgsql as $$ begin
+      update public.github set cuerpo = r.content, permiso = (r.headers[1]).value; return query select estado from public.github; end $$;`);
+  await db.exec((await texto('../supabase/09_panel.sql')).replace(/create extension.*;/, ''));
+  const pedir = (f) => uno('select public.sincronizar($1)', [f]);
+  await como('authenticated', OTRO);
+  await falla('Panel: otro usuario no puede sincronizar', () => pedir('cido'));
+  await como('anon');
+  await falla('Panel: sin login no se puede sincronizar', () => pedir('cido'));
+  await como('authenticated', YO);
+  igual('Panel: sin permiso guardado lo dice', [await uno('select public.sincronizacion_lista()'), await pedir('cido')], [false, 'sin_conectar']);
+  await db.exec(`reset role; insert into vault.secrets values ('github_lecturas', 'ficticio ')`);
+  await como('authenticated', YO);
+  await falla('Panel: fuente desconocida', () => pedir('otra'));
+  await falla('Panel: la web no puede leer el permiso', () => db.query('select * from vault.secrets'));
+  igual('Panel: pide una y no la repite', [await uno('select public.sincronizacion_lista()'), await pedir('cido'), await pedir('cido'), +(await uno('select count(*) from public.peticiones'))], [true, 'pedida', 'en_marcha', 1]);
+  await db.exec('reset role');
+  igual('Panel: lo que recibe GitHub', [JSON.parse(await uno('select cuerpo from public.github')), await uno('select permiso from public.github')], [{ ref: 'main', inputs: { fuente: 'cido' } }, 'Bearer ficticio']);
+  await db.exec('update public.github set estado = 401');
+  await como('authenticated', YO);
+  igual('Panel: permiso caducado', await pedir('aduanas'), 'sin_permiso');
+  await db.exec('reset role; update public.github set estado = 204');
+  await como('authenticated', YO);
+  igual('Panel: todas a la vez', [await pedir('todas'), +(await uno('select count(*) from public.peticiones'))], ['pedida', 8]);
 }
 
 async function avisos() {
   const hace = (h, fuente, errores = 0) => ({ fuente, errores, momento: new Date(Date.now() - h * 3_600_000).toISOString() });
   igual('Avisa de la fuente parada', problemasDeFuentes([hace(1, 'cido'), hace(60, 'placsp'), hace(72, 'placsp')]), [{ fuente: 'placsp', dias: 2 }]);
   igual('Un fallo suelto no avisa, dos seguidos s\u00ed', problemasDeFuentes([hace(1, 'a', 1), hace(9, 'a'), hace(9, 'b', 2), hace(1, 'b', 1)]), [{ fuente: 'b', dias: 0 }]);
-  igual('Sin lecturas no hay avisos', problemasDeFuentes([]), []);
+  const luz = (es, pedida) => { const x = semaforo(es, 'a', pedida); return `${x.color}: ${x.texto}`; }, h = (n) => new Date(Date.now() - n * 3_600_000).toISOString();
+  const e = (n, leidas = 5, errores = null) => ({ fuente: 'a', momento: h(n), leidas, errores });
+  igual('Semáforo de cada fuente', [luz([e(1)]), luz([e(27), e(40)]), luz([]), luz([e(1, 5, 'x'), e(9)]), luz([e(1, 0, 'x'), e(9)]), luz([e(1, 5, 'x'), e(9, 5, 'x')]), luz([e(72)])],
+    ['verde: Al día', 'naranja: Pendiente de leer', 'naranja: Sin leer todavía', 'naranja: Leída a medias', 'rojo: No funciona', 'rojo: No funciona', 'rojo: Parada, 3 días sin leerse']);
+  igual('Semáforo al sincronizar', [luz([e(3)], h(0.1)), luz([e(0.05)], h(0.1)), luz([e(3)], h(2))], ['naranja: Sincronizando', 'verde: Al día', 'rojo: Se pidió y no ha respondido']);
+  igual('Sin lecturas no hay avisos',problemasDeFuentes([]), []);
   usarCoordenadas({ '25120': [41.6, 0.6], '25053': [41.7, 0.6] });
   igual('Mapa: municipio exacto, capital o nada', [situacion({ cod_municipio: '25053', cod_provincia: '25' }), situacion({ cod_provincia: '25' }), situacion({})], [{ cod: '25053', lat: 41.7, lon: 0.6, aprox: false }, { cod: '25120', lat: 41.6, lon: 0.6, aprox: true }, null]);
 }
