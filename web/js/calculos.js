@@ -1,0 +1,84 @@
+// Distancias, precio de salida y deposito. Sin pantalla, para poder probarlo aparte.
+export const ORIGEN = { nombre: 'Benavent de Segrià', cod: '25053' };
+const CAPITALES = Object.fromEntries('01059,02003,03014,04013,05019,06015,07040,08019,09059,10037,11012,12040,13034,14021,15030,16078,17079,18087,19130,20069,21041,22125,23050,24089,25120,26089,27028,28079,29067,30030,31201,32054,33044,34120,35016,36038,37274,38038,39075,40194,41091,42173,43148,44216,45168,46250,47186,48020,49275,50297,51001,52001'.split(',').map((c) => [c.slice(0, 2), c]));
+
+let coordenadas = {};
+const medidas = new Map();
+export function usarCoordenadas(c) { coordenadas = c; medidas.clear(); }
+
+function medir(cod) {
+  const a = coordenadas[ORIGEN.cod], b = coordenadas[cod];
+  if (!a || !b) return null;
+  const rad = Math.PI / 180;
+  const h = Math.sin(((b[0] - a[0]) * rad) / 2) ** 2 + Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin(((b[1] - a[1]) * rad) / 2) ** 2;
+  return Math.round(12742 * Math.asin(Math.sqrt(h)));
+}
+
+/** Km en linea recta. Si solo se sabe la provincia se mide hasta su capital (aprox). */
+export function distancia(l) {
+  const aprox = !coordenadas[l.cod_municipio];
+  const cod = aprox ? CAPITALES[l.cod_provincia] : l.cod_municipio;
+  if (!cod) return null;
+  if (!medidas.has(cod)) medidas.set(cod, medir(cod));
+  const km = medidas.get(cod);
+  return km == null ? null : { km, aprox };
+}
+
+const centimos = (n) => Math.round(n * 100) / 100;
+const delPortal = (s) => /^SUB-/.test(s.id_oficial ?? '');
+
+/** Donde empieza la puja: { valor, nota } o null si no se publica. */
+export function salida(s, l) {
+  if (l.puja_minima != null) return { valor: Number(l.puja_minima), nota: 'Puja mínima del anuncio.' };
+  if (l.valor_subasta == null) return null;
+  const tipo = Number(l.valor_subasta);
+  // Reglamento de recaudacion de la Seguridad Social (RD 1415/2004), articulos 117 y 120.
+  if (s.fuente === 'seg_social') return { valor: centimos(tipo * 0.75), nota: 'En el acto se puja de viva voz por encima del 75 % del tipo de subasta. En sobre cerrado, antes del acto, se puede ofrecer menos, aunque puede que no se adjudique.' };
+  // En el portal del BOE el valor de subasta no es un minimo para pujar.
+  if (delPortal(s)) return null;
+  return { valor: tipo, nota: 'Tipo de licitación del anuncio.' };
+}
+
+/** Deposito para participar: { valor, nota, calculado } o null si no se publica. */
+export function deposito(s, l) {
+  if (l.deposito != null) return { valor: Number(l.deposito), nota: 'Depósito del anuncio.' };
+  if (l.valor_subasta == null) return null;
+  const tipo = Number(l.valor_subasta);
+  if (s.fuente === 'seg_social') return { valor: centimos(tipo * 0.25), calculado: true, nota: `Es el 25 % del tipo de subasta, con cheque conformado y sobre cerrado antes del acto. Si lo pones en el mismo acto es el 30 %: ${centimos(tipo * 0.3).toLocaleString('es-ES', { useGrouping: 'always' })} €.` };
+  if (delPortal(s)) return { valor: centimos(tipo * 0.05), calculado: true, nota: 'Calculado con el 5 % habitual en el Portal de Subastas. Confírmalo en el anuncio.' };
+  return null;
+}
+
+export const FILTRO_VACIO = { q: '', clase: '', dist: '', ccaa: '', prov: '', muni: '', min: '', max: '', dep: '', sup: '', supmax: '', m2: '', marca: '', mod: '', anio: '', aniomax: '', kmmin: '', km: '', comb: '', plazo: '', estado: 'en_curso', entera: '', llaves: '', docs: '', libre: '', dato: '', foto: '', fav: '', unidad: '', orden: 'cerca' };
+export const sinAcentos = (s) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+export const precioDe = (s, l) => salida(s, l)?.valor ?? (l.valor_subasta == null ? null : Number(l.valor_subasta));
+
+/**
+ * true: cumple todo; false: hay un dato publicado que no cumple;
+ * null: lo publicado cumple, pero falta algun dato de los que se filtran.
+ */
+export function cumple(s, l, f, ccaaDe) {
+  const d = l.detalles ?? {};
+  let falta = false;
+  const mirar = (puesto, dato, ok) => {
+    if (puesto === '' || puesto == null) return true;
+    if (dato == null || dato === '') return (falta = true);
+    return ok(dato);
+  };
+  const desde = (x, k) => mirar(f[k], x, (v) => Number(v) >= Number(f[k]));
+  const hasta = (x, k) => mirar(f[k], x, (v) => Number(v) <= Number(f[k]));
+  const igual = (x, k) => mirar(f[k], x, (v) => sinAcentos(v) === sinAcentos(f[k]));
+  const precio = precioDe(s, l);
+  const bien = desde(precio, 'min') && hasta(precio, 'max') && hasta(deposito(s, l)?.valor, 'dep')
+    && hasta(distancia(l)?.km, 'dist') && igual(ccaaDe(l.cod_provincia), 'ccaa') && igual(l.cod_provincia, 'prov')
+    // Con la provincia publicada y otra distinta, el municipio ya no puede ser.
+    && (!f.muni || !l.cod_provincia || l.cod_provincia === f.muni.slice(0, 2)) && igual(l.cod_municipio, 'muni')
+    && desde(d.superficie, 'sup') && hasta(d.superficie, 'supmax') && hasta(precio && d.superficie ? precio / d.superficie : null, 'm2')
+    && desde(d.anio, 'anio') && hasta(d.anio, 'aniomax') && desde(d.kilometros, 'kmmin') && hasta(d.kilometros, 'km')
+    && igual(d.marca, 'marca') && igual(d.combustible, 'comb')
+    && mirar(f.mod, d.modelo, (v) => sinAcentos(v).includes(sinAcentos(f.mod).trim()))
+    && mirar(f.llaves, d.llaves, (v) => v === 'Sí') && mirar(f.docs, d.documentacion, (v) => v === 'Sí')
+    && mirar(f.libre, d.cargas, (v) => Number(v) === 0)
+    && (!f.entera || !(d.parte || d.derecho));
+  return bien ? (falta ? null : true) : false;
+}

@@ -1,27 +1,28 @@
-// Imagenes: fotos propias, fachada del Catastro, vista aerea del IGN e ilustraciones.
+// Imagenes: fotos propias, fachada del Catastro o Street View, vista aerea y fotos orientativas.
 
 // Cada clase de bien, con las palabras que la delatan. El orden importa: gana la primera.
 export const SUBTIPOS = {
   inmueble: {
-    garaje: ['Garaje', /garaje|aparcamiento|parking/],
-    trastero: ['Trastero', /trastero/],
-    nave: ['Nave', /\bnave/],
-    vivienda: ['Vivienda', /vivienda|\bpiso|\bcasa\b|chalet|apartamento|duplex|\batico|habitaciones/],
+    garaje: ['Aparcamiento', /garaje|garatge|aparcamiento|aparcament|parking/],
+    trastero: ['Trastero', /trastero|traster\b/],
+    nave: ['Nave', /\bnave|\bnau\b/],
+    vivienda: ['Vivienda', /vivienda|habitatge|\bpis(o|os)?\b|\bcasa\b|chalet|apartamento|duplex|\batico|habitaciones/],
     local: ['Local u oficina', /\blocal|oficina|lonja|despacho/],
-    terreno: ['Terreno', /solar\b|terreno|parcela|rustic|\bsuelo/],
+    terreno: ['Terreno', /solar\b|terreno|terreny|parcel|rustic|\bsuelo|\bsol\b/],
     otro: ['Otro inmueble', null],
   },
   vehiculo: {
-    moto: ['Moto', /\bmoto|ciclomotor|scooter|quad/],
-    furgoneta: ['Furgoneta', /furgon|kangoo|berlingo|transporter|\bvito\b|\btransit\b|partner|sprinter/],
-    camion: ['Camión', /camion|tractora|semirremolque|remolque/],
-    barco: ['Embarcación', /embarcacion|barco|velero|lancha|yate|moto de agua/],
+    moto: ['Moto', /\bmoto(s|cicleta|cicletas)?\b|ciclomotor|scooter|\bquad\b|\bsym\b|symphony|kymco|piaggio|wottan|rieju|sanben|peugeot tweet|suzuki uh|yamaha/],
+    camion: ['Camión', /camion|tractora|semirremolque|\bremolque|atleon|eurocargo|autobus|autocar/],
+    furgoneta: ['Furgoneta', /furgon|kangoo|berlingo|transporter|\bvito\b|\btransit\b|partner|sprinter|jumpy|scudo|boxer|doblo|dokker|\bnemo\b|renault master|movano|iveco|nv250|\bexpert\b|ducato|vivaro|\btrafic\b|caddy/],
+    barco: ['Embarcación', /embarcacion|\bbarco|velero|lancha|\byate/],
     coche: ['Coche', null],
   },
   pertenencia: {
     joyas: ['Joyas', /joya|anillo|reloj|\boro\b|diamante|collar|pulsera/],
-    maquinaria: ['Maquinaria', /maquina|sierra|torno|carretilla|generador|herramienta/],
-    mobiliario: ['Mobiliario', /mueble|mobiliario|\bsilla|\bmesas?\b|sofa/],
+    hosteleria: ['Hostelería', /nevera|frig|congelador|freidora|cocina|microo?ndas|cafe|lavaplatos|botellero|vitrina/],
+    maquinaria: ['Maquinaria', /maquina|sierra|\btorno|carretilla|generador|herramienta/],
+    mobiliario: ['Mobiliario', /mueble|mobiliario|\bsilla|\bmes(a|as|ita)\b|sofa|estanteria/],
     electronica: ['Electrónica', /ordenador|portatil|movil|televis|electronic|informatic|impresora/],
     derechos: ['Derechos', /participacion|acciones|\bmarca\b|derecho|credito|licencia/],
     otro: ['Otros', null],
@@ -40,37 +41,13 @@ export function subtipo(s, l) {
   const clases = SUBTIPOS[l.tipo];
   if (!clases) return null;
   if (clases[l.detalles?.subtipo]) return l.detalles.subtipo;
-  for (const texto of [plano(l.descripcion), plano(s.titulo)]) {
+  const textos = [plano(l.descripcion), plano(s.titulo)];
+  if (l.tipo !== 'inmueble') textos.reverse(); // el titulo es la marca o el objeto; la descripcion habla de mas cosas
+  for (const texto of textos) {
     for (const [k, [, patron]] of Object.entries(clases)) if (patron?.test(texto)) return k;
   }
   return Object.keys(clases).at(-1);
 }
-
-// ---------------------------------------------------------------- Ilustraciones
-// a: tono suave, b: tono principal, c: detalle claro. Los colores salen del CSS.
-const ruedas = (...xs) => xs.map((x) => `<circle class="b" cx="${x}" cy="206" r="25"/><circle class="c" cx="${x}" cy="206" r="11"/>`).join('');
-const ventanas = (x0, y0, cols, filas, w, h, dx, dy) => Array.from({ length: cols * filas }, (_, i) => `<rect class="c" x="${x0 + (i % cols) * dx}" y="${y0 + Math.floor(i / cols) * dy}" width="${w}" height="${h}" rx="2"/>`).join('');
-const DIBUJOS = {
-  vivienda: `<rect class="a" x="70" y="130" width="80" height="101"/><rect class="a" x="260" y="105" width="75" height="126"/><rect class="b" x="135" y="62" width="135" height="169" rx="3"/>${ventanas(153, 82, 3, 3, 24, 26, 38, 40)}<rect class="c" x="188" y="201" width="30" height="30"/>`,
-  garaje: '<path class="b" d="M85 122 200 68l115 54v109H85z"/><rect class="c" x="125" y="140" width="150" height="91" rx="3"/><path class="m" d="M134 163h132M134 186h132M134 209h132"/>',
-  trastero: '<rect class="a" x="95" y="75" width="210" height="156" rx="4"/><rect class="b" x="118" y="164" width="78" height="67" rx="3"/><rect class="b" x="206" y="150" width="78" height="81" rx="3"/><rect class="b" x="134" y="110" width="62" height="50" rx="3"/><path class="l" d="M118 188h78M206 176h78M134 128h62"/>',
-  nave: '<path class="b" d="M75 231V92l62 38V92l62 38V92l62 38V92l64 38v101z"/><rect class="c" x="170" y="170" width="60" height="61"/><rect class="c" x="98" y="155" width="46" height="22" rx="2"/><rect class="c" x="256" y="155" width="46" height="22" rx="2"/>',
-  local: '<rect class="a" x="85" y="60" width="230" height="60"/><rect class="b" x="85" y="112" width="230" height="119"/><path class="c" d="M78 104h244v14a20 20 0 0 1-40.600 0 20 20 0 0 1-40.700 0 20 20 0 0 1-40.700 0 20 20 0 0 1-40.700 0 20 20 0 0 1-40.600 0 20 20 0 0 1-40.700 0z"/><rect class="c" x="105" y="155" width="118" height="54" rx="3"/><rect class="c" x="245" y="155" width="48" height="76" rx="3"/>',
-  terreno: '<circle class="c" cx="300" cy="82" r="24"/><path class="a" d="M0 180q100-70 200-20t200-15v155H0z"/><path class="b" d="M0 215q110-45 220-10t180-15v110H0z"/><path class="l" d="M60 300 165 208M160 300l45-88M260 300l-15-84M360 300l-75-88"/><path class="b" d="M100 185v-32"/><circle class="b" cx="100" cy="140" r="24"/><rect class="b" x="96" y="150" width="8" height="50"/>',
-  otro: '<path class="a" d="M200 78 305 122 200 166 95 122z"/><path class="b" d="M95 122 200 166v75L95 195z"/><path class="b" opacity=".78" d="M305 122 200 166v75l105-46z"/><path class="c" d="m147 100 105 44v26l-22-9v-18L126 109z"/>',
-  coche: `<path class="b" d="M62 208v-34q1-15 21-18l45-7 37-36q8-8 20-8h64q13 0 21 9l31 35 26 7q16 4 16 20v32z"/><path class="c" d="m147 148 27-26q3-3 8-3h25v29zM219 119h27q6 0 10 5l21 24h-58z"/>${ruedas(122, 283)}`,
-  furgoneta: `<path class="b" d="M58 208V104q0-15 15-15h177q11 0 17 9l33 48 28 8q12 4 12 17v37z"/><path class="c" d="M236 107h14l27 40h-41z"/><path class="l" d="M222 92v112"/>${ruedas(115, 285)}`,
-  camion: `<rect class="a" x="48" y="75" width="190" height="125" rx="4"/><path class="b" d="M248 112h45q9 0 14 8l28 42v46h-87zM48 196h290v12H48z"/><path class="c" d="M264 127h27l24 36h-51z"/>${ruedas(98, 156, 292)}`,
-  moto: '<circle class="t" cx="112" cy="196" r="35"/><circle class="t" cx="288" cy="196" r="35"/><path class="t" d="m112 196 46-46h74l56 46M232 150l24-44h28"/><path class="b" d="M168 130q34-24 74 0l-10 30h-58zM116 128h56l-6 20h-34zM170 165h54l-10 34h-38z"/>',
-  barco: '<path class="b" d="M75 186h250l-34 44H112z"/><path class="t" d="M200 62v122"/><path class="a" d="m212 68 82 104h-82z"/><path class="c" d="m188 88-68 84h68z"/><path class="m" d="M40 254q20-12 40 0t40 0 40 0 40 0 40 0 40 0 40 0 40 0"/>',
-  joyas: '<circle class="t" cx="200" cy="178" r="56"/><path class="b" d="M160 78h80l24 28-64 60-64-60z"/><path class="l" d="M136 106h128M182 106l18 58 18-58-18-28z"/>',
-  maquinaria: '<circle class="d" cx="200" cy="150" r="74"/><circle class="b" cx="200" cy="150" r="64"/><circle class="c" cx="200" cy="150" r="26"/>',
-  mobiliario: '<path class="a" d="M125 85q0-15 15-15h120q15 0 15 15v85H125z"/><path class="b" d="M92 140q0-17 17-17t17 17v35h148v-35q0-17 17-17t17 17v75H92z"/><path class="b" d="M108 215h14v18h-14zM278 215h14v18h-14z"/>',
-  electronica: '<rect class="b" x="105" y="75" width="190" height="124" rx="8"/><rect class="c" x="117" y="87" width="166" height="100" rx="3"/><path class="b" d="M75 209h250l-14 20H89z"/>',
-  derechos: '<path class="b" d="M130 58h100l45 45v132H130z"/><path class="a" d="M230 58v45h45z"/><path class="l" d="M152 128h100M152 150h100M152 172h62"/><circle class="c" cx="240" cy="200" r="17"/>',
-};
-
-export const ilustracion = (clase, tipo) => `<svg class="ilustracion ${tipo}" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect class="f" width="400" height="300"/><rect class="s" y="231" width="400" height="69"/>${DIBUJOS[clase] ?? DIBUJOS.otro}</svg>`;
 
 // ---------------------------------------------------------------- Imagenes oficiales
 const REF = /^\d{7}[A-Z]{2}\d{4}[A-Z](\d{4}[A-Z]{2})?$/i;
@@ -139,6 +116,108 @@ export function exterior(ref) {
 export async function probarClave(clave) {
   const m = await (await fetch(`https://maps.googleapis.com/maps/api/streetview/metadata?location=41.4036,2.1744&key=${encodeURIComponent(clave)}`)).json();
   return m.status === 'OK' ? null : m.error_message ?? m.status;
+}
+
+// ---------------------------------------------------------------- Fotos orientativas (Wikipedia)
+const hasta = (anio, ...tramos) => tramos.find(([tope]) => anio && anio <= tope)?.[1] ?? tramos.at(-1)[1];
+// Modelos con varias generaciones muy distintas: se elige la del año del vehiculo.
+const GENERACIONES = [
+  [/^volkswagen golf/, (a) => `Volkswagen Golf Mk${hasta(a, [2003, 4], [2008, 5], [2012, 6], [2019, 7], [9999, 8])}`],
+  [/^ford focus/, (a) => `Ford Focus (${hasta(a, [2004, 'first generation'], [2010, 'second generation, Europe'], [2018, 'third generation'], [9999, 'fourth generation'])})`],
+  [/^bmw (serie )?3(\d\d|\b)/, (a) => `BMW 3 Series (${hasta(a, [2004, 'E46'], [2011, 'E90'], [2018, 'F30'], [9999, 'G20'])})`],
+  [/^bmw (serie )?1(\d\d|\b)/, (a) => `BMW 1 Series (${hasta(a, [2011, 'E87'], [2019, 'F20'], [9999, 'F40'])})`],
+  [/^mercedes-benz (clase )?c ?\d/, (a) => `Mercedes-Benz C-Class (${hasta(a, [2006, 'W203'], [2013, 'W204'], [2020, 'W205'], [9999, 'W206'])})`],
+  [/^mercedes-benz (clase )?a ?\d/, (a) => `Mercedes-Benz A-Class (${hasta(a, [2011, 'W169'], [2017, 'W176'], [9999, 'W177'])})`],
+  [/^mercedes-benz (clase )?s ?\d/, (a) => `Mercedes-Benz S-Class (${hasta(a, [2005, 'W220'], [2013, 'W221'], [2020, 'W222'], [9999, 'W223'])})`],
+];
+const NOMBRES = [
+  [/^bmw (serie )?3(\d\d|\b)/, 'BMW 3 Series'], [/^bmw (serie )?1(\d\d|\b)/, 'BMW 1 Series'], [/^bmw (serie )?5(\d\d|\b)/, 'BMW 5 Series'], [/^bmw .*\bx([1-7])/, (m) => `BMW X${m[1]}`],
+  [/^mercedes-benz (clk|cla|clc|cls|gla|glb|glc|gle|slk|ml|gl)\b/, (m) => `Mercedes-Benz ${m[1].toUpperCase()}-Class`], [/^mercedes-benz (?:clase )?([abcegs]) ?\d/, (m) => `Mercedes-Benz ${m[1].toUpperCase()}-Class`],
+  [/^audi rs ?(\d)/, (m) => `Audi RS ${m[1]}`], [/^iveco 35|^iveco daily/, 'Iveco Daily'], [/jumpy/, 'Citroën Jumpy'], [/^citroen .*c4 (picasso|spacetourer)/, 'Citroën C4 Picasso'],
+  [/^renault megane/, 'Renault Mégane'], [/^fiat doblo/, 'Fiat Doblò'], [/^kia cee/, 'Kia Ceed'], [/^nissan nv250/, 'Renault Kangoo'], [/^smart/, 'Smart Fortwo'], [/^skoda octavia/, 'Škoda Octavia'], [/^seat leon/, 'SEAT León'],
+  [/^hyundai i(\d\d)/, (m) => `Hyundai i${m[1]}`], [/^yamaha (yp|x-?max)/, 'Yamaha XMAX'], [/^yamaha (gpd|n-?max)/, 'Yamaha NMAX'], [/^suzuki (uh|uk|burgman)/, 'Suzuki Burgman'], [/^land rover discovery sport/, 'Land Rover Discovery Sport'],
+];
+const GENERICAS = { moto: 'Scooter (motorcycle)', camion: 'Iveco EuroCargo', joyas: 'Watch', hosteleria: 'Restaurant', mobiliario: 'Office chair', electronica: 'Laptop', maquinaria: 'Lathe' };
+
+/** Articulos de Wikipedia que pueden tener foto, del mas concreto al mas general. */
+export function articulos(s, l, municipio) {
+  const clase = subtipo(s, l), d = l.detalles ?? {};
+  if (l.tipo === 'inmueble') {
+    if (!municipio) return [];
+    const [base, art] = municipio.split('/')[0].split(', ');
+    const n = art ? (art.endsWith("'") ? art + base : `${art} ${base}`) : base;
+    return [`ca:${n}`, `en:${n}`, `es:${n}`];
+  }
+  const lista = [];
+  if (l.tipo === 'vehiculo') {
+    const nombre = (d.marca ? `${d.marca} ${d.modelo ?? ''}` : s.titulo.replace(/^EJEMPLO · /, '')).replace(/\bnuevo\s+/i, '').trim(), t = plano(nombre);
+    const g = GENERACIONES.find(([r]) => r.test(t));
+    // Un "CDI" matriculado aqui hace poco es un coche antiguo importado.
+    if (g) lista.push(g[1](/\d ?cdi/.test(t) && !(d.anio < 2010) ? 2010 : Number(d.anio) || 0));
+    const n = NOMBRES.find(([r]) => r.test(t));
+    if (n) lista.push(typeof n[1] === 'string' ? n[1] : n[1](t.match(n[0])));
+    const p = nombre.split(/\s+/);
+    if (p.length > 2) lista.push(p.slice(0, 3).join(' '));
+    if (p.length > 1) lista.push(p.slice(0, 2).join(' '));
+  }
+  if (GENERICAS[clase]) lista.push(GENERICAS[clase]);
+  return [...new Set(lista)].map((x) => `en:${x}`);
+}
+
+const wiki = (idioma, q) => fetch(`https://${idioma}.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&${q}`).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+const NO_ES_FOTO = /\.svg$|\.gif$|flag|bander|escut|escudo|coat_of|localitz|location|mapa|logo|collage/i;
+const portadas = new Map(); // articulo -> { src, archivo, titulo } o null
+let cola = new Map(), aviso = null;
+
+// Se piden todas las de la pantalla en una sola consulta.
+function portadaDe(clave) {
+  if (!portadas.has(clave)) {
+    portadas.set(clave, new Promise((r) => cola.set(clave, r)));
+    aviso ??= setTimeout(vaciarCola, 40);
+  }
+  return portadas.get(clave);
+}
+
+async function vaciarCola() {
+  const pedidos = cola;
+  cola = new Map();
+  aviso = null;
+  const grupos = {};
+  for (const clave of pedidos.keys()) (grupos[clave.slice(0, 2)] ??= []).push(clave);
+  await Promise.all(Object.entries(grupos).flatMap(([idioma, claves]) => Array.from({ length: Math.ceil(claves.length / 50) }, (_, i) => claves.slice(i * 50, i * 50 + 50)).map(async (parte) => {
+    try {
+      const { query: q } = await wiki(idioma, `redirects=1&prop=pageimages&piprop=thumbnail|name&pilimit=50&pithumbsize=800&titles=${encodeURIComponent(parte.map((c) => c.slice(3)).join('|'))}`);
+      const cambios = new Map([...(q.normalized ?? []), ...(q.redirects ?? [])].map((x) => [x.from, x.to]));
+      const paginas = new Map((q.pages ?? []).map((p) => [p.title, p]));
+      for (const clave of parte) {
+        let t = clave.slice(3);
+        for (let i = 0; i < 4 && cambios.has(t); i++) t = cambios.get(t);
+        const p = paginas.get(t);
+        pedidos.get(clave)(p?.thumbnail && !NO_ES_FOTO.test(p.pageimage) ? { src: p.thumbnail.source, archivo: p.pageimage, titulo: p.title } : null);
+      }
+    } catch (e) {
+      console.warn('Wikipedia:', e.message);
+      for (const clave of parte) { portadas.delete(clave); pedidos.get(clave)(null); }
+    }
+  })));
+}
+
+/** Foto de otro bien igual o parecido, o del municipio. Nunca es el bien subastado. */
+export async function orientativa(s, l, municipio) {
+  const xs = await Promise.all(articulos(s, l, municipio).map(portadaDe));
+  return xs.find(Boolean) ?? null;
+}
+export const fotoDe = (articulo) => portadaDe(`en:${articulo}`);
+
+/** Autor y licencia de una foto orientativa: hay que citarlos junto a ella. */
+export async function credito(archivo) {
+  const enlace = `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(archivo)}`;
+  try {
+    const { query: q } = await wiki('en', `prop=imageinfo&iiprop=extmetadata&iiextmetadatafilter=Artist|LicenseShortName&titles=${encodeURIComponent(`File:${archivo}`)}`);
+    const m = q.pages[0].imageinfo[0].extmetadata;
+    const autor = new DOMParser().parseFromString(m.Artist?.value ?? '', 'text/html').body.textContent.trim().replace(/\s+/g, ' ').slice(0, 80);
+    return { enlace, texto: [autor, m.LicenseShortName?.value, 'Wikimedia Commons'].filter(Boolean).join(', ') };
+  } catch { return { enlace, texto: 'Wikimedia Commons' }; }
 }
 
 /** Reduce una foto para guardarla: 1100 px de lado como mucho y unos 300 KB. */
