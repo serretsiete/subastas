@@ -54,6 +54,46 @@ export function rellenar(igual, { municipios, provincias }) {
   igual('rellenar: el lote 3 sigue siendo el 3', combinar(null, leerTexto('Identificador\tSUB-JA-2026-900001\nLote 3\nValor subasta\t5,00 €', lugares).lista[0], municipios).lotes.map((x) => x.numero), [3]);
   igual('rellenar: parte que se vende', ['100,00 % del pleno dominio de la vivienda', '50,00 % del pleno dominio de la vivienda', '33,33 % del pleno dominio de la vivienda'].map((x) => loteDeTexto(x, { municipios }).detalles.parte ?? null), [null, '1/2', '33,33 %']);
   igual('rellenar: el estado de la alerta se guarda', combinar(null, alertas('Vehiculos', una('SUB-AT-2026-1', 'TURISMO SEAT LEON').replace('Celebrándose', 'Suspendida'))[0], municipios).estado, 'suspendida');
+  const resultados = `Portal de Subastas
+Resultados 1 a 4 de 4
+
+SUBASTA SUB-JA-2026-900010
+JUZGADO 1ª INSTANCIA 2 - LLEIDA
+
+Expediente: 1/13
+
+Estado: Celebrándose - [Conclusión prevista: 23/12/2026 a las 18:00:00]
+
+Urbana. MITAD INDIVISA DE vivienda, sita en el término de Juneda, calle Inventada, número 3.
+
+Más... (Referencia SUB-JA-2026-900010)
+SUBASTA SUB-AT-2026-900011
+UNIDAD DE SUBASTAS - AGENCIA TRIBUTARIA
+
+Estado: Próxima apertura
+
+TURISMO SEAT LEON 0000KCC
+
+Más... (Referencia SUB-AT-2026-900011)
+SUBASTA SUB-JV-2026-900012
+SECCION CIVIL - LLEIDA
+
+Estado: Celebrándose - [Conclusión prevista: 04/01/2027 a las 18:00:00]
+
+Finca 1 RP 2
+
+Más... (Referencia SUB-JV-2026-900012)
+SUBASTA SUB-JA-2026-900013
+Estado: Celebrándose - [Conclusión prevista: 05/01/2027 a las 18:00:00]
+Collar de oro
+Más... (Referencia SUB-JA-2026-900013)
+
+subir
+Acerca del Portal`;
+  const rs = leerTexto(resultados, lugares).lista;
+  igual('rellenar: resultados del portal', rs.map((x) => [x.id, x.estado, x.organismo, x.fin, x.lotes[0].tipo]), [['SUB-JA-2026-900010', 'activa', 'Juzgado de Lleida', '2026-12-23T17:00:00.000Z', 'inmueble'], ['SUB-AT-2026-900011', 'activa', null, null, 'vehiculo'], ['SUB-JV-2026-900012', 'activa', 'Juzgado de Lleida', '2027-01-04T17:00:00.000Z', 'inmueble'], ['SUB-JA-2026-900013', 'activa', null, '2027-01-05T17:00:00.000Z', 'sin_clasificar']]);
+  igual('rellenar: provincia solo si el texto la confirma', [rs[0].lotes[0].cod_municipio, rs[0].lotes[0].detalles.parte, rs[2].lotes[0].cod_provincia ?? null, rs[2].lotes[0].detalles.prov_organismo], ['25119', '1/2', null, '25']);
+  igual('rellenar: lo elegido en el portal ayuda', [leerTexto(resultados, lugares, { pista: 'pertenencia' }).lista[3].lotes[0].tipo, leerTexto(resultados, lugares, { prov: '25' }).lista[2].lotes[0].cod_provincia], ['pertenencia', '25']);
   igual('rellenar: los lotes de una alerta conservan su número', alertas('Vehiculos', una('SUB-JV-2026-2', 'Subasta con varios lotes. Lote 2: TURISMO SEAT LEON Lote 5: FURGONETA FORD TRANSIT'))[0].lotes.map((x) => [x.numero, x.detalles.marca]), [[2, 'Seat'], [5, 'Ford']]);
   igual('rellenar: descripción vacía', loteDeTexto('Ver detalle en contenido subasta').descripcion, null);
 }
