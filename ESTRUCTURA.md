@@ -154,6 +154,28 @@ La fase 0 va primero porque decide cuánto detalle tendrán las fichas.
 
 Hecho a 22 de diciembre de 2026: fases 1, 3, 4, el mapa y la pestaña Bancos. Falta el lector de alertas por correo (fases 0 y 2), que espera al primer aviso real.
 
+### Mejoras tras comparar con otras webs
+
+Se han mirado subastas.ai, MundoSubastas, Cazasubastas, MapaSubastas y SubastasIA (diciembre de 2026).
+
+| Orden | Mejora | Estado |
+|---|---|---|
+| 1 | Calculadora de puja u oferta máxima, con impuesto, cargas, reforma y margen | Hecha |
+| 2 | Qué pasa en una judicial según lo que ofrezcas, y su depósito del 20 % | Hecha |
+| 3 | Lista de riesgos por revisar en cada ficha | Hecha |
+| 4 | Fases de cada subasta, agrupadas en Favoritas | Hecha |
+| 5 | Comparar las favoritas en una tabla | Hecha |
+| 6 | Añadir el cierre al calendario, con dos avisos | Hecha |
+| 7 | Etiqueta «Nueva» desde la última visita | Hecha |
+| 8 | Descargar los resultados para Excel | Hecha |
+| 9 | Búsquedas guardadas, con aviso de cuántas nuevas hay | Pendiente |
+| 10 | Cambios de precio de los inmuebles de bancos guardados | Pendiente |
+| 11 | Guía corta con las palabras de las subastas | Pendiente |
+| 12 | Leer en la web las alertas del BOE | Espera al primer correo real |
+| 13 | Precios a los que se adjudicaron subastas parecidas | Falta una fuente que se pueda usar |
+
+Los cálculos y riesgos están en `web/js/estudio.js`, y lo que apuntas se guarda en la columna `plan` de `seguimiento`. Los tipos salen de la [Agencia Tributaria de Cataluña](https://atc.gencat.cat/es/tributs/itpajd/tpo/tarifes-tipus/) y las reglas judiciales, de la [Ley de Enjuiciamiento Civil](https://www.boe.es/buscar/act.php?id=BOE-A-2000-323#a670). Si cambian, hay que actualizarlos ahí.
+
 ## 11. Qué necesito de ti
 
 1. Cuenta gratuita en GitHub y en Supabase.
