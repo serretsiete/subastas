@@ -4,10 +4,10 @@ import { PGlite } from 'https://cdn.jsdelivr.net/npm/@electric-sql/pglite@0.6.4/
 import { anunciosDeSubasta, analizar, fechaMadrid, juzgadoDe, partidoCatalan } from '../lectores/analizar.mjs';
 import { agrupar, anioMatricula, leerFicha, leerLista } from '../lectores/analizar_seg_social.mjs';
 import { analizarCido } from '../lectores/analizar_cido.mjs';
-import { analizarPlacsp, leerArchivo, mesesPorLeer, reunir, vehiculoDeTexto } from '../lectores/analizar_placsp.mjs';
+import { adjudicaciones, analizarPlacsp, leerArchivo, mesesPorLeer, reunir, vehiculoDeTexto } from '../lectores/analizar_placsp.mjs';
 import { leerAduana, leerDecomisos, paginasAduanas, paginasDecomisos } from '../lectores/analizar_estado.mjs';
-import { deBanco, enIdealista, portalDe, portales } from '../web/js/bancos.js';
-import { calendario, coste, impuesto, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from '../web/js/estudio.js';
+import { conPrecio, deBanco, enIdealista, porRevisar, ultimoCambio, portalDe, portales } from '../web/js/bancos.js';
+import { calendario, coste, impuesto, parecidas, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from '../web/js/estudio.js';
 import { necesitaPasos } from '../web/js/oficial.js';
 import * as muestras from './muestras.mjs';
 import { boletines } from './boletines.js';
@@ -61,6 +61,24 @@ async function seguridadSocial() {
   igual('CIDO: vehículo sin plazo pero reciente', cido({ titol: "Subhasta d'un vehicle Fiat 500", importIvaExclos: 0 }).lotes[0].tipo, 'vehiculo');
   igual('CIDO: anuncio parado hace meses, se ignora', cido({ titol: "Subhasta d'un bé moble", maxDataPublicacioDocument: '2025-01-09' }), null);
   igual('CIDO: alquileres y compras, se ignoran', [cido({ titol: "Arrendament d'un magatzem" }), cido({ titol: "Adquisició d'un bé immoble" }), cido({ titol: 'Alienació de fusta' })], [null, null, null]);
+}
+
+function preciosPasados() {
+  const lote = (n, salida) => `<cac:ProcurementProjectLot><cbc:ID schemeName="ID_LOTE">${n}</cbc:ID><cac:ProcurementProject><cbc:Name>Plaza de garaje ${n}</cbc:Name><cac:BudgetAmount><cbc:TaxExclusiveAmount currencyID="EUR">${salida}</cbc:TaxExclusiveAmount></cac:BudgetAmount></cac:ProcurementProject></cac:ProcurementProjectLot>`;
+  const fin = (n, cod, importe) => `<cac:TenderResult><cbc:ResultCode>${cod}</cbc:ResultCode><cbc:Description>Se adjudica a PERSONA INVENTADA</cbc:Description><cbc:AwardDate>2026-11-09</cbc:AwardDate><cbc:ReceivedTenderQuantity>3</cbc:ReceivedTenderQuantity><cac:WinningParty><cac:PartyName><cbc:Name>PERSONA INVENTADA</cbc:Name></cac:PartyName></cac:WinningParty><cac:AwardedTenderedProject><cbc:ProcurementProjectLotID>${n}</cbc:ProcurementProjectLotID><cac:LegalMonetaryTotal><cbc:TaxExclusiveAmount currencyID="EUR">${importe}</cbc:TaxExclusiveAmount></cac:LegalMonetaryTotal></cac:AwardedTenderedProject></cac:TenderResult>`;
+  const base = muestras.entradaPlacsp({ id: 90, titulo: 'Enajenación de garajes', lotes: lote(1, 1000) + lote(2, 1000) + lote(3, 1000) }).replace(/(ContractFolderStatusCode[^>]*>)PUB/, '$1RES');
+  const rs = adjudicaciones(base + fin(1, 9, 1500) + fin(2, 3, 0) + fin(3, 9, 5), lugares);
+  igual('Adjudicaciones: vendida, sin comprador e importe disparatado', rs.map((x) => [x.id, x.estado, x.tipo, x.salida, x.importe, x.ofertas, x.fecha]), [['PLACSP-90-1', 'vendida', 'inmueble', 1000, 1500, 3, '2026-11-09'], ['PLACSP-90-2', 'desierta', 'inmueble', 1000, null, 3, '2026-11-09']]);
+  igual('Adjudicaciones: nunca quien compra', /INVENTADA/.test(JSON.stringify(rs)), false);
+  igual('Adjudicaciones: una venta abierta no cuenta', adjudicaciones(muestras.entradaPlacsp({ id: 90, titulo: 'Enajenación de garajes', lotes: lote(1, 1000) }) + fin(1, 9, 1500), lugares), []);
+  const v = (importe, cod_provincia, clase = 'garaje') => ({ clase, cod_provincia, cod_municipio: null, estado: importe ? 'vendida' : 'desierta', salida: 100, importe, ofertas: 2, fecha: '2026-11-09' });
+  const xs = [v(100, '25'), v(110, '25'), v(120, '25'), v(200, '08'), v(300, '08'), v(null, '08'), v(500, '25', 'nave')];
+  const r = (op, min) => { const x = parecidas(xs, op, min); return x && [x.ambito, x.vendidas, x.desiertas, x.subida, x.suficiente]; };
+  igual('Parecidas: provincia si hay bastantes; si no, España', [r({ clase: 'garaje', provincia: '25' }, 3), r({ clase: 'garaje', provincia: '25' }), r({ clase: 'nave' }), r({ clase: 'local' })], [['provincia', 3, 0, 10, true], ['espana', 5, 1, 20, true], ['espana', 1, 0, 400, false], null]);
+  const piso = (precios, extra = {}) => ({ creada: '2026-11-01T10:00:00Z', lotes: [{ valor_subasta: precios.at(-1)?.valor ?? null, detalles: { precios, ...extra } }] });
+  const uno = conPrecio([], 100000, '2026-11-01'), dos = conPrecio(uno, 95000, '2026-12-01');
+  igual('Bancos: bajada, mismo precio y corrección del mismo día', [ultimoCambio(piso(dos)), conPrecio(dos, 95000, '2026-12-10').length, conPrecio(dos, 100000, '2026-12-01')], [{ euros: -5000, por: -5, fecha: '2026-12-01' }, 2, [{ fecha: '2026-11-01', valor: 100000 }]]);
+  igual('Bancos: por revisar a los catorce días', [porRevisar(piso(dos), Date.parse('2026-12-10')), porRevisar(piso(dos), Date.parse('2026-12-20')), porRevisar(piso(dos, { revisado: '2026-12-19' }), Date.parse('2026-12-20')), porRevisar(piso(dos, { vendido: true }), Date.parse('2027-02-01'))], [false, true, false, false]);
 }
 
 async function todaEspana() {
@@ -354,7 +372,7 @@ async function estudio() {
   igual('Excel: decimales con coma y sin fórmulas', tablaExcel([['=1+1', 2.5, 'a"b']]), '\uFEFF"\'=1+1";2,5;"a""b"');
 }
 
-for (const [nombre, fn] of [['Números y riesgos', estudio], ['Inmuebles de bancos', bancos], ['Lector del BOE', lector], ['Seguridad Social y CIDO', seguridadSocial], ['Toda España', todaEspana], ['Portales públicos', () => portalesPublicos(igual, falla, lugares)], ['Boletines provinciales', () => boletines(igual, lugares)], ['Distancia, precios y filtros', calculos], ['Precio de mercado', mercado], ['Mapa y avisos', avisos], ['Base de datos', base]]) {
+for (const [nombre, fn] of [['Números y riesgos', estudio], ['Inmuebles de bancos', bancos], ['Lector del BOE', lector], ['Seguridad Social y CIDO', seguridadSocial], ['Toda España', todaEspana], ['Precios de adjudicación y de bancos', preciosPasados], ['Portales públicos', () => portalesPublicos(igual, falla, lugares)], ['Boletines provinciales', () => boletines(igual, lugares)], ['Distancia, precios y filtros', calculos], ['Precio de mercado', mercado], ['Mapa y avisos', avisos], ['Base de datos', base]]) {
   pantalla.textContent += `\n${nombre}\n`;
   try { await fn(); } catch (e) { fallos++; pantalla.textContent += `ERROR ${e.message}\n${e.stack}\n`; }
 }

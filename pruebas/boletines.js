@@ -34,18 +34,40 @@ const muestras = {
   Salamanca: '   Armenteros.\n   Subasta de un solar.\n        CVE: BOP-SA-20261221-003\n',
   León: '- Ayuntamiento de Villadangos del Páramo\n\n   Subasta de un solar\n',
   Cuenca: 'Ayuntamiento de Almendros.— Subasta de un solar ........ 3\n\n',
+  Andalucía: '<entry><title>Boletín número 245 de 22 de diciembre de 2026</title><p><strong>5. Anuncios</strong></p><p>Ayuntamientos</p><ul><li><a href="http://www.juntadeandalucia.es/boja/2026/245/60.html">Anuncio de 1 de diciembre de 2026, del Ayuntamiento de Baeza, por el que se convoca subasta de un solar en Baeza.</a><br/><a href="http://x/1.pdf"><strong>Descarga en PDF</strong></a></li></ul></entry>',
+  'Castilla y León': '<h5 class="encabezado6">AYUNTAMIENTO DE LEDRADA (SALAMANCA)</h5>  <p>ANUNCIO de 1 de diciembre de 2026, relativo a la subasta de un solar.</p>\n <ul class="descargaBoletin">\n <li><a href=\'https://bocyl.jcyl.es/boletines/2026/12/22/pdf/1.pdf\' title="x">',
+  Galicia: '<item><title>ANUNCIO de 1 de diciembre de 2026 por el que se convoca la subasta de un solar.</title><description><![CDATA[VI. Anuncios </br> Ayuntamiento de Boiro]]></description><link>https://www.xunta.gal/dog/1_es.html</link><pubDate>Tue, 22 Dec 2026 00:00:00 +0100</pubDate></item>',
+  Canarias: '<item>\n <title>Ayuntamiento de Agulo.- Anuncio de 1 de diciembre de 2026, por el que se convoca subasta de un solar.</title>\n <link>https://www.gobiernodecanarias.org/boc/2026/256/019.html</link><pubDate>Tue, 22 Dec 2026 00:00:00 +0000</pubDate></item>',
+  Aragón: '[\n{\n"NOrden" : "1 de 40",\n"Emisor" : "AYUNTAMIENTO DE BENASQUE",\n"Titulo" : "ANUNCIO del Ayuntamiento de Benasque, relativo a la subasta de un solar.",\n"UriEli" : "",\n"UrlPdf" : "`https://www.boa.aragon.es/cgi-bin/EBOA/BRSCGI?CMD=VEROBJ&MLKOB=1´`https://x/"\n}\n]',
+  'País Vasco': '<h5 class="BOPVSumarioOrganismo">AYUNTAMIENTO DE AMURRIO </h5><div class="txtBloque"><p class="BOPVSumarioTitulo"><a href="2026/12/1a.shtml">ANUNCIO por el que se convoca subasta de un solar.</a></p>',
 };
 muestras.Huesca = muestras.Granada.replace('AYUNTAMIENTO DE LA ZUBIA', 'Benasque');
 muestras.Sevilla = muestras.Granada.replace('AYUNTAMIENTO DE LA ZUBIA', 'Mairena del Aljarafe');
 const pueblos = { Granada: 'La Zubia', Huesca: 'Benasque', Sevilla: 'Mairena del Aljarafe', Jaén: 'Jimena', 'Ciudad Real': 'La Solana', Murcia: 'Cartagena', Madrid: 'Pinto', Navarra: 'Odieta', Ávila: 'Arévalo', Cádiz: 'Barbate', Castellón: 'Altura', Córdoba: 'Espejo', Valencia: 'Albaida', Valladolid: 'Rueda', Zaragoza: 'Erla', 'Santa Cruz de Tenerife': 'Agulo',
-  Cáceres: 'Jerte', Huelva: 'Cartaya', Ourense: 'Padrenda', Alicante: 'Algorfa', Asturias: 'Navia', Cantabria: 'San Felices de Buelna', Zamora: 'Alcañices', 'La Rioja': 'Bergasa', Guadalajara: 'Hita', Álava: 'Amurrio', Soria: 'Alcubilla de las Peñas', Teruel: 'San Agustín', Lugo: 'Chantada', Pontevedra: 'O Rosal', 'A Coruña': 'Boiro', Salamanca: 'Armenteros', León: 'Villadangos del Páramo', Cuenca: 'Almendros' };
+  Cáceres: 'Jerte', Huelva: 'Cartaya', Ourense: 'Padrenda', Alicante: 'Algorfa', Asturias: 'Navia', Cantabria: 'San Felices de Buelna', Zamora: 'Alcañices', 'La Rioja': 'Bergasa', Guadalajara: 'Hita', Álava: 'Amurrio', Soria: 'Alcubilla de las Peñas', Teruel: 'San Agustín', Lugo: 'Chantada', Pontevedra: 'O Rosal', 'A Coruña': 'Boiro', Salamanca: 'Armenteros', León: 'Villadangos del Páramo', Cuenca: 'Almendros',
+  'Castilla y León': 'Ledrada', Galicia: 'Boiro', Canarias: 'Agulo', Aragón: 'Benasque', 'País Vasco': 'Amurrio' };
 
 export async function boletines(igual, lugares) {
   const pasar = (n, x) => analizarBoletin(x, n, '2026-12-22', lugares);
   for (const [n, b] of Object.entries(BOLETINES)) {
     const xs = b.leer(muestras[n], 'https://x.es/1.pdf'), s = pasar(n, xs[0]);
-    igual(`Boletín de ${n}`, [xs.length, s?.organismo.toLowerCase(), s?.lotes[0].tipo, /^https:\/\/\S+$/.test(s?.enlace ?? '')], [1, `ayuntamiento de ${pueblos[n]}`.toLowerCase(), 'inmueble', true]);
+    igual(`Boletín de ${n}`, [xs.length, s?.organismo.toLowerCase(), s?.lotes[0].tipo, /^https:\/\/\S+$/.test(s?.enlace ?? '')], [1, (n === 'Andalucía' ? 'Ayuntamientos' : `ayuntamiento de ${pueblos[n]}`).toLowerCase(), 'inmueble', true]);
   }
+  const auto = (n, titulo, quien = 'CONSEJERÍA DE ECONOMÍA Y HACIENDA') => pasar(n, { quien, titulo, url: 'https://x.es/' });
+  const lugarDe = (s) => s && [s.lotes[0].cod_provincia, s.lotes[0].cod_municipio];
+  igual('Autonómicos: provincia y pueblo', [
+    auto('Castilla y León', 'RESOLUCIÓN de 1 de diciembre de 2026, de la Delegación Territorial de León, por la que se anuncia subasta pública de un local en Astorga.'),
+    auto('Castilla y León', 'ACUERDO de 1 de diciembre de 2026, del Pleno, por el que se convoca concurso para la venta forzosa de inmueble.', 'AYUNTAMIENTO DE VAL DE SAN LORENZO (LEÓN)'),
+    auto('Andalucía', 'Resolución por la que se anuncia la subasta de varios inmuebles en la provincia de Jaén.'),
+    auto('Aragón', 'ANUNCIO relativo a la subasta de varios inmuebles de la Comunidad Autónoma.'),
+  ].map(lugarDe), [['24', '24008'], ['24', '24185'], ['23', null], [null, null]]);
+  igual('Autonómicos: lo que no vende bienes se ignora', [
+    auto('Andalucía', 'Resolución de 1 de diciembre de 2026, por la que se hace público el resultado de las subastas de pagarés.'),
+    auto('Castilla y León', 'ORDEN por la que se adjudica la subasta pública de un local en Ledrada.'),
+    auto('Castilla y León', 'RESOLUCIÓN por la que se convocan ayudas en Venta de Baños (Palencia).'),
+    auto('Galicia', 'ORDEN por la que se autoriza la enajenación de una finca.'),
+    auto('Castilla y León', 'ORDEN por la que se regula la venta directa de productos agroalimentarios.'),
+  ], [null, null, null, null, null]);
   const x = (titulo, quien = 'AYUNTAMIENTO DE JIMENA') => pasar('Jaén', { quien, titulo, url: 'https://x.es/' });
   igual('Boletines: lo que no es vender un bien se ignora', ['Ordenanza de venta ambulante', 'Subasta de aprovechamiento de pastos', 'Adjudicación de la subasta de un solar', 'Subasta de madera', 'Aprobación del presupuesto', 'Subasta extraordinaria de ganado', 'Proyecto de taller y venta de maquinaria', 'Subasta explotación de trufas', 'Licitación subasta chopos', 'Poxa pública do aproveitamento madeireiro en cinco parcelas'].map((t) => x(t)), Array(10).fill(null));
   igual('Boletines: juzgados y Hacienda ya llegan por el BOE', x('Subasta de una vivienda', 'JUZGADO DE LO SOCIAL 1'), null);
