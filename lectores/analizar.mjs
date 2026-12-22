@@ -8,15 +8,34 @@ const ALIAS = { gerona: '17', 'lérida': '25', lerida: '25', vizcaya: '48', 'gui
 const lista = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
 const escapar = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** Anuncios de subasta de la seccion V de un sumario de la API del BOE. */
+// Los 49 partidos judiciales de Cataluña. El BOE titula cada anuncio judicial con el nombre del suyo, en mayusculas y sin acentos.
+const PARTIDOS = ['Arenys de Mar', 'Badalona', 'Barcelona', 'Berga', 'Cerdanyola del Vallès', 'Cornellà de Llobregat', 'Esplugues de Llobregat', 'Gavà', 'Granollers',
+  "L'Hospitalet de Llobregat", 'Igualada', 'Manresa', 'Martorell', 'Mataró', 'Mollet del Vallès', 'El Prat de Llobregat', 'Rubí', 'Sabadell', 'Sant Boi de Llobregat',
+  'Sant Feliu de Llobregat', 'Santa Coloma de Gramenet', 'Terrassa', 'Vic', 'Vilafranca del Penedès', 'Vilanova i la Geltrú',
+  'Blanes', 'Figueres', 'Girona', "La Bisbal d'Empordà", 'Olot', 'Puigcerdà', 'Ripoll', 'Sant Feliu de Guíxols', 'Santa Coloma de Farners',
+  'Balaguer', 'Cervera', 'Lleida', "La Seu d'Urgell", 'Solsona', 'Tremp', 'Vielha e Mijaran',
+  'Amposta', 'El Vendrell', 'Falset', 'Gandesa', 'Reus', 'Tarragona', 'Tortosa', 'Valls'];
+/** Sin acentos, articulos ni orden: "BISBAL (LA)" y "La Bisbal" dan lo mismo. */
+const esencia = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z]+/)
+  .filter((x) => x && !['l', 'la', 'el', 'd', 'de', 'del', 'i', 'e'].includes(x)).join(' ');
+const PARTIDO = new Map([...PARTIDOS.map((p) => [esencia(p), p]), ['bisbal', "La Bisbal d'Empordà"], ['vielha', 'Vielha e Mijaran']]);
+export const partidoCatalan = (titulo) => PARTIDO.get(esencia(titulo)) ?? null;
+
+/** Anuncios de subasta de un sumario de la API del BOE: seccion V, y seccion IV de los juzgados catalanes. */
 export function anunciosDeSubasta(sumario) {
   const salida = [];
   for (const diario of lista(sumario?.data?.sumario?.diario)) {
     for (const seccion of lista(diario.seccion)) {
-      if (!String(seccion.codigo).startsWith('5')) continue;
+      const judicial = String(seccion.codigo) === '4';
+      if (!judicial && !String(seccion.codigo).startsWith('5')) continue;
       for (const dep of lista(seccion.departamento)) {
         const items = [...lista(dep.item), ...lista(dep.epigrafe).flatMap((e) => lista(e.item))];
         for (const i of items) {
+          if (judicial) {
+            const juzgado = partidoCatalan(i.titulo);
+            if (juzgado) salida.push({ id: i.identificador, titulo: i.titulo, departamento: dep.nombre, juzgado });
+            continue;
+          }
           // Guardia Civil, Policia y otros anuncian a veces la venta sin decir "subasta".
           const vende = /enajenaci[oó]n|\bventa de\b/i.test(i.titulo) && /veh[ií]cul|motocicl|turismos\b|embarcaci|aeronave/i.test(i.titulo);
           if (!vende && !/subasta/i.test(i.titulo)) continue;
@@ -109,12 +128,21 @@ export const interesa = (lote) =>
   ['vehiculo', 'sin_clasificar'].includes(lote.tipo) || !lote.cod_provincia || PROVINCIAS_CATALUNYA.includes(lote.cod_provincia);
 
 /** Devuelve la subasta lista para guardar, o null si queda fuera del ambito. */
-export function analizar({ id, titulo, departamento, fecha, html }, { provincias, municipios }) {
+export function analizar({ id, titulo, departamento, juzgado, fecha, html }, { provincias, municipios }) {
   const ps = parrafos(html);
   const texto = ps.join('\n');
   const enlaceBoe = `https://www.boe.es/diario_boe/txt.php?id=${id}`;
   const portal = texto.match(/https:\/\/subastas\.boe\.es\/\S*?[?&]\w+=(SUB-[A-Z]+-\d{4}-\w+)/);
   const base = { fuente: 'boe_api', publicada: fecha, enlace_boe: enlaceBoe };
+
+  if (juzgado) {
+    // Tampoco dicen que se vende. El juzgado no es la ubicacion del bien, asi que no se guarda como tal.
+    return portal && {
+      ...base, id_oficial: portal[1], enlace: portal[0], organismo: `Juzgado de ${juzgado}`.replace(/ de El /, ' del '),
+      titulo: `Subasta judicial ${portal[1]}`,
+      lotes: [{ tipo: 'sin_clasificar', descripcion: null }],
+    };
+  }
 
   if (portal) {
     // Estos anuncios solo traen el identificador: ni bien, ni precio, ni fechas.
