@@ -326,6 +326,27 @@ async function base() {
   igual('Otro organismo completa lo que el BOE no dice', [(await ver('SUB-1')).titulo, (await ver('SUB-1')).precio, (await ver('SUB-2')).titulo], ['Casa', 7, 'SUB-2']);
   await importar(cac('CAC-1'));
   igual('Portales nuevos: se retira lo que desaparece', [await uno(`select public.retirar_ausentes('caceres', '{SUB-1}')`), (await ver('CAC-1')).estado], [1, 'cancelada']);
+
+  // Numeros de lote del anuncio y precios que no van hacia atras.
+  await db.exec('reset role');
+  await db.exec(await texto('../supabase/11_adjudicaciones.sql'));
+  await db.exec(await texto('../supabase/12_lotes_e_historial.sql'));
+  await como('service_role');
+  await importar(alta('numerada', { lotes: [{ numero: 2, tipo: 'inmueble' }, { numero: 5, tipo: 'vehiculo' }] }));
+  await importar(alta('sin numerar'));
+  const numeros = async (id) => (await db.query('select l.numero from public.lotes l join public.subastas s on s.id = l.subasta_id where s.id_oficial = $1 order by 1', [id])).rows.map((r) => r.numero);
+  igual('Los lotes conservan su número', [await numeros('numerada'), await numeros('sin numerar')], [[2, 5], [1, 2]]);
+  const guardarVenta = (importe, version) => db.query('select public.guardar_adjudicaciones($1)', [JSON.stringify([{ id: 'V-1', estado: 'vendida', tipo: 'inmueble', salida: 100, importe, fecha: en(-20).slice(0, 10), version }])]);
+  const importe = async () => { await db.exec('reset role'); const n = +(await uno(`select importe from public.adjudicaciones where id = 'V-1'`)); await como('service_role'); return n; };
+  await guardarVenta(200, en(-5));
+  await guardarVenta(150, en(-15));
+  const trasVieja = await importe();
+  await guardarVenta(250, en(-1));
+  igual('Un archivo viejo no pisa un resultado nuevo', [trasVieja, await importe()], [200, 250]);
+  for (let i = 0; i < 2; i++) await db.query(`select public.apuntar_mes('a', '202611')`);
+  igual('Meses leídos: se apuntan una vez', +(await uno('select count(*) from public.meses_leidos')), 1);
+  await como('authenticated', YO);
+  await falla('La web no puede apuntar meses', () => db.query(`select public.apuntar_mes('a', '202610')`));
 }
 
 async function avisos() {
