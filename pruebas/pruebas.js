@@ -4,7 +4,7 @@ import { PGlite } from 'https://cdn.jsdelivr.net/npm/@electric-sql/pglite@0.6.4/
 import { anunciosDeSubasta, analizar, fechaMadrid } from '../lectores/analizar.mjs';
 import { agrupar, anioMatricula, leerFicha, leerLista, mereceFicha } from '../lectores/analizar_seg_social.mjs';
 import { analizarCido } from '../lectores/analizar_cido.mjs';
-import { analizarPlacsp, leerArchivo, vehiculoDeTexto } from '../lectores/analizar_placsp.mjs';
+import { analizarPlacsp, leerArchivo, mesesPorLeer, reunir, vehiculoDeTexto } from '../lectores/analizar_placsp.mjs';
 import { leerAduana, leerDecomisos, paginasAduanas, paginasDecomisos } from '../lectores/analizar_estado.mjs';
 import { necesitaPasos } from '../web/js/oficial.js';
 import * as muestras from './muestras.mjs';
@@ -63,7 +63,12 @@ async function seguridadSocial() {
 async function todaEspana() {
   const ahora = Date.parse('2026-12-22'), leer = (x, op = {}) => analizarPlacsp(muestras.entradaPlacsp(x), lugares, { ahora, ...op });
   const a = leerArchivo(muestras.archivoPlacsp);
-  igual('Archivo: entradas, anuladas y siguiente', [a.entradas.length, a.anuladas, a.siguiente], [1, ['99'], 'https://contrataciondelestado.es/sindicacion/s/a_1.atom']);
+  igual('Archivo: entradas y anuladas', [a.entradas.length, a.anuladas], [1, ['99']]);
+  igual('Meses: al empezar, los dos', mesesPorLeer(null, Date.parse('2027-01-20')), ['202612', '202701']);
+  igual('Meses: ya al día, solo el actual', mesesPorLeer(Date.parse('2027-01-19'), Date.parse('2027-01-20')), ['202701']);
+  const v = (dia, estado) => `<id>x/7</id><updated>2026-12-${dia}T10:00:00Z</updated><x:ContractFolderStatusCode>${estado}</x:ContractFolderStatusCode><title>Enajenación de un vehículo</title>`;
+  const junta = (...e) => { const r = reunir({ provincias: [], municipios: [] }); r.sumar({ entradas: e, anuladas: [], nueva: null }); return r.abiertas().length; };
+  igual('Vale la versión más nueva de cada anuncio', [junta(v('10', 'PUB')), junta(v('12', 'RES'), v('10', 'PUB')), junta(v('10', 'RES'), v('12', 'PUB')), junta(v('10', 'PUB'), v('12', 'ANUL'))], [1, 0, 1, 0]);
   await falla('Archivo con otro formato: error', () => leerArchivo('<html></html>'));
   const s = leer({ id: 77, titulo: 'Subasta de un vehículo 4x4 y una furgoneta', lotes: muestras.lotesPlacsp });
   igual('Ayuntamiento: identificador, cierre y enlace exacto', [s.id_oficial, s.fin, s.enlace], ['PLACSP-77', '2027-01-15T13:00:00.000Z', 'https://contrataciondelestado.es/wps/poc?uri=deeplink:detalle_licitacion&idEvl=abc%3D']);
