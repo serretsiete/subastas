@@ -56,7 +56,7 @@ function conEjemplos() {
   const CLAVE = 'subastas-prueba-v1';
   let filas, fotos = [], ultima = 0, ajuste = '', pedidas = []; // las fotos de prueba no se guardan
   const hace = (h) => new Date(Date.now() - h * 3_600_000).toISOString();
-  const cargas = [['boe_api', 3, 41, 12], ['seg_social', 3, 230, 4], ['cido', 3, 58, 0], ['placsp', 3, 1200, 2], ['placsp_autonomicas', 27, 800, 1], ['decomisos', 3, 9, 0, 'Lote 3: HTTP 500'], ['aduanas', 3, 0, 0, 'HTTP 503 en la página de Aduanas'], ['patrimonio_estado', 3, 13, 5], ['base_tarragona', 3, 0, 0], ['defensa', 3, 1, 0]]
+  const cargas = [['boe_api', 3, 41, 12], ['seg_social', 3, 230, 4], ['cido', 3, 58, 0], ['placsp', 3, 1200, 2], ['placsp_autonomicas', 27, 800, 1], ['decomisos', 3, 9, 0, 'Lote 3: HTTP 500'], ['aduanas', 3, 0, 0, 'HTTP 503 en la página de Aduanas'], ['patrimonio_estado', 3, 13, 5], ['base_tarragona', 3, 0, 0], ['defensa', 3, 1, 0], ['boletines', 3, 540, 5]]
     .map(([fuente, h, leidas, nuevas, errores = null]) => ({ fuente, momento: hace(h), leidas, nuevas, errores }));
   const guardarTodo = () => localStorage.setItem(CLAVE, JSON.stringify(filas));
   const buscar = (id) => filas.find((s) => s.id === id);

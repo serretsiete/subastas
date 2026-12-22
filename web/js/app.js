@@ -1,18 +1,18 @@
-import { datos, MODO_PRUEBA } from './datos.js?v=13';
-import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir, oficiales } from './imagenes.js?v=13';
-import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, problemasDeFuentes, salida, semaforo, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=13';
-import { CLASES_BANCO, PROVINCIAS_BANCO, deBanco, enIdealista, portalDe, portales } from './bancos.js?v=13';
-import { FASES, FASES_BANCO, calendario, coste, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=13';
-import { enCanarias, pintarMapa } from './mapa.js?v=13';
-import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=13';
-import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=13';
+import { datos, MODO_PRUEBA } from './datos.js?v=14';
+import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir, oficiales } from './imagenes.js?v=14';
+import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, problemasDeFuentes, salida, semaforo, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=14';
+import { CLASES_BANCO, PROVINCIAS_BANCO, deBanco, enIdealista, portalDe, portales } from './bancos.js?v=14';
+import { FASES, FASES_BANCO, calendario, coste, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=14';
+import { enCanarias, pintarMapa } from './mapa.js?v=14';
+import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=14';
+import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=14';
 
 const DIA = 86_400_000;
 const MAX_FOTOS = 8;
 const POR_PAGINA = 48;
 const app = document.getElementById('app');
 const TIPOS = { inmueble: 'Inmueble', vehiculo: 'Vehículo', pertenencia: 'Pertenencia', sin_clasificar: 'Por clasificar' };
-const FUENTES = { boe_api: 'Anuncios del BOE', boe_alertas: 'Alertas del Portal de Subastas', aeat: 'Agencia Tributaria', seg_social: 'Seguridad Social', atc: 'Agència Tributària de Catalunya', cido: 'Ayuntamientos y organismos catalanes (CIDO)', placsp: 'Ayuntamientos y organismos de España (Plataforma de Contratación)', placsp_autonomicas: 'Organismos con plataforma autonómica', decomisos: 'Fondo de Bienes Decomisados', aduanas: 'Aduanas', patrimonio_estado: 'Patrimonio del Estado (Hacienda)', bizkaia: 'Hacienda Foral de Bizkaia', caceres: 'Diputación de Cáceres', base_tarragona: 'BASE, Diputació de Tarragona', defensa: 'Ministerio de Defensa (INVIED)', manual: 'Alta manual' };
+const FUENTES = { boe_api: 'Anuncios del BOE', boe_alertas: 'Alertas del Portal de Subastas', aeat: 'Agencia Tributaria', seg_social: 'Seguridad Social', atc: 'Agència Tributària de Catalunya', cido: 'Ayuntamientos y organismos catalanes (CIDO)', placsp: 'Ayuntamientos y organismos de España (Plataforma de Contratación)', placsp_autonomicas: 'Organismos con plataforma autonómica', decomisos: 'Fondo de Bienes Decomisados', aduanas: 'Aduanas', patrimonio_estado: 'Patrimonio del Estado (Hacienda)', bizkaia: 'Hacienda Foral de Bizkaia', caceres: 'Diputación de Cáceres', base_tarragona: 'BASE, Diputació de Tarragona', defensa: 'Ministerio de Defensa (INVIED)', boletines: 'Boletines provinciales', manual: 'Alta manual' };
 const SECCIONES = {
   inmuebles: { nombre: 'Inmuebles', tipo: 'inmueble', ambito: 'toda España', foto: 'Girona' },
   vehiculos: { nombre: 'Vehículos', tipo: 'vehiculo', ambito: 'toda España', foto: 'Used car' },
@@ -28,7 +28,8 @@ const OTROS_PORTALES = [
   ['Portal de Subastas del BOE', 'https://subastas.boe.es/subastas_ava.php', 'Juzgados, Hacienda y muchos ayuntamientos. Tus alertas de este portal llegan al correo.'],
 ];
 // Organismos que no dejan leer sus subastas: en el panel van en rojo, con el motivo y su enlace.
-const NO_DEJA = 'Prohíbe la lectura automática.', BLOQUEA = 'Bloquea la lectura automática.', CORTA = 'Su web corta la conexión con programas.', EN_BOE = 'Subasta en el portal del BOE y en su web no da la lista de bienes.', SIN_LISTA = 'No he encontrado una lista de subastas en su web.';
+const NO_DEJA = 'Prohíbe la lectura automática.', BLOQUEA = 'Bloquea la lectura automática.', CORTA = 'Su web corta la conexión con programas.', EN_BOE = 'Subasta en el portal del BOE y en su web no da la lista de bienes.', SIN_LISTA = 'No he encontrado una lista de subastas en su web.',
+  EN_CIDO = ' Las ventas de sus ayuntamientos llegan por CIDO.', PERSONA = 'Comprueba que quien entra es una persona.', SIN_SUMARIO = 'Todavía no se lee: no he conseguido sacar la lista de anuncios de su web.';
 const SIN_ACCESO = [
   ['Portal de Subastas del BOE', 'https://subastas.boe.es/subastas_ava.php', 'Prohíbe la lectura automática y pide registro para pujar. Los números de sus subastas sí llegan por el BOE.'],
   ['Agència Tributària de Catalunya', 'https://atc.gencat.cat/', NO_DEJA],
@@ -59,6 +60,18 @@ const SIN_ACCESO = [
   ['Puertos del Estado', 'https://www.puertos.es/', SIN_LISTA],
   ['Escrapalia, donde se puja por los decomisos', 'https://www.escrapalia.com/es/categoria/vehiculos', 'Prohíbe copiar sus anuncios y pide registro para pujar.'],
   ['IAG Auction, vehículos del Ayuntamiento de Madrid', 'https://iagauction.com/es/lotes/vehiculos', 'Prohíbe copiar sus anuncios y pide registro para pujar.'],
+  // Boletines provinciales: ahi anuncian sus ventas los ayuntamientos pequenos.
+  ...[
+    ['Badajoz', 'https://www.dip-badajoz.es/bop/', NO_DEJA], ['Girona', 'https://ssl4.ddgi.cat/bopV1/', NO_DEJA + EN_CIDO], ['Lleida', 'https://bop.diputaciolleida.cat/', NO_DEJA + EN_CIDO], ['Tarragona', 'https://www.dipta.cat/ebop/', NO_DEJA + EN_CIDO],
+    ['Málaga', 'https://www.bopmalaga.es/', NO_DEJA], ['Toledo', 'https://bop.diputoledo.es/', NO_DEJA], ['Segovia', 'https://www.dipsegovia.es/bop', NO_DEJA], ['Las Palmas', 'https://www.boplaspalmas.net/', NO_DEJA],
+    ['Illes Balears', 'https://www.caib.es/eboibfront/es/', NO_DEJA], ['A Coruña', 'https://bop.dacoruna.gal/', NO_DEJA], ['Pontevedra', 'https://boppo.depo.gal/', NO_DEJA],
+    ['Almería', 'https://www.dipalme.org/bop', PERSONA], ['Bizkaia', 'https://www.bizkaia.eus/es/bob', PERSONA], ['La Rioja', 'https://web.larioja.org/bor-portada', BLOQUEA],
+    ['Alicante', 'https://sede.diputacionalicante.es/bop/', CORTA], ['Cuenca', 'https://www.dipucuenca.es/', CORTA], ['Burgos', 'https://bopbur.diputaciondeburgos.es/', CORTA], ['Albacete', 'https://www.dipualba.es/bop/', 'Su web no respondía al comprobarla.'],
+    ['Álava', 'https://www.araba.eus/botha/', SIN_SUMARIO], ['Asturias', 'https://miprincipado.asturias.es/bopa', SIN_SUMARIO], ['Cantabria', 'https://boc.cantabria.es/boces/', SIN_SUMARIO], ['Cáceres', 'https://bop.dip-caceres.es/', SIN_SUMARIO],
+    ['Gipuzkoa', 'https://egoitza.gipuzkoa.eus/', 'Todavía no se ha revisado a fondo.'], ['Guadalajara', 'https://boletin.dguadalajara.es/boletin/', SIN_SUMARIO], ['Huelva', 'https://s2.diphuelva.es/servicios/bope_web/UltimoBop', SIN_SUMARIO], ['León', 'https://bop.dipuleon.es/', SIN_SUMARIO],
+    ['Lugo', 'https://www.deputacionlugo.gal/bop', 'Todavía no se ha revisado a fondo.'], ['Ourense', 'https://bop.depourense.es/', SIN_SUMARIO], ['Palencia', 'https://www.diputaciondepalencia.es/servicios/boletin-oficial-provincia', SIN_SUMARIO], ['Salamanca', 'https://sede.diputaciondesalamanca.gob.es/BOP/', SIN_SUMARIO],
+    ['Soria', 'https://bop.dipsoria.es/', SIN_SUMARIO], ['Teruel', 'https://236ws.dpteruel.es/DPT/bopt.nsf', SIN_SUMARIO], ['Zamora', 'https://www.diputaciondezamora.es/servicios/BOP/', SIN_SUMARIO],
+  ].map(([n, ...resto]) => [`Boletín de ${n}`, ...resto]),
 ];
 const CORAZON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.500S3.500 15.400 3.500 9.300A4.700 4.700 0 0 1 12 6.600a4.700 4.700 0 0 1 8.500 2.700c0 6.100-8.500 11.200-8.500 11.200z"/></svg>';
 
@@ -1090,6 +1103,7 @@ async function guardarFormulario(form) {
 const LEIDAS = {
   boe_api: 'BOE: juzgados de toda España, Hacienda y otros organismos', seg_social: 'Seguridad Social', cido: 'Ayuntamientos y organismos catalanes (CIDO)',
   placsp: 'Ayuntamientos y organismos de España (Plataforma de Contratación)', placsp_autonomicas: 'Organismos con plataforma autonómica',
+  boletines: 'Ayuntamientos que anuncian en su boletín provincial (16 boletines)',
   decomisos: 'Bienes decomisados (Policía, Guardia Civil y Aduanas)', aduanas: 'Aduanas',
   patrimonio_estado: 'Patrimonio del Estado (Hacienda)', defensa: 'Ministerio de Defensa (INVIED)',
   base_tarragona: 'BASE, Diputació de Tarragona',
