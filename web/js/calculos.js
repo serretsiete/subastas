@@ -32,12 +32,18 @@ export function situacion(l) {
 }
 
 /** Avisos sobre las lecturas: fuentes paradas mas de 48 h o con dos fallos seguidos. */
+/** Los boletines son muchas webs en una fuente: que falle alguna no es que falle la fuente. */
+const aMedias = (e) => e.fuente === 'boletines' && e.leidas > 0;
+/** Boletines que no contestaron en la ultima lectura: [[provincia, motivo]]. */
+export const boletinesCaidos = (errores) => (errores ?? '').split('\n').map((x) => x.match(/^(?!BOP-)([^:]+): (.+)$/)).filter(Boolean)
+  .map(([, n, m]) => [n, /403/.test(m) ? 'Rechazó la conexión en la última lectura.' : /formato/.test(m) ? 'Su página ha cambiado y hay que revisarla.' : 'No contestó en la última lectura. Se reintenta en cada una.']);
+
 export function problemasDeFuentes(ejecuciones, ahora = Date.now()) {
   const porFuente = new Map();
   for (const e of [...ejecuciones].sort((a, b) => new Date(b.momento) - new Date(a.momento))) porFuente.set(e.fuente, [...(porFuente.get(e.fuente) ?? []), e]);
   return [...porFuente].flatMap(([fuente, [a, b]]) => {
     const dias = Math.floor((ahora - new Date(a.momento)) / 86_400_000);
-    return dias >= 2 ? [{ fuente, dias }] : a.errores && b?.errores ? [{ fuente, dias: 0 }] : [];
+    return dias >= 2 ? [{ fuente, dias }] : a.errores && b?.errores && !aMedias(a) ? [{ fuente, dias: 0 }] : [];
   });
 }
 
@@ -48,7 +54,7 @@ export function semaforo(ejecuciones, fuente, pedida = null, ahora = Date.now())
   if (pedida && !(a && new Date(a.momento) > new Date(pedida))) return horas(pedida) < 1 ? { color: 'naranja', texto: 'Sincronizando', espera: true } : { color: 'rojo', texto: 'Se pidió y no ha respondido' };
   if (!a) return { color: 'naranja', texto: 'Sin leer todavía' };
   if (horas(a.momento) >= 48) return { color: 'rojo', texto: `Parada, ${Math.floor(horas(a.momento) / 24)} días sin leerse` };
-  if (a.errores) return !a.leidas || b?.errores ? { color: 'rojo', texto: 'No funciona' } : { color: 'naranja', texto: 'Leída a medias' };
+  if (a.errores) return !a.leidas || (b?.errores && !aMedias(a)) ? { color: 'rojo', texto: 'No funciona' } : { color: 'naranja', texto: 'Leída a medias' };
   return horas(a.momento) > 20 ? { color: 'naranja', texto: 'Pendiente de leer' } : { color: 'verde', texto: 'Al día' };
 }
 
