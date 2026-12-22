@@ -1,11 +1,11 @@
-import { datos, MODO_PRUEBA } from './datos.js?v=10';
-import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir } from './imagenes.js?v=10';
-import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, problemasDeFuentes, salida, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=10';
-import { CLASES_BANCO, PROVINCIAS_BANCO, deBanco, enIdealista, portalDe, portales } from './bancos.js?v=10';
-import { FASES, FASES_BANCO, calendario, coste, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=10';
-import { enCanarias, pintarMapa } from './mapa.js?v=10';
-import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=10';
-import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=10';
+import { datos, MODO_PRUEBA } from './datos.js?v=11';
+import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir } from './imagenes.js?v=11';
+import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, problemasDeFuentes, salida, semaforo, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=11';
+import { CLASES_BANCO, PROVINCIAS_BANCO, deBanco, enIdealista, portalDe, portales } from './bancos.js?v=11';
+import { FASES, FASES_BANCO, calendario, coste, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=11';
+import { enCanarias, pintarMapa } from './mapa.js?v=11';
+import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=11';
+import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=11';
 
 const DIA = 86_400_000;
 const MAX_FOTOS = 8;
@@ -138,12 +138,12 @@ function marco(seccion, contenido, antes = '') {
     ${MODO_PRUEBA ? '<p class="prueba">Modo de prueba: los anuncios marcados como EJEMPLO son inventados. Lo que cambies se guarda solo en este navegador.</p>' : ''}
     <header><div class="cabecera">
       <a class="marca" href="#/inicio">Subastas</a>
-      <nav aria-label="Secciones">${Object.entries(SECCIONES).map(([k, s]) => `<a href="#/${k}" ${k === seccion ? 'aria-current="page"' : ''}>${s.nombre}${k === 'clasificar' && pendientes ? ` <span class="num">${pendientes}</span>` : ''}</a>`).join('')}<a href="#/ayuntamientos" ${seccion === 'ayuntamientos' ? 'aria-current="page"' : ''}>Ayuntamientos</a></nav>
+      <nav aria-label="Secciones">${Object.entries(SECCIONES).map(([k, s]) => `<a href="#/${k}" ${k === seccion ? 'aria-current="page"' : ''}>${s.nombre}${k === 'clasificar' && pendientes ? ` <span class="num">${pendientes}</span>` : ''}</a>`).join('')}<a href="#/ayuntamientos" ${seccion === 'ayuntamientos' ? 'aria-current="page"' : ''}>Ayuntamientos</a><a href="#/fuentes" ${seccion === 'fuentes' ? 'aria-current="page"' : ''}>Panel</a></nav>
       <div class="acciones"><a class="boton suave" href="#/nueva">Añadir subasta</a></div>
     </div></header>
     ${antes}
     <main>${contenido}</main>
-    <footer><p>Datos del BOE, la Seguridad Social, la Plataforma de Contratación del Sector Público, la Agencia Tributaria, el Plan Nacional sobre Drogas y CIDO (Diputació de Barcelona, CC BY). Precios por m²: Idealista. Coordenadas: Wikidata. Mapa: IGN, CC-BY 4.0 scne.es.</p><div class="acciones"><a href="#/fuentes">Fuentes y copia de datos</a><button class="enlace" data-accion="salir">${MODO_PRUEBA ? 'Reiniciar prueba' : 'Cerrar sesión'}</button></div></footer>`;
+    <footer><p>Datos del BOE, la Seguridad Social, la Plataforma de Contratación del Sector Público, la Agencia Tributaria, el Plan Nacional sobre Drogas y CIDO (Diputació de Barcelona, CC BY). Precios por m²: Idealista. Coordenadas: Wikidata. Mapa: IGN, CC-BY 4.0 scne.es.</p><div class="acciones"><a href="#/fuentes">Panel de control y copia de datos</a><button class="enlace" data-accion="salir">${MODO_PRUEBA ? 'Reiniciar prueba' : 'Cerrar sesión'}</button></div></footer>`;
   const nav = app.querySelector('nav'), actual = nav.querySelector('[aria-current]');
   if (actual) nav.scrollLeft = actual.offsetLeft - nav.offsetLeft - 20;
 }
@@ -318,7 +318,7 @@ function avisoFuentes() {
   const mal = problemasDeFuentes(lecturas);
   if (!mal.length) return '';
   const detalle = mal.map((x) => `${FUENTES[x.fuente] ?? x.fuente} (${x.dias ? `${plural(x.dias, 'día', 'días')} sin leerse` : 'falla la lectura'})`).join(', ');
-  return `<p class="banda"><span><b>Puede faltar alguna subasta.</b> ${esc(detalle)}.</span><a class="boton suave" href="#/fuentes">Ver las fuentes</a></p>`;
+  return `<p class="banda"><span><b>Puede faltar alguna subasta.</b> ${esc(detalle)}.</span><a class="boton suave" href="#/fuentes">Abrir el panel</a></p>`;
 }
 
 function inicio() {
@@ -395,7 +395,7 @@ function filtrar(tipo, f) {
     margen: (a, b) => margen(b) - margen(a) || porDistancia(tipo)(a, b),
     cerca: porDistancia(tipo),
     cierre: porCierre,
-    nuevas: (a, b) => new Date(b.creada) - new Date(a.creada) || b.id - a.id,
+    nuevas: (a, b) => (tipo === 'sin_clasificar' ? (b.publicada ?? '').localeCompare(a.publicada ?? '') : 0) || new Date(b.creada) - new Date(a.creada) || b.id - a.id,
     barato: (a, b) => (precio(a) === precio(b) ? porCierre(a, b) : precio(a) - precio(b)),
     caro: (a, b) => (precio(a) === precio(b) ? porCierre(a, b) : !isFinite(precio(a)) ? 1 : !isFinite(precio(b)) ? -1 : precio(b) - precio(a)),
   };
@@ -1041,21 +1041,87 @@ async function guardarFormulario(form) {
   location.hash = `#/subasta/${nuevo}`;
 }
 
-const nombreFuente = (x) => FUENTES[x.fuente] ?? x.fuente;
+// ---------------------------------------------------------------- Panel de control
+const LEIDAS = {
+  boe_api: 'BOE: juzgados catalanes, Hacienda y otros organismos', seg_social: 'Seguridad Social', cido: 'Ayuntamientos y organismos catalanes (CIDO)',
+  placsp: 'Ayuntamientos y organismos de España (Plataforma de Contratación)', placsp_autonomicas: 'Organismos con plataforma autonómica',
+  decomisos: 'Bienes decomisados (Policía, Guardia Civil y Aduanas)', aduanas: 'Aduanas',
+};
+const enPanel = { peticiones: [], lista: false, reloj: 0 };
+const estadoFuente = (k) => semaforo(lecturas, k, enPanel.peticiones.find((p) => p.fuente === k)?.momento);
+const luz = ({ color, texto }) => `<span class="luz ${color}">${esc(texto)}</span>`;
+
+async function leerPanel() {
+  const [e, p, lista] = await Promise.all([datos.ejecuciones(), datos.peticiones().catch(() => []), datos.sincronizacionLista().catch(() => false)]);
+  lecturas = e;
+  Object.assign(enPanel, { peticiones: p, lista });
+}
+
+/** De donde sale cada subasta guardada: [organismo, cuantas]. */
+function entidadesDe(k) {
+  const m = new Map();
+  for (const s of deSubasta()) if (s.fuente === k && !terminada(s)) m.set(s.organismo || 'Sin nombre', (m.get(s.organismo || 'Sin nombre') ?? 0) + 1);
+  return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es'));
+}
+
+function listaPanel() {
+  const filas = Object.entries(LEIDAS).map(([k, nombre]) => {
+    const x = estadoFuente(k), ultima = lecturas.find((e) => e.fuente === k), suyas = entidadesDe(k), total = suyas.reduce((n, [, c]) => n + c, 0);
+    return `<li><div>${luz(x)}<strong>${esc(nombre)}</strong>
+        <span>${ultima ? `Leída el ${fecha(ultima.momento)}. ${plural(ultima.nuevas, 'nueva', 'nuevas')}, ${plural(total, 'en curso', 'en curso')}.` : 'Aún no se ha leído.'}</span>
+        ${ultima?.errores && !x.espera ? `<details><summary>Qué ha fallado</summary><p>${esc(ultima.errores.split('\n').slice(0, 5).join('\n'))}</p></details>` : ''}
+        ${suyas.length ? `<details><summary>${plural(suyas.length, 'entidad', 'entidades')}</summary><ul>${suyas.map(([o, n]) => `<li><span>${esc(o)}</span><span>${n}</span></li>`).join('')}</ul></details>` : ''}</div>
+      <button type="button" class="boton suave" data-accion="sincronizar" data-fuente="${k}" ${x.espera ? 'disabled' : ''} aria-label="Sincronizar ${esc(nombre)}">${x.espera ? 'Leyendo…' : 'Sincronizar'}</button></li>`;
+  });
+  const alertas = `<li><div>${luz({ color: 'naranja', texto: 'Pendiente de conectar' })}<strong>Alertas del Portal de Subastas del BOE</strong><span>Te llegan al correo. Se conectarán cuando llegue la primera.</span></div></li>`;
+  return `<ul class="pendientes fuentes">${filas.join('')}${alertas}</ul>`;
+}
+
+function pintarListaPanel() {
+  const caja = document.getElementById('lista-panel');
+  if (!caja) return;
+  const xs = Object.keys(LEIDAS).map(estadoFuente), n = (c) => xs.filter((x) => x.color === c).length + (c === 'naranja' ? 1 : 0);
+  const abiertas = [...caja.querySelectorAll('.fuentes > li')].map((li) => [...li.querySelectorAll('details')].map((d) => d.open));
+  document.getElementById('cuenta-panel').innerHTML = [['verde', 'al día', 'al día'], ['naranja', 'pendiente', 'pendientes'], ['rojo', 'sin funcionar', 'sin funcionar']].map(([c, uno, varios]) => luz({ color: c, texto: plural(n(c), uno, varios) })).join('');
+  caja.innerHTML = listaPanel();
+  caja.querySelectorAll('.fuentes > li').forEach((li, i) => li.querySelectorAll('details').forEach((d, j) => { d.open = !!abiertas[i]?.[j]; }));
+  document.querySelector('[data-fuente="todas"]').disabled = xs.every((x) => x.espera);
+  // Mientras algo se este leyendo, se mira cada poco si ha terminado.
+  clearTimeout(enPanel.reloj);
+  if (xs.some((x) => x.espera)) enPanel.reloj = setTimeout(() => intentar(mirarPanel), MODO_PRUEBA ? 1500 : 20_000);
+}
+
+async function mirarPanel() {
+  if (!document.getElementById('lista-panel')) return;
+  const antes = Object.keys(LEIDAS).filter((k) => estadoFuente(k).espera);
+  await leerPanel();
+  const hechas = antes.filter((k) => !estadoFuente(k).espera);
+  if (hechas.length) {
+    await recargar();
+    const nuevas = hechas.reduce((n, k) => n + (lecturas.find((e) => e.fuente === k)?.nuevas ?? 0), 0);
+    avisar(`${hechas.length === 1 ? LEIDAS[hechas[0]] : `${hechas.length} fuentes leídas`}: ${nuevas ? plural(nuevas, 'subasta nueva', 'subastas nuevas') : 'nada nuevo'}.`);
+  }
+  pintarListaPanel();
+}
+
+const RESPUESTAS = {
+  en_marcha: 'Ya se ha pedido hace un momento. Espera un par de minutos.', sin_conectar: 'Falta conectar los botones con GitHub.',
+  sin_permiso: 'GitHub no acepta el permiso: puede haber caducado. Crea uno nuevo.', fallo: 'GitHub no responde. Prueba en unos minutos.',
+};
+
 async function fuentes() {
-  marco('fuentes', '<h1>Fuentes</h1><p class="cargando">Cargando…</p>');
-  const e = await intentar(() => datos.ejecuciones());
-  if (!e || location.hash !== '#/fuentes') return;
-  const mal = new Map(problemasDeFuentes(e).map((x) => [x.fuente, x.dias])), ultimas = [...new Map([...e].reverse().map((x) => [x.fuente, x])).values()];
-  const estadoDe = (x) => (mal.get(x.fuente) ? `Parada, ${plural(mal.get(x.fuente), 'día', 'días')} sin leerse` : mal.has(x.fuente) ? 'Falla' : x.errores ? 'Con errores' : 'Al día');
-  marco('fuentes', `<h1>Fuentes</h1>
-    ${mal.size ? '<p class="nota-borrado">Alguna fuente no se está leyendo bien. Mira la pestaña Actions de GitHub.</p>' : ''}
-    ${e.length ? `<p class="ambito">Se leen dos veces al día. «Anuncios» son los que tenía la fuente en su última lectura.</p><div class="tabla"><table><thead><tr><th>Fuente</th><th>Estado</th><th>Última lectura</th><th>Anuncios</th><th>Nuevas</th></tr></thead><tbody>${ultimas.sort((a, b) => mal.has(b.fuente) - mal.has(a.fuente) || nombreFuente(a).localeCompare(nombreFuente(b), 'es')).map((x) => `<tr><td>${esc(nombreFuente(x))}</td><td>${estadoDe(x)}</td><td>${fecha(x.momento)}</td><td>${x.leidas}</td><td>${x.nuevas}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vacio">Todavía no se ha ejecutado ninguna carga automática.</p>'}
-    <h2>Fotos de Google Street View</h2>
+  marco('fuentes', '<h1>Panel de control</h1><p class="cargando">Cargando…</p>');
+  if (!(await intentar(async () => { await leerPanel(); return true; })) || location.hash !== '#/fuentes') return;
+  marco('fuentes', `<div class="fila-boton"><h1>Panel de control</h1><button type="button" class="boton" data-accion="sincronizar" data-fuente="todas">Sincronizar todas</button></div>
+    <p class="ambito">Cada fuente se lee sola dos veces al día. Si no quieres esperar, sincronízala tú: tarda entre uno y treinta minutos, según la fuente.</p>
+    ${enPanel.lista ? '' : '<p class="banda"><span><b>Los botones aún no están conectados.</b> Falta guardar en Supabase el permiso de GitHub. La lectura automática sigue funcionando.</span></p>'}
+    <p id="cuenta-panel" class="cuenta-panel"></p>
+    <div id="lista-panel"></div>    <h2>Fotos de Google Street View</h2>
     <p class="ambito">${claveMapas ? 'Activadas. En cada inmueble se compara la fecha de la foto del Catastro con la de Google y se pone la más reciente.' : 'Sin activar: los inmuebles usan la foto del Catastro. Para comparar con Google hace falta una clave de Street View Static API.'}</p>
     <form data-form="clave" class="campos">${claveMapas ? '' : '<label>Clave de Google Maps<input name="clave" type="password" autocomplete="off" required maxlength="300"></label>'}<button class="boton suave">${claveMapas ? 'Quitar la clave' : 'Comprobar y guardar'}</button></form>
     <h2>Copia de tus datos</h2><p>Descarga todas las subastas con tus favoritas y notas. El plan gratuito de Supabase no hace copias.</p>
     <button class="boton suave" data-accion="exportar">Descargar copia</button>`);
+  pintarListaPanel();
 }
 
 function login(mensaje = '') {
@@ -1206,6 +1272,16 @@ const acciones = {
     document.querySelectorAll('#lotes legend').forEach((l, i) => (l.textContent = `Lote ${i + 1}`));
   },
   exportar() { bajar(`subastas-${new Date().toISOString().slice(0, 10)}.json`, 'application/json', JSON.stringify(subastas.map((s) => ({ ...s, fotos: fotosDe(s.id).map((f) => f.datos) })), null, 2)); },
+  async sincronizar(b) {
+    const cual = b.dataset.fuente;
+    b.disabled = true;
+    try {
+      const r = await datos.sincronizar(cual);
+      if (r !== 'pedida') return avisar(RESPUESTAS[r] ?? RESPUESTAS.fallo, r !== 'en_marcha');
+      avisar(cual === 'todas' ? 'Leyendo todas las fuentes.' : `Leyendo: ${LEIDAS[cual]}.`);
+      await leerPanel();
+    } finally { b.disabled = false; pintarListaPanel(); }
+  },
   comparar() { enFavoritas.tabla = !enFavoritas.tabla; pintarSinSaltar(); },
   excel(b) {
     const k = b.dataset.seccion, { tipo } = SECCIONES[k];

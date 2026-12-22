@@ -46,12 +46,18 @@ function conSupabase() {
     async ajuste(nombre) { return ok(await sb.from('ajustes').select('valor').eq('nombre', nombre).maybeSingle())?.valor ?? ''; },
     async guardarAjuste(nombre, valor) { ok(await (valor ? sb.from('ajustes').upsert({ nombre, valor }) : sb.from('ajustes').delete().eq('nombre', nombre))); },
     async ejecuciones() { return ok(await sb.from('ejecuciones').select('*').order('momento', { ascending: false }).limit(200)); },
+    async peticiones() { return ok(await sb.from('peticiones').select('*')); },
+    async sincronizacionLista() { return ok(await sb.rpc('sincronizacion_lista')); },
+    async sincronizar(p_fuente) { return ok(await sb.rpc('sincronizar', { p_fuente })); },
   };
 }
 
 function conEjemplos() {
   const CLAVE = 'subastas-prueba-v1';
-  let filas, fotos = [], ultima = 0, ajuste = ''; // las fotos de prueba no se guardan
+  let filas, fotos = [], ultima = 0, ajuste = '', pedidas = []; // las fotos de prueba no se guardan
+  const hace = (h) => new Date(Date.now() - h * 3_600_000).toISOString();
+  const cargas = [['boe_api', 3, 41, 12], ['seg_social', 3, 230, 4], ['cido', 3, 58, 0], ['placsp', 3, 1200, 2], ['placsp_autonomicas', 27, 800, 1], ['decomisos', 3, 9, 0, 'Lote 3: HTTP 500'], ['aduanas', 3, 0, 0, 'HTTP 503 en la página de Aduanas']]
+    .map(([fuente, h, leidas, nuevas, errores = null]) => ({ fuente, momento: hace(h), leidas, nuevas, errores }));
   const guardarTodo = () => localStorage.setItem(CLAVE, JSON.stringify(filas));
   const buscar = (id) => filas.find((s) => s.id === id);
   return {
@@ -77,7 +83,16 @@ function conEjemplos() {
     async quitarFoto(id) { fotos = fotos.filter((f) => f.id !== id); },
     async ajuste() { return ajuste; },
     async guardarAjuste(nombre, valor) { ajuste = valor; },
-    async ejecuciones() { return []; },
+    async ejecuciones() { return [...cargas]; },
+    async peticiones() { return [...pedidas]; },
+    async sincronizacionLista() { return true; },
+    async sincronizar(cual) {
+      const suyas = cargas.filter((c, i) => (cual === 'todas' || c.fuente === cual) && cargas.findIndex((x) => x.fuente === c.fuente) === i);
+      const momento = hace(0);
+      pedidas = [...pedidas.filter((p) => !suyas.some((c) => c.fuente === p.fuente)), ...suyas.map(({ fuente }) => ({ fuente, momento }))];
+      setTimeout(() => { for (const { fuente, leidas } of suyas) cargas.unshift({ fuente, momento: hace(0), leidas: leidas || 7, nuevas: 1, errores: null }); }, 3000);
+      return 'pedida';
+    },
   };
 }
 

@@ -41,6 +41,17 @@ export function problemasDeFuentes(ejecuciones, ahora = Date.now()) {
   });
 }
 
+/** Semaforo de una fuente para el panel: { color, texto }. `pedida`: cuando se pidio leerla, si se pidio. */
+export function semaforo(ejecuciones, fuente, pedida = null, ahora = Date.now()) {
+  const [a, b] = ejecuciones.filter((e) => e.fuente === fuente).sort((x, y) => new Date(y.momento) - new Date(x.momento));
+  const horas = (f) => (ahora - new Date(f)) / 3_600_000;
+  if (pedida && !(a && new Date(a.momento) > new Date(pedida))) return horas(pedida) < 1 ? { color: 'naranja', texto: 'Sincronizando', espera: true } : { color: 'rojo', texto: 'Se pidió y no ha respondido' };
+  if (!a) return { color: 'naranja', texto: 'Sin leer todavía' };
+  if (horas(a.momento) >= 48) return { color: 'rojo', texto: `Parada, ${Math.floor(horas(a.momento) / 24)} días sin leerse` };
+  if (a.errores) return !a.leidas || b?.errores ? { color: 'rojo', texto: 'No funciona' } : { color: 'naranja', texto: 'Leída a medias' };
+  return horas(a.momento) > 20 ? { color: 'naranja', texto: 'Pendiente de leer' } : { color: 'verde', texto: 'Al día' };
+}
+
 const centimos =(n) => Math.round(n * 100) / 100;
 const delPortal = (s) => /^SUB-/.test(s.id_oficial ?? '');
 
