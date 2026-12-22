@@ -1,20 +1,19 @@
 # Web personal de subastas: estructura del proyecto
 
-Fecha: 22/12/2026. Estado: web publicada, con seis fuentes automáticas (BOE, Seguridad Social, CIDO, Plataforma de Contratación, decomisos y Aduanas). Los pasos de puesta en marcha están en [GUIA.md](GUIA.md).
+Fecha: 22/12/2026. Estado: web publicada, con once fuentes automáticas, todas de organismos públicos. Los pasos de puesta en marcha están en [GUIA.md](GUIA.md).
 
 ## 1. Qué va a mostrar
 
 | Tipo | Territorio |
 |---|---|
-| Inmuebles (viviendas, locales, parkings, fincas, solares) | Cataluña: Barcelona, Girona, Lleida, Tarragona |
-| Pertenencias (joyas, maquinaria, mobiliario, electrónica, derechos) | Cataluña |
+| Inmuebles (viviendas, locales, parkings, fincas, solares) | Toda España |
+| Pertenencias (joyas, maquinaria, mobiliario, electrónica, derechos) | Toda España |
 | Vehículos (coches, motos, furgonetas, camiones, embarcaciones) | Toda España: 17 comunidades, Ceuta y Melilla |
 
-La regla se aplica al guardar: `es vehículo` o `está en Cataluña`. Lo demás no entra en la base de datos.
+Desde el 22/12/2026 entra todo, de toda España. Los filtros de comunidad, provincia y distancia sirven para acotar.
 
-- En vehículos cuenta el tipo de bien, no quién subasta.
-- En el resto cuenta **dónde está el bien**, no el organismo. Un juzgado de Madrid puede subastar un piso en Girona.
-- Si no se sabe dónde está el bien, se guarda como "ubicación por revisar" en vez de perderlo.
+- La ubicación es la **del bien**, no la del organismo. Un juzgado de Madrid puede subastar un piso en Girona.
+- Si no se sabe dónde está el bien, no se inventa. En **Por clasificar** se filtra por la provincia de quien subasta (`detalles.prov_organismo`).
 
 ## 2. De dónde salen los datos
 
@@ -23,13 +22,19 @@ No hay que visitar 8.132 webs de ayuntamientos. Muchos organismos publican en po
 | Prioridad | Fuente | Qué aporta | Cómo se obtiene | Situación comprobada |
 |---|---|---|---|---|
 | 1 | Portal de Subastas del BOE | Judiciales, notariales, AEAT y otras administraciones. Es la fuente principal | Alertas oficiales por correo | Alertas creadas, falta el lector del correo. Su `robots.txt` prohíbe los robots en todo el portal |
-| 1 | API de datos abiertos del BOE | Subastas judiciales de los 49 partidos catalanes, Hacienda, Seguridad Social y otros organismos | API oficial, dos veces al día | Funciona. De las judiciales y las de Hacienda solo da el número, quién la convoca y el enlace: entran en **Por clasificar** |
+| 1 | API de datos abiertos del BOE | Subastas judiciales de toda España, Hacienda, Seguridad Social y otros organismos | API oficial, dos veces al día | Funciona. De las judiciales y las de Hacienda solo da el número, quién la convoca y el enlace: entran en **Por clasificar** |
 | 2 | AEAT, "otras subastas" | Aduanas: vehículos y mercancía intervenida | Lectura de su web, dos veces al día | Conectada. Las fotos y los lotes están en PDF y se enlazan |
-| 2 | Seguridad Social | Inmuebles y vehículos embargados | Lectura de su web, dos veces al día | Conectada. Se guardan vehículos de toda España y el resto solo de Cataluña, sin nombres de deudores |
+| 2 | Seguridad Social | Inmuebles y vehículos embargados | Lectura de su web, dos veces al día | Conectada. Se guarda todo, sin nombres de deudores |
 | 3 | Agència Tributària de Catalunya | Bienes embargados por la Generalitat | Alta manual, o permiso | `robots.txt` bloquea los robots genéricos |
 | 2 | CIDO, de la Diputació de Barcelona | Subastas y ventas de ayuntamientos y organismos catalanes | Datos abiertos (CC BY), dos veces al día | Conectada |
-| 2 | Plataforma de Contratación del Sector Público | Ventas de vehículos de ayuntamientos, diputaciones y ministerios de toda España, lote a lote | Archivos de datos abiertos de Hacienda, dos veces al día. Nunca se recorren sus páginas: su `robots.txt` lo prohíbe | Conectada. Se baja el paquete del mes actual y, hasta el día 10, también el del anterior |
+| 2 | Plataforma de Contratación del Sector Público | Ventas de inmuebles, vehículos y otros bienes de ayuntamientos, diputaciones y ministerios de toda España, lote a lote | Archivos de datos abiertos de Hacienda, dos veces al día. Nunca se recorren sus páginas: su `robots.txt` lo prohíbe | Conectada. Se baja el paquete del mes actual y, hasta el día 10, también el del anterior |
 | 2 | Plan Nacional sobre Drogas | Vehículos y barcos decomisados por Policía, Guardia Civil y Aduanas | Lectura de su web, dos veces al día | Conectada. Solo da lugar, fechas y enlace a la subasta |
+| 2 | Patrimonio del Estado | Subastas y ventas directas de inmuebles y otros bienes de las delegaciones de Hacienda | Sus canales RSS y la ficha de cada anuncio | Conectada (`portales.mjs`) |
+| 2 | Hacienda Foral de Bizkaia | Bienes embargados, con fotos, depósito y fechas | Lectura de su web | Conectada. Las fotos se enlazan, no se copian |
+| 2 | Diputación de Cáceres (OARGT) | Inmuebles embargados, con fotos e importes | API de su web | Conectada. No se guardan deudas ni nombres de vecinos. No publica la fecha de cierre |
+| 2 | BASE, Diputació de Tarragona | Inmuebles embargados | Lectura de su web | Conectada. Solo da el municipio y el enlace al portal del BOE |
+| 2 | Ministerio de Defensa (INVIED) | Subastas de viviendas, locales y suelo | Lectura de su web | Conectada. Avisa cuando hay una y enlaza los pliegos |
+| - | Gipuzkoa, Suma, INCASÒL, Adif, Navarra y otros | Bienes embargados o patrimoniales | Solo enlace, en el **Panel** | En rojo, cada uno con su motivo. La lista está en `SIN_ACCESO`, en `web/js/app.js` |
 | - | Escrapalia e IAG Auction | Donde se puja por decomisos, por el Ayuntamiento de Madrid y por otros | Solo enlace en **Vehículos** | Sus condiciones prohíben reproducir anuncios y fotos |
 | 4 | Ayuntamientos que solo publican en su propia web | Vehículos de depósito municipal | Buscador de **Ayuntamientos** | No existe un registro único. Los revisados (Zaragoza, Barcelona, Ponferrada, Jaén, Cuenca) subastan en el portal del BOE, y Benavente en la plataforma del Estado |
 

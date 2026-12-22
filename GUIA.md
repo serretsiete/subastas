@@ -28,7 +28,15 @@ La clave **secreta** (`secret` o `service_role`) no va nunca en ese archivo ni e
 4. En **Settings > Pages > Source**, elige **GitHub Actions**.
 5. En **Actions**, ejecuta a mano **Publicar la web** y después **Leer subastas**. En la primera lectura pon 30 días.
 
-A partir de ahí se leen dos veces al día el BOE, la Seguridad Social, CIDO (ayuntamientos y organismos catalanes), las ventas de vehículos de la Plataforma de Contratación (toda España), los decomisos y Aduanas. Lo que corrijas a mano no se sobrescribe.
+A partir de ahí se leen dos veces al día el BOE, la Seguridad Social, CIDO (ayuntamientos y organismos catalanes), las ventas de la Plataforma de Contratación, los decomisos, Aduanas, Patrimonio del Estado, Defensa, Bizkaia, Cáceres y Tarragona. Todo es de toda España. Lo que corrijas a mano no se sobrescribe.
+
+### Botones de sincronizar del Panel
+
+1. En Supabase, ejecuta [08_estudio.sql](supabase/08_estudio.sql) y [09_panel.sql](supabase/09_panel.sql).
+2. En GitHub, abre **Settings > Developer settings > Personal access tokens > Fine-grained tokens** y crea uno. En **Repository access** elige solo `subastas` y en **Permissions > Actions** pon **Read and write**.
+3. Cópialo en Supabase, en **Integrations > Vault > Add new secret**, con el nombre `github_lecturas`. No lo pegues en ningún otro sitio.
+
+Cuando caduque, el Panel lo dirá: crea otro y cambia el valor.
 
 ## 4. Alertas del Portal de Subastas
 
