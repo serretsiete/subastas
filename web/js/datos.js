@@ -45,7 +45,7 @@ function conSupabase() {
     async quitarFoto(id) { ok(await sb.from('fotos').delete().eq('id', id)); },
     async ajuste(nombre) { return ok(await sb.from('ajustes').select('valor').eq('nombre', nombre).maybeSingle())?.valor ?? ''; },
     async guardarAjuste(nombre, valor) { ok(await (valor ? sb.from('ajustes').upsert({ nombre, valor }) : sb.from('ajustes').delete().eq('nombre', nombre))); },
-    async ejecuciones() { return ok(await sb.from('ejecuciones').select('*').order('momento', { ascending: false }).limit(30)); },
+    async ejecuciones() { return ok(await sb.from('ejecuciones').select('*').order('momento', { ascending: false }).limit(200)); },
   };
 }
 

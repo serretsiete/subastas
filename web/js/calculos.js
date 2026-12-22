@@ -24,7 +24,24 @@ export function distancia(l) {
   return km == null ? null : { km, aprox };
 }
 
-const centimos = (n) => Math.round(n * 100) / 100;
+/** Punto del mapa de un lote: { cod, lat, lon, aprox }. Sin municipio, la capital de provincia. */
+export function situacion(l) {
+  const aprox = !coordenadas[l.cod_municipio];
+  const cod = aprox ? CAPITALES[l.cod_provincia] : l.cod_municipio, c = coordenadas[cod];
+  return c ? { cod, lat: c[0], lon: c[1], aprox } : null;
+}
+
+/** Avisos sobre las lecturas: fuentes paradas mas de 48 h o con dos fallos seguidos. */
+export function problemasDeFuentes(ejecuciones, ahora = Date.now()) {
+  const porFuente = new Map();
+  for (const e of [...ejecuciones].sort((a, b) => new Date(b.momento) - new Date(a.momento))) porFuente.set(e.fuente, [...(porFuente.get(e.fuente) ?? []), e]);
+  return [...porFuente].flatMap(([fuente, [a, b]]) => {
+    const dias = Math.floor((ahora - new Date(a.momento)) / 86_400_000);
+    return dias >= 2 ? [{ fuente, dias }] : a.errores && b?.errores ? [{ fuente, dias: 0 }] : [];
+  });
+}
+
+const centimos =(n) => Math.round(n * 100) / 100;
 const delPortal = (s) => /^SUB-/.test(s.id_oficial ?? '');
 
 /** Donde empieza la puja: { valor, nota } o null si no se publica. */
