@@ -2,14 +2,19 @@
 // La base de datos es un Postgres real (PGlite) que corre dentro de la pagina.
 import { PGlite } from 'https://cdn.jsdelivr.net/npm/@electric-sql/pglite@0.6.4/dist/index.js';
 import { anunciosDeSubasta, analizar, fechaMadrid } from '../lectores/analizar.mjs';
+import { agrupar, anioMatricula, leerFicha, leerLista, mereceFicha } from '../lectores/analizar_seg_social.mjs';
+import { analizarCido } from '../lectores/analizar_cido.mjs';
+import * as muestras from './muestras.mjs';
+import { FILTRO_VACIO, cumple, deposito, distancia, salida, usarCoordenadas } from '../web/js/calculos.js';
+import { buscarCoche, busquedas, estimarVivienda, usarPrecios } from '../web/js/mercado.js';
 
-const salida = document.getElementById('r');
+const pantalla = document.getElementById('r');
 let fallos = 0, total = 0;
 const igual = (nombre, real, esperado) => {
   total++;
   const bien = JSON.stringify(real) === JSON.stringify(esperado);
   if (!bien) fallos++;
-  salida.textContent += `${bien ? 'OK   ' : 'FALLO'} ${nombre}${bien ? '' : `\n      real:     ${JSON.stringify(real)}\n      esperado: ${JSON.stringify(esperado)}`}\n`;
+  pantalla.textContent += `${bien ? 'OK   ' : 'FALLO'} ${nombre}${bien ? '' : `\n      real:     ${JSON.stringify(real)}\n      esperado: ${JSON.stringify(esperado)}`}\n`;
 };
 const falla = async (nombre, fn) => {
   let error = null;
@@ -18,8 +23,75 @@ const falla = async (nombre, fn) => {
 };
 const texto = (u) => fetch(u).then((r) => r.text());
 
+const lugares = { provincias: await (await fetch('../web/datos/provincias.json')).json(), municipios: await (await fetch('../web/datos/municipios.json')).json() };
+
+async function seguridadSocial() {
+  const lista = leerLista(muestras.lista);
+  igual('Lista: total y fichas', [lista.total, lista.filas.map((f) => f.id)], [21, ['4', '8']]);
+  igual('Solo se abren las fincas que pueden ser catalanas', lista.filas.map((f) => mereceFicha(f, lugares)), [false, true]);
+  igual('Lista vacía', leerLista(muestras.vacia).total, 0);
+  await falla('Página con otro formato: error', () => leerLista('<p>En mantenimiento</p>'));
+
+  const f = (k, tipo) => ({ ...leerFicha(muestras[k]), tipo });
+  const r = agrupar([f('coche', 'vehiculo'), f('piso', 'inmueble'), f('fuera', 'inmueble'), f('silla', 'pertenencia'), f('mesa', 'pertenencia')], lugares);
+  igual('Finca de fuera de Cataluña: se ignora', r.length, 3);
+  const [coche, piso, lote] = r;
+  igual('Vehículo: datos', [coche.titulo, coche.lotes[0].valor_subasta, coche.lotes[0].cod_provincia, coche.celebracion], ['Peugeot 207', 1200.5, '28', '2027-01-20T08:30:00.000Z']);
+  const v = coche.lotes[0].detalles;
+  igual('Vehículo: detalles', [v.anio, v.anio_estimado, v.kilometros, v.combustible, v.llaves, v.documentacion, v.cargas], [2008, true, 422180, 'Diésel', 'Sí', 'No', 0]);
+  igual('No se guarda la persona ni el bastidor', /inventad/i.test(JSON.stringify(r)), false);
+  igual('Identificador estable', coche.id_oficial, 'TGSS-280126000001-L1-20270120-2375GDD');
+  const d = piso.lotes[0].detalles;
+  igual('Inmueble: lugar, parte y cargas', [piso.titulo, piso.lotes[0].cod_municipio, d.parte, d.derecho, d.superficie, d.cargas, d.referencia_catastral, d.direccion],
+    ['Vivienda en Barcelona', '08019', '1/2', 'Nuda propiedad', 62, 25520.63, '1316501FS1411N0028DR', 'Calle Andrade 82 5 2']);
+  igual('Lote de varios bienes: un precio y la lista', [lote.lotes.length, lote.lotes[0].valor_subasta, lote.lotes[0].tasacion, lote.lotes[0].detalles.bienes.map((b) => b.nombre)], [1, 300, 300, ['Silla skay', 'Mesa 70*70']]);
+  igual('Año por matrícula', ['2762CMS', '4096JTR', 'C6526BVR', '0000AAA'].map(anioMatricula), [2003, 2016, null, null]);
+
+  const hoy = Date.parse('2026-12-22');
+  const cido = (a) => analizarCido({ id: '1', attributes: { institucioDesenvolupat: 'Ajuntament de la Selva del Camp', maxDataPublicacioDocument: '2026-12-16', urlCido: 'https://cido.diba.cat/contractacio/1', ...a } }, lugares, hoy);
+  const terreno = cido({ titol: 'Alienació de la parcel·la B8.1', dataFinalitzacio: '2026-12-31', horaFinalitzacio: '23:55', importIvaExclos: 146615.4 });
+  igual('CIDO: terreno municipal', [terreno.id_oficial, terreno.fin, terreno.lotes[0].cod_municipio, terreno.lotes[0].valor_subasta, terreno.lotes[0].detalles.subtipo], ['CIDO-1', '2026-12-31T22:55:00.000Z', '43145', 146615.4, 'terreno']);
+  igual('CIDO: vehículo sin plazo pero reciente', cido({ titol: "Subhasta d'un vehicle Fiat 500", importIvaExclos: 0 }).lotes[0].tipo, 'vehiculo');
+  igual('CIDO: anuncio parado hace meses, se ignora', cido({ titol: "Subhasta d'un bé moble", maxDataPublicacioDocument: '2025-01-09' }), null);
+  igual('CIDO: alquileres y compras, se ignoran', [cido({ titol: "Arrendament d'un magatzem" }), cido({ titol: "Adquisició d'un bé immoble" }), cido({ titol: 'Alienació de fusta' })], [null, null, null]);
+}
+
+async function calculos() {
+  usarCoordenadas(await (await fetch('../web/datos/coordenadas.json')).json());
+  const km = (cod_municipio, cod_provincia = cod_municipio?.slice(0, 2)) => distancia({ cod_municipio, cod_provincia });
+  igual('Distancia: el propio pueblo', km('25053'), { km: 0, aprox: false });
+  igual('Distancia: Lleida cerca, Barcelona lejos', [km('25120').km < 15, km('08019').km > 120, km('08019').km < 150], [true, true, true]);
+  igual('Distancia: solo provincia, hasta la capital', km(null, '08'), { km: km('08019').km, aprox: true });
+  igual('Distancia: sin ubicación', km(null, null), null);
+  const l = (extra = {}, detalles = {}) => ({ valor_subasta: 1000, puja_minima: null, deposito: null, cod_provincia: '25', cod_municipio: null, detalles, ...extra });
+  const ss = { fuente: 'seg_social', id_oficial: 'TGSS-1' }, boe = { fuente: 'boe_api', id_oficial: 'BOE-B-1' }, portal = { fuente: 'manual', id_oficial: 'SUB-JA-2026-1' };
+  igual('Seguridad Social: salida 75 % y depósito 25 %', [salida(ss, l()).valor, deposito(ss, l()).valor], [750, 250]);
+  igual('Manda lo que diga el anuncio', [salida(ss, l({ puja_minima: 900 })).valor, deposito(ss, l({ deposito: 60 })).valor], [900, 60]);
+  igual('BOE: sale por el tipo y no se inventa el depósito', [salida(boe, l()).valor, deposito(boe, l())], [1000, null]);
+  igual('Portal: depósito 5 % y sin puja mínima', [salida(portal, l()), deposito(portal, l()).valor], [null, 50]);
+  igual('Sin precio publicado', [salida(ss, l({ valor_subasta: null })), deposito(ss, l({ valor_subasta: null }))], [null, null]);
+  const pasa = (f, detalles, extra) => cumple(ss, l(extra, detalles), { ...FILTRO_VACIO, ...f }, () => 'Cataluña');
+  igual('Filtro: cumple, no cumple y falta el dato', [{ kilometros: 90000 }, { kilometros: 200000 }, {}].map((d) => pasa({ km: '100000' }, d)), [true, false, null]);
+  igual('Filtro: si un dato no cumple, que falte otro no lo salva', pasa({ km: '100000', anio: '2015' }, { anio: 2010 }), false);
+  igual('Filtro: el precio es el de salida', [pasa({ max: '800' }), pasa({ max: '700' }), pasa({ dep: '200' })], [true, false, false]);
+  igual('Filtro: municipio de otra provincia', [pasa({ muni: '25120' }), pasa({ muni: '08019' })], [null, false]);
+}
+
+async function mercado() {
+  usarPrecios({ fecha: '2026-11', provincias: { 25: 1000 }, municipios: { 25120: 1500 } });
+  const v = (cod_municipio, detalles) => estimarVivienda({ cod_provincia: '25', cod_municipio, detalles }, 'vivienda')?.valor ?? null;
+  igual('Vivienda: municipio, provincia y mitad', [v('25120', { superficie: 100 }), v('25053', { superficie: 100 }), v('25120', { superficie: 100, parte: '1/2' })], [150000, 100000, 75000]);
+  igual('Vivienda: sin superficie o sin la propiedad, no se inventa', [v('25120', {}), v('25120', { superficie: 100, derecho: 'Nuda propiedad' })], [null, null]);
+  const tabla = await (await fetch('../web/datos/hacienda.json')).json();
+  const c = (marca, modelo, anio) => buscarCoche(tabla, { detalles: { marca, modelo, anio } }, 2026);
+  const kuga = c('Ford', 'Kuga', 2023), golf = c('Volkswagen', 'Golf 1.4', 2009);
+  igual('Coche: el nuevo vale más que el viejo', [kuga.alto >= kuga.bajo, kuga.bajo > golf.alto, golf.bajo > 500], [true, true, true]);
+  igual('Coche: modelo desconocido o sin año', [c('Ford', 'Inventado', 2020), c('Ford', 'Kuga', null)], [null, null]);
+  const url = busquedas({ titulo: '' }, { tipo: 'inmueble', detalles: {} }, 'vivienda', 'Terrassa', 'Barcelona', 80)[0][1];
+  igual('Búsqueda de Idealista ya filtrada', url, 'https://www.idealista.com/venta-viviendas/terrassa-barcelona/con-metros-cuadrados-mas-de_60,metros-cuadrados-menos-de_100/');
+}
+
 async function lector() {
-  const lugares = { provincias: await (await fetch('../web/datos/provincias.json')).json(), municipios: await (await fetch('../web/datos/municipios.json')).json() };
   const leer = async (id, titulo, departamento = 'MINISTERIO') => analizar({ id, titulo, departamento, fecha: '2026-12-21', html: await texto(`${id}.html`) }, lugares);
 
   const aeat = await leer('BOE-B-2026-41677', 'U.R. SUBASTAS CATALUÑA');
@@ -53,6 +125,8 @@ async function base() {
     insert into auth.users values ('00000000-0000-0000-0000-000000000001', 'yo@x.es'), ('00000000-0000-0000-0000-000000000002', 'otro@x.es');`);
   await db.exec(await texto('../supabase/01_esquema.sql'));
   await db.exec(await texto('../supabase/04_fotos.sql'));
+  await db.exec(await texto('../supabase/05_mas_fuentes.sql'));
+  await db.exec(await texto('../supabase/06_mercado.sql'));
   await db.exec(`insert into public.usuarios_permitidos values ('00000000-0000-0000-0000-000000000001')`);
   const como = (rol, uid = '') => db.exec(`reset role; set test.uid = '${uid}'; set role ${rol};`);
   const uno = async (q, p) => Object.values((await db.query(q, p)).rows[0] ?? {})[0];
@@ -94,7 +168,29 @@ async function base() {
   await como('anon');
   await falla('Sin login no se puede leer', () => db.query('select * from public.subastas'));
 
-  await db.exec('reset role');
+  // Seguridad Social y CIDO se ponen al dia solas en cada lectura.
+  const ss = (id, { precio = 100, ...extra } = {}) => ({ ...alta(id, { celebracion: en(20), ...extra }), fuente: 'seg_social', lotes: [{ tipo: 'vehiculo', valor_subasta: precio }] });
+  const ver = async (id) => (await db.query('select titulo, estado, editada, (select sum(valor_subasta)::int from public.lotes where subasta_id = s.id) precio from public.subastas s where id_oficial = $1', [id])).rows[0];
+  await como('service_role');
+  for (const id of ['A', 'B', 'C']) await importar(ss(id));
+  await como('authenticated', YO);
+  await db.query('select public.guardar_subasta($1, (select id from public.subastas where id_oficial = $2))', [ss('B', { titulo: 'Mía' }), 'B']);
+  await db.exec(`update public.subastas set descartada = true where id_oficial = 'A'`);
+  await falla('La web no puede retirar subastas', () => db.query(`select public.retirar_ausentes('seg_social', '{A}')`));
+  await como('service_role');
+  igual('Releer no duplica', await importar(ss('A', { precio: 80 })), false);
+  await importar(ss('B', { precio: 80 }));
+  igual('Releer pone al día el precio', await ver('A'), { titulo: 'A', estado: 'activa', editada: false, precio: 80 });
+  igual('Una descartada sigue descartada', await uno(`select descartada from public.subastas where id_oficial = 'A'`), true);
+  igual('Lo que corriges tú no se toca', await ver('B'), { titulo: 'Mía', estado: 'activa', editada: true, precio: 100 });
+  await importar(alta('futura', { titulo: 'Otra' }));
+  igual('El BOE nunca pisa lo guardado', (await ver('futura')).titulo, 'Cambiada');
+  await falla('Una lista vacía no retira nada', () => db.query(`select public.retirar_ausentes('seg_social', '{}')`));
+  igual('Se retira solo la que desaparece', [await uno(`select public.retirar_ausentes('seg_social', '{A}')`), (await ver('C')).estado, (await ver('B')).estado, (await ver('futura')).estado], [1, 'cancelada', 'activa', 'activa']);
+  await importar(ss('C'));
+  igual('Si vuelve a salir, se reactiva', (await ver('C')).estado, 'activa');
+
+  await db.exec(`reset role; delete from public.subastas where id_oficial in ('A', 'B', 'C')`);
   igual('La limpieza borra 2', await uno('select public.mantenimiento()'), 2);
   igual('Quedan las que tocan', (await db.query('select id_oficial from public.subastas order by 1')).rows.map((r) => r.id_oficial).sort(), ['acto posterior', 'cancelada', 'futura', 'reciente', 'sin fecha favorita', 'suspendida']);
   igual('No quedan lotes ni notas sueltos', [+(await uno('select count(*) from public.lotes')), +(await uno('select count(*) from public.seguimiento'))], [11, 1]);
@@ -102,8 +198,8 @@ async function base() {
   igual('La reciente pasa a finalizada', await uno(`select estado from public.subastas where id_oficial = 'reciente'`), 'finalizada');
 }
 
-for (const [nombre, fn] of [['Lector del BOE', lector], ['Base de datos', base]]) {
-  salida.textContent += `\n${nombre}\n`;
-  try { await fn(); } catch (e) { fallos++; salida.textContent += `ERROR ${e.message}\n${e.stack}\n`; }
+for (const [nombre, fn] of [['Lector del BOE', lector], ['Seguridad Social y CIDO', seguridadSocial], ['Distancia, precios y filtros', calculos], ['Precio de mercado', mercado], ['Base de datos', base]]) {
+  pantalla.textContent += `\n${nombre}\n`;
+  try { await fn(); } catch (e) { fallos++; pantalla.textContent += `ERROR ${e.message}\n${e.stack}\n`; }
 }
-salida.textContent += `\nFIN: ${total - fallos} de ${total} correctas, ${fallos} fallos.`;
+pantalla.textContent += `\nFIN: ${total - fallos} de ${total} correctas, ${fallos} fallos.`;
