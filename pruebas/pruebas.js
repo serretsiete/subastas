@@ -1,8 +1,8 @@
 // Se abren en el navegador con probar.ps1: http://localhost:8123/pruebas/
 // La base de datos es un Postgres real (PGlite) que corre dentro de la pagina.
 import { PGlite } from 'https://cdn.jsdelivr.net/npm/@electric-sql/pglite@0.6.4/dist/index.js';
-import { anunciosDeSubasta, analizar, fechaMadrid, partidoCatalan } from '../lectores/analizar.mjs';
-import { agrupar, anioMatricula, leerFicha, leerLista, mereceFicha } from '../lectores/analizar_seg_social.mjs';
+import { anunciosDeSubasta, analizar, fechaMadrid, juzgadoDe, partidoCatalan } from '../lectores/analizar.mjs';
+import { agrupar, anioMatricula, leerFicha, leerLista } from '../lectores/analizar_seg_social.mjs';
 import { analizarCido } from '../lectores/analizar_cido.mjs';
 import { analizarPlacsp, leerArchivo, mesesPorLeer, reunir, vehiculoDeTexto } from '../lectores/analizar_placsp.mjs';
 import { leerAduana, leerDecomisos, paginasAduanas, paginasDecomisos } from '../lectores/analizar_estado.mjs';
@@ -10,6 +10,7 @@ import { deBanco, enIdealista, portalDe, portales } from '../web/js/bancos.js';
 import { calendario, coste, impuesto, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from '../web/js/estudio.js';
 import { necesitaPasos } from '../web/js/oficial.js';
 import * as muestras from './muestras.mjs';
+import { portales as portalesPublicos } from './portales.js';
 import { FILTRO_VACIO, cumple, deposito, distancia, problemasDeFuentes, salida, semaforo, situacion, usarCoordenadas } from '../web/js/calculos.js';
 import { buscarCoche, busquedas, estimarVivienda, usarPrecios } from '../web/js/mercado.js';
 
@@ -33,14 +34,13 @@ const lugares = { provincias: await (await fetch('../web/datos/provincias.json')
 async function seguridadSocial() {
   const lista = leerLista(muestras.lista);
   igual('Lista: total y fichas', [lista.total, lista.filas.map((f) => f.id)], [21, ['4', '8']]);
-  igual('Solo se abren las fincas que pueden ser catalanas', lista.filas.map((f) => mereceFicha(f, lugares)), [false, true]);
   igual('Lista vacía', leerLista(muestras.vacia).total, 0);
   await falla('Página con otro formato: error', () => leerLista('<p>En mantenimiento</p>'));
 
   const f = (k, tipo) => ({ ...leerFicha(muestras[k]), id: '188', tipo });
   const r = agrupar([f('coche', 'vehiculo'), f('piso', 'inmueble'), f('fuera', 'inmueble'), f('silla', 'pertenencia'), f('mesa', 'pertenencia')], lugares);
-  igual('Finca de fuera de Cataluña: se ignora', r.length, 3);
-  const [coche, piso, lote] = r;
+  igual('Finca de fuera de Cataluña: se guarda', [r.length, r[2].lotes[0].cod_provincia], [4, '35']);
+  const [coche, piso, , lote] = r;
   igual('Vehículo: datos', [coche.titulo, coche.lotes[0].valor_subasta, coche.lotes[0].cod_provincia, coche.celebracion], ['Peugeot 207', 1200.5, '28', '2027-01-20T08:30:00.000Z']);
   const v = coche.lotes[0].detalles;
   igual('Enlace a la ficha exacta', [coche.enlace, necesitaPasos(coche.enlace), necesitaPasos('https://www.boe.es/')], ['https://w6.seg-social.es/subastas/SubaSeControladorInter?opcion=13&EMB_ID=188&opcion2=1&tipoOperacion=0', true, false]);
@@ -79,9 +79,11 @@ async function todaEspana() {
     [[820, '38031', 'Renault', 'Express 1.4', 'TF-2035-AU', null, null], [1040, '38031', 'Nissan', 'Patrol GR', '6236GSJ', 2009, 120500]]);
   igual('Ayuntamiento: no se guarda el bastidor', /INVENTADO/.test(JSON.stringify(s)), false);
   igual('Ayuntamiento: sin lotes, el anuncio entero', leer({ titulo: 'Enajenación de 43 vehículos abandonados' }).lotes.map((l) => l.valor_subasta), [7850]);
-  igual('No son ventas de vehículos, o ya no están abiertas', [
+  igual('No son ventas de bienes, o ya no están abiertas', [
     { titulo: 'Suministro de un vehículo para la policía', tipo: 1 }, { titulo: 'Servicio de subasta de vehículos abandonados', tipo: 2 }, { titulo: 'Concesión demanial para recarga de vehículos y venta de energía' },
-    { titulo: 'Enajenación de una parcela' }, { titulo: 'Subasta de un vehículo', estado: 'RES' }, { titulo: 'Subasta de un vehículo', fin: '2026-12-01' }].map((x) => leer(x)), [null, null, null, null, null, null]);
+    { titulo: 'Enajenación de aprovechamiento de madera' }, { titulo: 'Subasta de la caza en la finca municipal' }, { titulo: 'Subasta de una finca', tipo: 1 }, { titulo: 'Subasta de un vehículo', estado: 'RES' }, { titulo: 'Subasta de un vehículo', fin: '2026-12-01' }].map((x) => leer(x)), Array(8).fill(null));
+  const clase = (titulo) => { const [l] = leer({ titulo }).lotes; return [l.tipo, l.detalles.superficie ?? null]; };
+  igual('Ayuntamiento: inmuebles y otros bienes', ['Enajenación de una parcela de 1.250,50 m2', 'Subasta de vivienda con garaje para vehículos', 'Venta de maquinaria en desuso'].map(clase), [['inmueble', 1250.5], ['inmueble', null], ['pertenencia', null]]);
   igual('Autonómicas: las catalanas ya llegan por CIDO', [leer({ titulo: 'Subhasta de vehicles', zona: 'ES511' }, { agregada: true }), leer({ titulo: 'Subasta de vehículos', zona: 'ES618' }, { agregada: true }).id_oficial], [null, 'PLACSP-A1']);
   igual('Vehículo en una frase', vehiculoDeTexto('Turismo Seat León matrícula 1234 BCD'), { marca: 'Seat', modelo: 'León', matricula: '1234BCD', anio: 2000, anio_estimado: true });
 
@@ -146,17 +148,19 @@ async function lector() {
   igual('No se guarda el nombre de quien firma', /Firmante/.test(JSON.stringify(bcn)), false);
 
   const bilbao = 'Resolución de la Tesorería General de la Seguridad Social de Bizkaia por la que se anuncia la segunda Subasta Pública para la enajenación de un inmueble de su propiedad en Bilbao (Bizkaia).';
-  igual('Inmueble fuera de Cataluña: se ignora', await leer('BOE-B-2026-41860', bilbao), null);
+  igual('Inmueble fuera de Cataluña: se guarda', (await leer('BOE-B-2026-41860', bilbao)).lotes.map((l) => [l.tipo, l.cod_provincia]), [['inmueble', '48']]);
   const html = (c) => `<div id="textoxslt"><p class="parrafo">${c}</p><!-- #textoxslt -->`;
   const furgo = analizar({ id: 'X', titulo: 'Anuncio de subasta de vehículos en Bilbao (Bizkaia)', departamento: 'D', fecha: '2026-12-21', html: html('Furgoneta. Tipo de salida: 2.100,50 euros.') }, lugares);
   igual('Vehículo fuera de Cataluña: se guarda', [furgo.lotes[0].tipo, furgo.lotes[0].cod_municipio, furgo.lotes[0].valor_subasta], ['vehiculo', '48020', 2100.5]);
-  igual('Juzgados: solo los catalanes', ['ARENYS MAR', "HOSPITALET DE LLOBREGAT (L')", 'SEU D URGELL (LA)', 'BISBAL', 'VILANOVA I LA GELTRU', 'MURCIA', 'CERVERA DE PISUERGA'].map(partidoCatalan),
+  igual('Juzgados catalanes, con su nombre', ['ARENYS MAR', "HOSPITALET DE LLOBREGAT (L')", 'SEU D URGELL (LA)', 'BISBAL', 'VILANOVA I LA GELTRU', 'MURCIA', 'CERVERA DE PISUERGA'].map(partidoCatalan),
     ['Arenys de Mar', "L'Hospitalet de Llobregat", "La Seu d'Urgell", "La Bisbal d'Empordà", 'Vilanova i la Geltrú', null, null]);
-  const delJuzgado = (c) => analizar({ id: 'Y', titulo: 'VENDRELL (EL)', departamento: 'T', juzgado: partidoCatalan('VENDRELL (EL)'), fecha: '2026-12-21', html: html(c) }, lugares);
+  igual('Juzgados de España, con su provincia', ['LAS PALMAS DE GRAN CANARIA', 'EJIDO(EL)', 'CORUÑA (A)', 'BISBAL', 'ALICANTE/ALACANT', 'JEREZ DE LA FRONTERA', 'OASIS DEL SUR', 'JUZGADO DE PRIMERA INSTANCIA Nº 9 DE VITORIA-GASTEIZ'].map((t) => { const x = juzgadoDe(t, lugares.municipios); return [x.organismo, x.prov]; }),
+    [['Juzgado de Las Palmas de Gran Canaria', '35'], ['Juzgado del Ejido', '04'], ['Juzgado de A Coruña', '15'], ["Juzgado de La Bisbal d'Empordà", '17'], ['Juzgado de Alicante', '03'], ['Juzgado de Jerez de la Frontera', '11'], ['Juzgado de Oasis del Sur', null], ['Juzgado de Vitoria-Gasteiz', '01']]);
+  const delJuzgado = (c) => analizar({ id: 'Y', titulo: 'VENDRELL (EL)', departamento: 'T', juzgado: true, fecha: '2026-12-21', html: html(c) }, lugares);
   const ja = delJuzgado('Anuncio de subasta judicial. Dirección electrónica: https://subastas.boe.es/ds.php?id=SUB-JA-2026-270041');
-  igual('Subasta judicial: número, enlace y juzgado', [ja.id_oficial, ja.enlace, ja.organismo, ja.lotes[0].tipo], ['SUB-JA-2026-270041', 'https://subastas.boe.es/ds.php?id=SUB-JA-2026-270041', 'Juzgado del Vendrell', 'sin_clasificar']);
+  igual('Subasta judicial: número, enlace y juzgado', [ja.id_oficial, ja.enlace, ja.organismo, ja.lotes[0].tipo, ja.lotes[0].detalles.prov_organismo, ja.lotes[0].cod_provincia ?? null], ['SUB-JA-2026-270041', 'https://subastas.boe.es/ds.php?id=SUB-JA-2026-270041', 'Juzgado del Vendrell', 'sin_clasificar', '43', null]);
   igual('Otros anuncios del juzgado: se ignoran', delJuzgado('Edicto de un concurso de acreedores.'), null);
-  igual('Sumario: juzgados catalanes', anunciosDeSubasta({ data: { sumario: { diario: { seccion: { codigo: '4', departamento: { nombre: 'T', item: [{ identificador: 'C', titulo: 'LLEIDA' }, { identificador: 'D', titulo: 'MADRID' }] } } } } } }).map((a) => a.id), ['C']);
+  igual('Sumario: todos los juzgados', anunciosDeSubasta({ data: { sumario: { diario: { seccion: { codigo: '4', departamento: { nombre: 'T', item: [{ identificador: 'C', titulo: 'LLEIDA' }, { identificador: 'D', titulo: 'MADRID' }] } } } } } }).map((a) => a.id), ['C', 'D']);
   igual('Hora de verano',fechaMadrid(2027, 7, 1, 14, 0), '2027-07-01T12:00:00.000Z');
   igual('Sumario: objeto único y sección correcta', anunciosDeSubasta({ data: { sumario: { diario: { seccion: [
     { codigo: '3', departamento: { nombre: 'T', item: { identificador: 'A', titulo: 'Subastas de Letras del Tesoro' } } },
@@ -287,7 +291,18 @@ async function base() {
   igual('Panel: permiso caducado', await pedir('aduanas'), 'sin_permiso');
   await db.exec('reset role; update public.github set estado = 204');
   await como('authenticated', YO);
-  igual('Panel: todas a la vez', [await pedir('todas'), +(await uno('select count(*) from public.peticiones'))], ['pedida', 8]);
+  igual('Panel: todas a la vez', [await pedir('todas'), +(await uno('select count(*) from public.peticiones'))], ['pedida', 13]);
+
+  // El BOE solo da el numero: otro organismo lo completa. Lo corregido a mano no se pisa.
+  await db.exec('reset role');
+  await como('service_role');
+  const boe = (id) => ({ id_oficial: id, fuente: 'boe_api', titulo: id, lotes: [{ tipo: 'sin_clasificar' }] }), cac = (id) => ({ id_oficial: id, fuente: 'caceres', titulo: 'Casa', lotes: [{ tipo: 'inmueble', valor_subasta: 7 }] });
+  for (const x of [boe('SUB-1'), cac('SUB-1'), boe('SUB-1'), boe('SUB-2')]) await importar(x);
+  await db.exec(`update public.subastas set editada = true where id_oficial = 'SUB-2'`);
+  await importar(cac('SUB-2'));
+  igual('Otro organismo completa lo que el BOE no dice', [(await ver('SUB-1')).titulo, (await ver('SUB-1')).precio, (await ver('SUB-2')).titulo], ['Casa', 7, 'SUB-2']);
+  await importar(cac('CAC-1'));
+  igual('Portales nuevos: se retira lo que desaparece', [await uno(`select public.retirar_ausentes('caceres', '{SUB-1}')`), (await ver('CAC-1')).estado], [1, 'cancelada']);
 }
 
 async function avisos() {
@@ -332,7 +347,7 @@ async function estudio() {
   igual('Excel: decimales con coma y sin fórmulas', tablaExcel([['=1+1', 2.5, 'a"b']]), '\uFEFF"\'=1+1";2,5;"a""b"');
 }
 
-for (const [nombre, fn] of [['Números y riesgos', estudio], ['Inmuebles de bancos', bancos], ['Lector del BOE', lector], ['Seguridad Social y CIDO', seguridadSocial], ['Vehículos de toda España', todaEspana], ['Distancia, precios y filtros', calculos], ['Precio de mercado', mercado], ['Mapa y avisos', avisos], ['Base de datos', base]]) {
+for (const [nombre, fn] of [['Números y riesgos', estudio], ['Inmuebles de bancos', bancos], ['Lector del BOE', lector], ['Seguridad Social y CIDO', seguridadSocial], ['Toda España', todaEspana], ['Portales públicos', () => portalesPublicos(igual, falla, lugares)], ['Distancia, precios y filtros', calculos], ['Precio de mercado', mercado], ['Mapa y avisos', avisos], ['Base de datos', base]]) {
   pantalla.textContent += `\n${nombre}\n`;
   try { await fn(); } catch (e) { fallos++; pantalla.textContent += `ERROR ${e.message}\n${e.stack}\n`; }
 }
