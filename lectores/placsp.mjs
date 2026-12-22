@@ -53,19 +53,23 @@ async function guardarAdjudicadas(r) {
   console.log(`Precios de adjudicación: ${xs.length}.`);
 }
 
-/** Una sola vez: precios de adjudicacion de los doce meses anteriores. */
+/** Una sola vez: precios de adjudicacion de los doce meses anteriores, del mas antiguo al mas
+    reciente. Si un mes falla se sigue con los demas, y se para antes de que GitHub corte a las dos horas. */
 async function historia() {
-  const d = new Date();
-  for (let i = 1; i <= 12; i++) {
+  const d = new Date(), tope = Date.now() + 75 * 60_000, sinLeer = [];
+  for (let i = 12; i >= 1; i--) {
     const mes = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - i, 1)).toISOString().slice(0, 7).replace('-', '');
     for (const { nombre, ruta, agregada } of FUENTES) {
-      const r = reunir(lugares, { agregada });
-      console.log(`${nombre} ${mes}: ${await sumarMes(ruta, mes, r) ? 'leído' : 'no existe'}`);
-      await guardarAdjudicadas(r);
+      if (Date.now() > tope) { sinLeer.push(`${nombre} ${mes}: sin tiempo`); continue; }
+      try {
+        const r = reunir(lugares, { agregada });
+        console.log(`${nombre} ${mes}: ${await sumarMes(ruta, mes, r) ? 'leído' : 'no existe'}`);
+        await guardarAdjudicadas(r);
+      } catch (e) { sinLeer.push(`${nombre} ${mes}: ${e.message}`); }
     }
   }
+  if (sinLeer.length) { console.log(`::warning::Historial sin leer: ${sinLeer.join(' | ')}`); process.exitCode = 1; }
 }
-
 async function leer({ nombre, ruta, agregada }) {
   const errores = [], inicio = Date.now(), r = reunir(lugares, { agregada });
   let nuevas = 0, hasta = null;
