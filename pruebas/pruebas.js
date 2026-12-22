@@ -1,7 +1,7 @@
 // Se abren en el navegador con probar.ps1: http://localhost:8123/pruebas/
 // La base de datos es un Postgres real (PGlite) que corre dentro de la pagina.
 import { PGlite } from 'https://cdn.jsdelivr.net/npm/@electric-sql/pglite@0.6.4/dist/index.js';
-import { anunciosDeSubasta, analizar, fechaMadrid } from '../lectores/analizar.mjs';
+import { anunciosDeSubasta, analizar, fechaMadrid, partidoCatalan } from '../lectores/analizar.mjs';
 import { agrupar, anioMatricula, leerFicha, leerLista, mereceFicha } from '../lectores/analizar_seg_social.mjs';
 import { analizarCido } from '../lectores/analizar_cido.mjs';
 import { analizarPlacsp, leerArchivo, mesesPorLeer, reunir, vehiculoDeTexto } from '../lectores/analizar_placsp.mjs';
@@ -150,7 +150,14 @@ async function lector() {
   const html = (c) => `<div id="textoxslt"><p class="parrafo">${c}</p><!-- #textoxslt -->`;
   const furgo = analizar({ id: 'X', titulo: 'Anuncio de subasta de vehículos en Bilbao (Bizkaia)', departamento: 'D', fecha: '2026-12-21', html: html('Furgoneta. Tipo de salida: 2.100,50 euros.') }, lugares);
   igual('Vehículo fuera de Cataluña: se guarda', [furgo.lotes[0].tipo, furgo.lotes[0].cod_municipio, furgo.lotes[0].valor_subasta], ['vehiculo', '48020', 2100.5]);
-  igual('Hora de verano', fechaMadrid(2027, 7, 1, 14, 0), '2027-07-01T12:00:00.000Z');
+  igual('Juzgados: solo los catalanes', ['ARENYS MAR', "HOSPITALET DE LLOBREGAT (L')", 'SEU D URGELL (LA)', 'BISBAL', 'VILANOVA I LA GELTRU', 'MURCIA', 'CERVERA DE PISUERGA'].map(partidoCatalan),
+    ['Arenys de Mar', "L'Hospitalet de Llobregat", "La Seu d'Urgell", "La Bisbal d'Empordà", 'Vilanova i la Geltrú', null, null]);
+  const delJuzgado = (c) => analizar({ id: 'Y', titulo: 'VENDRELL (EL)', departamento: 'T', juzgado: partidoCatalan('VENDRELL (EL)'), fecha: '2026-12-21', html: html(c) }, lugares);
+  const ja = delJuzgado('Anuncio de subasta judicial. Dirección electrónica: https://subastas.boe.es/ds.php?id=SUB-JA-2026-270041');
+  igual('Subasta judicial: número, enlace y juzgado', [ja.id_oficial, ja.enlace, ja.organismo, ja.lotes[0].tipo], ['SUB-JA-2026-270041', 'https://subastas.boe.es/ds.php?id=SUB-JA-2026-270041', 'Juzgado del Vendrell', 'sin_clasificar']);
+  igual('Otros anuncios del juzgado: se ignoran', delJuzgado('Edicto de un concurso de acreedores.'), null);
+  igual('Sumario: juzgados catalanes', anunciosDeSubasta({ data: { sumario: { diario: { seccion: { codigo: '4', departamento: { nombre: 'T', item: [{ identificador: 'C', titulo: 'LLEIDA' }, { identificador: 'D', titulo: 'MADRID' }] } } } } } }).map((a) => a.id), ['C']);
+  igual('Hora de verano',fechaMadrid(2027, 7, 1, 14, 0), '2027-07-01T12:00:00.000Z');
   igual('Sumario: objeto único y sección correcta', anunciosDeSubasta({ data: { sumario: { diario: { seccion: [
     { codigo: '3', departamento: { nombre: 'T', item: { identificador: 'A', titulo: 'Subastas de Letras del Tesoro' } } },
     { codigo: '5B', departamento: { nombre: 'H', epigrafe: { item: { identificador: 'B', titulo: 'U.R. SUBASTAS MURCIA' } } } }] } } } }).map((a) => a.id), ['B']);
