@@ -1,14 +1,15 @@
-import { datos, MODO_PRUEBA } from './datos.js?v=4';
-import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir } from './imagenes.js?v=4';
-import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, salida, sinAcentos, usarCoordenadas } from './calculos.js?v=4';
-import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=4';
+import { datos, MODO_PRUEBA } from './datos.js?v=5';
+import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir } from './imagenes.js?v=5';
+import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, salida, sinAcentos, usarCoordenadas } from './calculos.js?v=5';
+import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=5';
+import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=5';
 
 const DIA = 86_400_000;
 const MAX_FOTOS = 8;
 const POR_PAGINA = 48;
 const app = document.getElementById('app');
 const TIPOS = { inmueble: 'Inmueble', vehiculo: 'Vehículo', pertenencia: 'Pertenencia', sin_clasificar: 'Por clasificar' };
-const FUENTES = { boe_api: 'Anuncios del BOE', boe_alertas: 'Alertas del Portal de Subastas', aeat: 'Agencia Tributaria', seg_social: 'Seguridad Social', atc: 'Agència Tributària de Catalunya', cido: 'Ayuntamientos y organismos catalanes (CIDO)', manual: 'Alta manual' };
+const FUENTES = { boe_api: 'Anuncios del BOE', boe_alertas: 'Alertas del Portal de Subastas', aeat: 'Agencia Tributaria', seg_social: 'Seguridad Social', atc: 'Agència Tributària de Catalunya', cido: 'Ayuntamientos y organismos catalanes (CIDO)', placsp: 'Ayuntamientos y organismos de España (Plataforma de Contratación)', placsp_autonomicas: 'Organismos con plataforma autonómica', decomisos: 'Fondo de Bienes Decomisados', aduanas: 'Aduanas', manual: 'Alta manual' };
 const SECCIONES = {
   inmuebles: { nombre: 'Inmuebles', tipo: 'inmueble', ambito: 'Cataluña', foto: 'Girona' },
   vehiculos: { nombre: 'Vehículos', tipo: 'vehiculo', ambito: 'Toda España', foto: 'Used car' },
@@ -16,6 +17,12 @@ const SECCIONES = {
   favoritas: { nombre: 'Favoritas' },
   clasificar: { nombre: 'Por clasificar', tipo: 'sin_clasificar' },
 };
+// Portales con vehiculos que no dejan copiar sus anuncios o sus fotos: solo se enlazan.
+const OTROS_PORTALES = [
+  ['Escrapalia', 'https://www.escrapalia.com/es/categoria/vehiculos', 'Vende los vehículos decomisados y los de algunas diputaciones y empresas públicas, además de coches de empresas.'],
+  ['IAG Auction', 'https://iagauction.com/es/lotes/vehiculos', 'Vende los vehículos retirados del Ayuntamiento de Madrid y de otros organismos, además de coches de empresas.'],
+  ['Portal de Subastas del BOE', 'https://subastas.boe.es/subastas_ava.php', 'Juzgados, Hacienda y muchos ayuntamientos. Tus alertas de este portal llegan al correo.'],
+];
 const CORAZON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.500S3.500 15.400 3.500 9.300A4.700 4.700 0 0 1 12 6.600a4.700 4.700 0 0 1 8.500 2.700c0 6.100-8.500 11.200-8.500 11.200z"/></svg>';
 
 let subastas = [];
@@ -116,7 +123,7 @@ function marco(seccion, contenido, antes = '') {
     </div></header>
     ${antes}
     <main>${contenido}</main>
-    <footer><p>Datos del BOE, la Seguridad Social y CIDO (Diputació de Barcelona, CC BY). Precios por m²: Idealista. Coordenadas: Wikidata.</p><div class="acciones"><a href="#/fuentes">Fuentes y copia de datos</a><button class="enlace" data-accion="salir">${MODO_PRUEBA ? 'Reiniciar prueba' : 'Cerrar sesión'}</button></div></footer>`;
+    <footer><p>Datos del BOE, la Seguridad Social, la Plataforma de Contratación del Sector Público, la Agencia Tributaria, el Plan Nacional sobre Drogas y CIDO (Diputació de Barcelona, CC BY). Precios por m²: Idealista. Coordenadas: Wikidata.</p><div class="acciones"><a href="#/fuentes">Fuentes y copia de datos</a><button class="enlace" data-accion="salir">${MODO_PRUEBA ? 'Reiniciar prueba' : 'Cerrar sesión'}</button></div></footer>`;
   const nav = app.querySelector('nav'), actual = nav.querySelector('[aria-current]');
   if (actual) nav.scrollLeft = actual.offsetLeft - nav.offsetLeft - 20;
 }
@@ -435,9 +442,13 @@ function listado(clave) {
         <div class="panel" id="panel" ${panelAbierto ? '' : 'hidden'}>${camposFiltro(tipo, f)}</div>
         <div id="resultados"></div>
       </div>
-    </form>`);
+    </form>${tipo === 'vehiculo' ? otrosPortales() : ''}`);
   pintarResultados(clave);
 }
+
+const otrosPortales = () => `<section class="lote"><h2>Más vehículos en otros portales</h2>
+  <p class="ambito">Estos portales no permiten copiar sus anuncios. Ábrelos desde aquí y, si algo te interesa, guárdalo con «Añadir subasta».</p>
+  <ul class="otros">${OTROS_PORTALES.map(([n, u, d]) => `<li><span>${d}</span><a class="boton suave" href="${u}" target="_blank" rel="noopener noreferrer">${n}</a></li>`).join('')}</ul></section>`;
 
 function pintarResultados(clave) {
   const { tipo } = SECCIONES[clave];
@@ -460,7 +471,7 @@ function pendientesHtml(lista) {
   return `<ul class="pendientes">${lista.map((s) => {
     const enlace = urlSegura(s.enlace);
     return `<li><div><a href="#/subasta/${s.id}"><strong>${esc(s.titulo)}</strong></a><span>${esc(s.organismo)}${s.publicada ? `, publicada el ${diaCorto(s.publicada)}` : ''}</span></div>
-      <div class="decidir">${enlace ? `<a class="boton suave" href="${enlace}" target="_blank" rel="noopener noreferrer">Ver anuncio</a>` : ''}
+      <div class="decidir">${enlace ? `<a class="boton suave" href="${enlace}" target="_blank" rel="noopener noreferrer">Ver la subasta</a>` : ''}
         ${['inmueble', 'vehiculo', 'pertenencia'].map((t) => `<button type="button" class="opcion" data-accion="clasificar" data-id="${s.id}" data-tipo="${t}">${TIPOS[t]}</button>`).join('')}
         <button type="button" class="enlace" data-accion="descartar" data-id="${s.id}">Descartar</button></div></li>`;
   }).join('')}</ul>`;
@@ -483,7 +494,7 @@ function galeria(s) {
     <figure><div class="grande"><span class="hueco">${esc(claseDe(s, l))}</span><img id="grande" alt="" hidden><span class="punto" hidden></span></div><figcaption id="pie"></figcaption></figure>
     <div class="miniaturas"><span id="minis"></span>
       ${fotosDe(s.id).length < MAX_FOTOS ? `<label class="subir"><input type="file" accept="image/*" multiple data-fotos="${s.id}"><span>Añadir fotos</span></label>` : ''}</div>
-    <p class="ayuda"><button type="button" class="enlace" data-accion="portada" hidden>Usar como portada</button> <button type="button" class="enlace" data-accion="quitar-foto" hidden>Quitar esta foto</button> <span>También puedes pegar aquí una imagen copiada, con Ctrl+V.</span></p>
+    <p class="ayuda"><button type="button" class="enlace" data-accion="portada" hidden>Usar como portada</button> <button type="button" class="enlace" data-accion="quitar-foto" hidden>Quitar esta foto</button> <span>¿La subasta oficial tiene fotos? Copia una allí (botón derecho, «Copiar imagen») y pégala aquí con Ctrl+V: saldrá la primera.</span></p>
   </section>`;
 }
 
@@ -597,13 +608,13 @@ function ficha(id) {
         <p class="plazo-grande ${p.clase}"><b>${esc(p.fecha)}</b>${p.resta ? `${p.resta[0].toUpperCase()}${esc(p.resta.slice(1))}` : ''}</p>
         ${b != null ? `<p class="nota-borrado">Se borra ${b === 0 ? 'esta noche' : `en ${plural(b, 'día', 'días')}`}, con sus fotos y notas.</p>` : ''}
         <div class="botonera">
-          ${enlace ? `<a class="boton" href="${enlace}" target="_blank" rel="noopener noreferrer">${s.fuente === 'seg_social' ? 'Ir a la web oficial' : 'Ver anuncio oficial'}</a>` : ''}
+          ${enlace ? `<a class="boton" href="${enlace}" target="_blank" rel="noopener noreferrer" ${necesitaPasos(s.enlace) ? `data-accion="oficial" data-id="${s.id}"` : ''}>Ir a esta subasta</a>` : ''}
           ${lotes.some((l) => l.tipo !== 'sin_clasificar') ? `<button class="boton mercado-ver" data-accion="mercado" data-id="${s.id}">Ver precio de mercado</button>` : ''}
           <button class="boton suave" data-accion="favorita" data-id="${s.id}" aria-pressed="${!!g.favorita}">${CORAZON}<span>${g.favorita ? 'Guardada' : 'Guardar'}</span></button>
           <a class="boton suave" href="#/editar/${s.id}">Corregir</a>
           <button class="enlace" data-accion="descartar" data-id="${s.id}">Descartar</button>
         </div>
-        ${s.fuente === 'seg_social' && uno.detalles?.expediente ? `<p class="ambito">La Seguridad Social no da enlaces directos. Búscala allí por tipo de bien y provincia: expediente ${esc(uno.detalles.expediente)}, lote ${esc(uno.detalles.lote_oficial)}.</p>` : ''}
+        ${s.fuente === 'seg_social' && uno.detalles?.expediente ? `<p class="ambito">La web de la Seguridad Social tarda unos segundos en abrirla. Expediente ${esc(uno.detalles.expediente)}, lote ${esc(uno.detalles.lote_oficial)}.</p>` : ''}
         ${lotes.some((l) => l.tipo === 'sin_clasificar') ? `<div class="decidir"><span>¿Qué se subasta?</span>${['inmueble', 'vehiculo', 'pertenencia'].map((t) => `<button class="opcion" data-accion="clasificar" data-id="${s.id}" data-tipo="${t}">${TIPOS[t]}</button>`).join('')}</div>` : ''}
       </aside>
     </div>
@@ -619,6 +630,7 @@ function ficha(id) {
       return `<section class="lote"><h2>${solo ? '' : `Lote ${l.numero}: `}${claseDe(s, l)}</h2>
         ${l.descripcion && l.descripcion !== s.titulo ? `<p>${esc(l.descripcion)}</p>` : ''}
         ${d.bienes ? `<ul class="bienes">${d.bienes.map((x) => `<li>${esc(x.nombre)}<span>${x.tasacion == null ? '' : eur(x.tasacion)}</span></li>`).join('')}</ul>` : ''}
+        ${d.documentos ? `<p class="portales">${d.documentos.map((x, i, xs) => `<a class="boton suave" href="${urlSegura(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.nombre)}${xs.filter((y) => y.nombre === x.nombre).length > 1 ? ` ${xs.slice(0, i + 1).filter((y) => y.nombre === x.nombre).length}` : ''} (PDF)</a>`).join('')}</p>` : ''}
         ${datosLote.trim() ? `<dl class="datos">${datosLote}</dl>` : '<p class="ambito">El anuncio del BOE no da más datos. Están en el anuncio oficial.</p>'}
         ${ref ? `<p class="mapa" data-mapa="${ref}"></p>` : d.direccion ? `<p class="mapa"><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${d.direccion}, ${d.codigo_postal ?? ''} ${nombreLugar(l)}`)}" target="_blank" rel="noopener noreferrer">Buscar la dirección en el mapa</a></p>` : ''}</section>`;
     }).join('')}
@@ -812,6 +824,11 @@ const acciones = {
     await recargar();
     pintarSinSaltar();
     avisar(`Guardada en ${{ inmueble: 'Inmuebles', vehiculo: 'Vehículos', pertenencia: 'Pertenencias' }[b.dataset.tipo]}.`, false, { texto: 'Completar datos', accion: 'completar', id: s.id });
+  },
+  async oficial(b, e) {
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    if (!(await abrirPasoAPaso(buscarSubasta(b.dataset.id).enlace))) avisar('El navegador ha bloqueado la ventana. Permite las ventanas emergentes de esta web y vuelve a pulsar.', true);
   },
   mercado(b) { return abrirMercado(b.dataset.id); },
   completar(b) { location.hash = `#/editar/${b.dataset.id}`; },
