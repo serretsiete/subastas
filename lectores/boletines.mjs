@@ -1,4 +1,6 @@
 // Boletines provinciales: ventas de ayuntamientos pequeños que no salen en otro sitio. Lo ejecuta GitHub Actions.
+import { execFileSync } from 'node:child_process';
+import { setDefaultAutoSelectFamilyAttemptTimeout } from 'node:net';
 import { analizarBoletin, BOLETINES, fechaDe, fechaLarga } from './analizar_boletines.mjs';
 import { anotar, esperar, lugares, pedir, supabase, ultimaLectura } from './comun.mjs';
 
@@ -9,13 +11,19 @@ const dias = process.env.DESDE_CERO === 'true' || !ultima ? 30 : Math.min(30, Ma
 const errores = [], vistas = new Map();
 let leidas = 0, nuevas = 0;
 
+setDefaultAutoSelectFamilyAttemptTimeout(5000); // algunas webs tardan en aceptar la conexion
+
+/** Texto de un PDF. La herramienta no ve las claves del lector. */
+const textoDePdf = (bytes) => execFileSync('pdftotext', ['-layout', '-', '-'], { input: Buffer.from(bytes), env: { PATH: process.env.PATH }, maxBuffer: 50_000_000, timeout: 60_000 }).toString('utf8');
+
 async function bajar(direccion, pausa = 1000) {
   await esperar(pausa);
   const [url, opciones] = [direccion].flat();
-  const r = await pedir(url, { ...opciones, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; lector-subastas/1.0)', Accept: 'text/html,application/json;q=0.9,*/*;q=0.8', ...opciones?.headers } }, 2);
+  const r = await pedir(url, { ...opciones, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; lector-subastas/1.0)', Accept: 'text/html,application/json;q=0.9,*/*;q=0.8', ...opciones?.headers } }, 4);
   if (r.status === 404) return null; // ese dia no hubo boletin
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   const bytes = await r.arrayBuffer();
+  if (new TextDecoder('latin1').decode(bytes.slice(0, 5)) === '%PDF-') return textoDePdf(bytes);
   const juego = r.headers.get('content-type')?.match(/charset=["']?([\w-]+)/i)?.[1];
   try { return new TextDecoder(juego || 'utf-8', { fatal: true }).decode(bytes); } catch { return new TextDecoder('windows-1252').decode(bytes); }
 }
@@ -29,11 +37,20 @@ async function* sumarios(b) {
     // Cada anuncio trae su fecha.
     for (const url of b.paginas) { const t = await bajar(url); if (t) yield { t, fecha: null }; }
   } else if (b.dia) {
+    let fallos = 0;
     for (let i = 0; i <= dias; i++) {
       const f = new Date(inicio - i * DIA);
       if (f.getUTCDay() % 6 === 0) continue; // sabado y domingo no salen
-      const t = await bajar(b.dia({ a: f.getUTCFullYear(), m: f.getUTCMonth() + 1, d: f.getUTCDate() }));
-      if (t) yield { t, fecha: b.fecha?.(t) ?? f.toISOString().slice(0, 10) };
+      let t, url = null;
+      try {
+        t = await bajar(b.dia({ a: f.getUTCFullYear(), m: f.getUTCMonth() + 1, d: f.getUTCDate() }));
+        if (t && b.sumario) { url = b.sumario(t); t = url && await bajar(url); }
+      } catch (e) {
+        // Un dia suelto que falla no corta los demas; si falla el primero, la web no contesta.
+        if (i === 0 || ++fallos > 2) throw e;
+        continue;
+      }
+      if (t) yield { t, url, fecha: b.fecha?.(t) ?? f.toISOString().slice(0, 10) };
     }
   } else {
     const indice = await bajar(b.indice, b.pausa);
@@ -50,11 +67,12 @@ async function* sumarios(b) {
 const fechaPublicada = (t) => fechaLarga(t.match(/BOLET[IÍ]N N[ºo°]\s*\d+\s*-[^<]*/i)?.[0]) ?? fechaDe(t);
 
 // Cada boletin es un servidor distinto: se leen a la vez, y cada uno despacio.
-await Promise.all(Object.entries(BOLETINES).map(async ([nombre, b]) => {
-  let suyas = 0, ventas = 0;
+await Promise.all(Object.entries(BOLETINES).filter(([, b]) => !b.cerrado).map(async ([nombre, b]) => {
+  let suyas = 0, ventas = 0, muestra = '';
   try {
-    for await (const { t, fecha } of sumarios(b)) {
-      const anuncios = b.leer(t);
+    for await (const { t, fecha, url } of sumarios(b)) {
+      const anuncios = b.leer(t, url);
+      if (!anuncios.length && b.pdf) muestra = t.slice(0, 2500);
       suyas += anuncios.length;
       const iguales = new Map();
       for (const x of anuncios) {
@@ -67,6 +85,7 @@ await Promise.all(Object.entries(BOLETINES).map(async ([nombre, b]) => {
         if (s && !vistas.has(s.id_oficial)) { vistas.set(s.id_oficial, s); ventas++; }
       }
     }
+    if (!suyas && muestra) console.log(`--- ${nombre}\n${muestra}\n---`);
     if (!suyas) throw new Error('el sumario no tiene el formato esperado');
   } catch (e) { errores.push(`${nombre}: ${e.message}${e.cause ? ` (${e.cause.code ?? e.cause.message})` : ''}`); }
   leidas += suyas;

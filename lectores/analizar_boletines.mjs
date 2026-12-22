@@ -4,9 +4,9 @@ import { inmuebleDeTexto, INMUEBLE, NO_BIENES, NO_VENTA, tipoDe, VEHICULO, vehic
 import { frase, limpiar } from './analizar_seg_social.mjs';
 import { municipioExacto, municipioTras } from './lugares.mjs';
 
-const VENTA = /enajenaci|enajenar|subasta|alienaci|alienar|subhasta|\bventa\b|\bvenda\b/i;
+const VENTA = /enajenaci|enajenar|subasta|alienaci|alienar|subhasta|\balleaci[oó]n|\ballea(?:r|mento)\b|\bpoxa\b|\bventa\b|\bvenda\b/i;
 // Palabras de anuncios que hablan de ventas sin vender un bien, o de ventas ya acabadas.
-const RUIDO = /ordenan[zç]a|reglament|ambulante|no sedentaria|proyecto|presupuest|pressupost|cr[eé]dit|adjudica|formalizaci|desiert|precios? p[uú]blico|\btasas?\b|loter|actividad|exposici[oó]n|informaci[oó]n p[uú]blica|puntos? de venta|delegaci[oó]n|avocaci|competenc|notificaci|impuesto|establecimiento|explotaci[oó]n|trufa|desistimiento|suspensi[oó]n|anulaci/i;
+const RUIDO = /ordenan[zç]a|reglament|ambulante|no sedentaria|proyecto|presupuest|pressupost|cr[eé]dit|adjudica|formalizaci|desiert|precios? p[uú]blico|\btasas?\b|loter|actividad|exposici[oó]n|informaci[oó]n p[uú]blica|puntos? de venta|delegaci[oó]n|avocaci|competenc|notificaci|impuesto|establecimiento|explotaci[oó]n|trufa|aproveitament|madeir|chop[oe]|\b[aá]rbol|\ble[nñ]a|correcci[oó]n de error|orzament|\btaxas?\b|desistimiento|suspensi[oó]n|anulaci/i;
 const YA_LEIDOS = /juzgado|tribunal|agencia (?:estatal|tributaria)|tesorer[ií]a general/i;
 
 const dos = (n) => String(n).padStart(2, '0');
@@ -36,17 +36,17 @@ export const fechaLarga = (s) => {
   const m = s?.match(/(\d{1,2}) de (\p{L}+) de (\d{4})/iu), mes = m ? MESES.indexOf(m[2].toLowerCase()) + 1 : 0;
   return mes ? `${m[3]}-${dos(mes)}-${dos(m[1])}` : null;
 };
-/** Cada boletin: provincia, direccion (con fecha si deja ver dias pasados) y como se lee su sumario. */
+/** `cerrado`: su web rechaza al servidor de lecturas o tiene mal el certificado; no se lee. Cada boletin: provincia, direccion (con fecha si deja ver dias pasados) y como se lee su sumario. */
 export const BOLETINES = {
   Granada: { prov: '18', dia: conFecha('https://bop.dipgra.es'), leer: inpro('https://bop.dipgra.es') },
   Huesca: { prov: '22', dia: conFecha('https://bop.dphuesca.es'), leer: inpro('https://bop.dphuesca.es') },
   Sevilla: { prov: '41', dia: conFecha('https://bopsevilla.dipusevilla.es'), leer: inpro('https://bopsevilla.dipusevilla.es') },
   Jaén: {
-    prov: '23', dia: (f) => `https://bop.dipujaen.es/bop/${dos(f.d)}-${dos(f.m)}-${f.a}`,
+    prov: '23', cerrado: true, dia: (f) => `https://bop.dipujaen.es/bop/${dos(f.d)}-${dos(f.m)}-${f.a}`,
     leer: (h) => porCabeceras(h, /<p class='subseccion'>(?<quien>[\s\S]*?)<\/p>/, /<p class='edicto'>(?<t>[\s\S]*?)<\/p>[\s\S]*?href='(?<u>[^']+)'/, (g) => ({ titulo: limpiar(g.t), url: absoluta(g.u, 'https://bop.dipujaen.es') })),
   },
   'Ciudad Real': {
-    prov: '13', dia: (f) => `https://bop.dipucr.es/bop/${f.a}/${dos(f.m)}/${dos(f.d)}`,
+    prov: '13', cerrado: true, dia: (f) => `https://bop.dipucr.es/bop/${f.a}/${dos(f.m)}/${dos(f.d)}`,
     leer: (h) => porCabeceras(h, /<p class="clasificaciones">(?<quien>[\s\S]*?)<\/p>/, /<li id="\d+">\s*<p>\s*<a href="(?<u>[^"]+)"[^>]*>(?<t>[\s\S]*?)<\/a>/, (g) => ({ titulo: limpiar(g.t), url: absoluta(g.u, 'https://bop.dipucr.es') })),
   },
   Murcia: {
@@ -86,7 +86,7 @@ export const BOLETINES = {
     prov: '32', dia: (f) => `https://bop.depourense.es/portalapi/api/boletin/getFecha/${f.a}${dos(f.m)}${dos(f.d)}`,
     // Quien anuncia no va aparte: se busca en los dos resumenes.
     leer: (t) => JSON.parse(t).flatMap((b) => b.boletin?.edictos ?? []).map((x) => ({
-      quien: `${x.sumarioCas} ${x.sumario}`.match(/(?:ayuntamiento|concello) (?:de |do |da )?((?:(?:O|A|Os|As|San|Santa) )?\p{Lu}[\p{L}]+(?: (?:de|do|da) \p{Lu}[\p{L}]+)*)/iu)?.[1] ?? null,
+      quien: `${x.sumarioCas} ${x.sumario}`.match(/(?:[Aa]yuntamiento|AYUNTAMIENTO|[Cc]oncello|CONCELLO) (?:de |do |da |DE |DO |DA )?((?:(?:[OA]s?|OS|AS|San|SAN|Santa|SANTA) )?\p{Lu}\p{L}+(?: (?:de|do|da|DE|DO|DA) \p{Lu}\p{L}+)*)/u)?.[1] ?? null,
       titulo: limpiar(x.sumarioCas || x.sumario || ''), url: `https://bop.depourense.es/portal/anuncio/${x.id}`,
     })),
   },
@@ -118,7 +118,7 @@ export const BOLETINES = {
   },
   // La Rioja: su buscador da lo mas reciente que menciona cada palabra, con la fecha de cada anuncio.
   'La Rioja': {
-    prov: '26', paginas: ['subasta', 'enajenación'].map((q) => `https://web.larioja.org/bor-portada/bor?q=${encodeURIComponent(q)}`),
+    prov: '26', cerrado: true, paginas: ['subasta', 'enajenación'].map((q) => `https://web.larioja.org/bor-portada/bor?q=${encodeURIComponent(q)}`),
     leer: (h) => [...h.matchAll(/<h6>([\s\S]*?)<\/h6>\s*<p>\s*<a href="[^"]*">([\s\S]*?)<\/a>[\s\S]*?Fecha: (\d\d)\/(\d\d)\/(\d{4})[\s\S]*?href="([^"]+)"/g)]
       .map((m) => ({ quien: limpiar(m[1]), titulo: limpiar(m[2]), fecha: `${m[5]}-${m[4]}-${m[3]}`, url: absoluta(m[6], 'https://web.larioja.org') })),
   },
@@ -132,7 +132,49 @@ export const BOLETINES = {
       }));
     }),
   },
+  Lugo: {
+    prov: '27', ultimo: 'https://www.deputacionlugo.gal/es/boletin-oficial-da-provincia-de-lugo/ultimo-bop',
+    leer: (h) => porCabeceras(h, /<strong>(?<quien>[^<]*)<\/strong>/, /<a [^>]*href="(?<u>[^"]+\.pdf#page=\d+)"[^>]*>(?<t>[\s\S]*?)<\/a>/, (g) => ({ titulo: limpiar(g.t).replace(/\s*\(PAG\.[^)]*\)\s*$/i, ''), url: absoluta(g.u, 'https://www.deputacionlugo.gal') })),
+  },
+  // Estos tres solo publican PDF: el lector los pasa antes a texto.
+  Salamanca: {
+    prov: '37', pdf: true, dia: (f) => `https://sede.diputaciondesalamanca.gob.es/documentacion/bop/${f.a}/${f.a}${dos(f.m)}${dos(f.d)}/BOP-SA-${f.a}${dos(f.m)}${dos(f.d)}-000.pdf`,
+    // Cada anuncio: entidad acabada en punto, titulo y su CVE debajo.
+    leer: (t) => [...t.matchAll(/([^\n]+)\.[ \t]*\n((?:(?!CVE:)[^\n]*\n)+?)\s*CVE:\s*BOP-SA-(\d{8})-(\d{3})/g)].map((m) => ({
+      quien: limpiar(m[1]), titulo: limpiar(m[2]), url: `https://sede.diputaciondesalamanca.gob.es/documentacion/bop/${m[3].slice(0, 4)}/${m[3]}/BOP-SA-${m[3]}-${m[4]}.pdf`,
+    })),
+  },
+  León: {
+    prov: '24', pdf: true, dia: conFecha('https://bop.dipuleon.es'),
+    sumario: (h) => { const r = h.match(/href="([^"]*Sumarios-en-PDF\/[^"]+\.pdf)"/)?.[1]; return r ? absoluta(r, 'https://bop.dipuleon.es') : null; },
+    leer: (t, url) => {
+      const salida = [];
+      let quien = null;
+      for (const b of t.split(/\n\s*\n|\n(?=\s*[-–•·]\s*\p{Lu})/u)) {
+        const lineas = b.split('\n').map((x) => x.trim()).filter(Boolean), cabeza = lineas[0]?.match(/^(?:[-–•·]\s*)?((?:Ayuntamiento|Junta Vecinal|Mancomunidad|Consorcio|Diputaci[oó]n|Comunidad)\b.*)$/i)?.[1];
+        if (cabeza) { quien = limpiar(cabeza); lineas.shift(); }
+        if (lineas.length) salida.push({ quien, titulo: limpiar(lineas.join(' ')), url });
+      }
+      return salida;
+    },
+  },
+  Cuenca: {
+    prov: '16', pdf: true, dia: (f) => `https://www.dipucuenca.es/boletin?p_p_id=as_asac_asset_search_AssetSearchInstancePortlet_INSTANCE_4WltI3x65yUH&p_p_lifecycle=0&p_p_state=normal&p_p_mode=view&p_r_p_endDate=${dos(f.d)}%2F${dos(f.m)}%2F${f.a}&p_r_p_startDate=${dos(f.d)}%2F${dos(f.m)}%2F${f.a}`,
+    sumario: (h) => { const r = h.match(/href="(\/documents\/[^"]+)"[^>]*>\s*BOP firmado/)?.[1]; return r ? absoluta(r, 'https://www.dipucuenca.es') : null; },
+    // El sumario va al principio: "Ayuntamiento de X.— Titulo".
+    leer: (t, url) => [...t.slice(0, 12_000).matchAll(/((?:Ayuntamiento|Diputaci[oó]n|Mancomunidad|Entidad|Consorcio)[^\n]{3,90}?)\s*\.\s*[-—–]\s*((?:(?!\n\s*\n|\.\s*[-—–])[\s\S]){10,500}?)(?=\n\s*\n|\.{4}|\n\s*(?:Ayuntamiento|Diputaci|Mancomunidad|Entidad|Consorcio)|$)/g)]
+      .map((m) => ({ quien: limpiar(m[1]), titulo: limpiar(m[2]).replace(/[\s.]+\d*$/, ''), url })),
+  },
   // Los siguientes solo ensenan el ultimo numero.
+  // Pontevedra y A Coruña vetan las fichas y los PDF: se lee solo la portada con el sumario.
+  Pontevedra: {
+    prov: '36', ultimo: 'https://boppo.depo.gal/',
+    leer: (h) => porCabeceras(h, /<span class="pub">(?<quien>[\s\S]*?)<\/span>/, /<p class="sumario"><a href="(?<u>[^"]+)">(?<t>[\s\S]*?)<\/a>/, (g) => ({ titulo: limpiar(g.t), url: absoluta(g.u, 'https://boppo.depo.gal') })),
+  },
+  'A Coruña': {
+    prov: '15', ultimo: 'https://bop.dacoruna.gal/bopportal/ultimoBoletin',
+    leer: (h) => porCabeceras(h, /<h3 class = "tituloEdicto">(?<quien>[\s\S]*?)<\/h3>/, /<p class = "resumenSumario">\s*<a [^>]*>(?<n>[^<]*)<\/a>\s*<a [^>]*>(?<t>[\s\S]*?)<\/a>/, (g) => ({ titulo: `${limpiar(g.t)} (anuncio ${limpiar(g.n)})`, url: 'https://bop.dacoruna.gal/bopportal/ultimoBoletin' })),
+  },
   Álava: {
     prov: '01', ultimo: 'https://www.araba.eus/botha/Inicio/SGBO5001.aspx',
     // Cada anuncio sale en euskera y en castellano: valen los segundos (_C).
@@ -217,7 +259,7 @@ export function analizarBoletin({ quien, titulo, url }, nombre, publicada, { mun
   const lugar = quien?.replace(/\s*\([^)]*\)\s*$/, '').replace(DE_PUEBLO, '').trim();
   const cod = (lugar ? municipioExacto(lugar, municipios, [prov]) ?? municipioExacto(quien.replace(/^ayuntamiento de\s+/i, ''), municipios, [prov]) : null)
     ?? municipioTras(texto, /\b(?:ayuntamiento de|ajuntament de|en|de)\s+/gi, municipios, prov);
-  const conocido = INMUEBLE.test(texto) || VEHICULO.test(texto) || /mobiliario|maquinaria|material|muebles/i.test(texto);
+  const conocido = INMUEBLE.test(texto) || /\bterreos?\b|\bpredios?\b|\bvivendas?\b/i.test(texto) || VEHICULO.test(texto) || /mobiliario|maquinaria|material|muebles/i.test(texto);
   const tipo = conocido ? tipoDe(texto) : 'sin_clasificar';
   const pueblo = cod && municipios.find(([c]) => c === cod)[1].split('/')[0].replace(/^(.+), (.+)$/, (_, a, b) => b + (b.endsWith("'") ? '' : ' ') + a);
   // Solo se cambia el nombre si quien anuncia es el propio ayuntamiento.
