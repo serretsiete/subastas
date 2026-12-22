@@ -1,0 +1,38 @@
+// Pruebas de «Rellenar». Los textos son inventados, con el formato de los correos de alerta y de la ficha del portal.
+import { cantidad, combinar, leerTexto, loteDeTexto, municipioDe, superficieDe } from '../web/js/rellenar.js';
+
+const una = (id, desc, lotes = '') => `1. SUBASTA: ${id}${lotes} Estado: Celebrándose\n[Fecha prevista de finalización: 11/01/2027 a las 18:00]\nDescripción: ${desc}\nVer subasta: ${id}${lotes}\n`;
+const correo = (busqueda, ...xs) => `Resultados del día 22/12/2026 :\nMi búsqueda "${busqueda}" (Subastas): ${xs.length} resultados\n${xs.join('')}`;
+const FICHA = `Portal de Subastas\nSubasta SUB-JA-2026-900001\nIdentificador\tSUB-JA-2026-900001
+Tipo de subasta\tJUDICIAL EN VIA DE APREMIO\nCuenta expediente\t1234 0000 05 0001 26
+Fecha de inicio\t22-12-2026 18:00:00 CET (ISO: 2026-12-22T18:00:00+01:00)\nFecha de conclusión\t11-01-2027 18:00:00 CET (ISO: 2027-01-11T18:00:00+01:00)
+Cantidad reclamada\t99.000,00 €\nLotes\tSin lotes\nValor subasta\t120.500,50 €\nTasación\t130.000,00 €\nPuja mínima\tSin puja mínima\nImporte del depósito\t6.025,03 €`;
+const AUTORIDAD = '\nIdentificador\tSUB-JA-2026-900001\nCódigo\t2512042001\nDescripción\tJUZGADO DE PRUEBA DE LLEIDA\nDirección\tCALLE DEL JUZGADO 1\nTeléfono\t973000000';
+const BIEN = '\nBien 1 - Inmueble (Vivienda)\nDescripción\tPISO SEGUNDO. Linda: derecha, con Fulano de Tal.\nReferencia catastral\t1234567CG0113S0001AB\nDirección\tCALLE MAYOR 3\nCódigo Postal\t25001\nLocalidad\tLLEIDA\nProvincia\tLleida\nSituación posesoria\tNo consta\nVisitable\tNo\nCargas\t1.000,00 €';
+
+export function rellenar(igual, { municipios, provincias }) {
+  const lugares = { municipios, provincias };
+  igual('rellenar: números con letras', ['ochenta y dos', 'veintitres mil seiscientos treinta y nueve', 'mil', '1.234,5', '87.5'].map(cantidad), [82, 23639, 1000, 1234.5, 87.5]);
+  igual('rellenar: superficie construida y no la del solar', superficieDe('CASA; superficie solar, ochenta y dos metros cuadrados; tiene una superficie total construida de ciento ocho metros, diez decímetros cuadrados', 'vivienda'), 108.1);
+  igual('rellenar: con varias plantas no se inventa', superficieDe('superficie construída de sesenta y cuatro metros; superficie construída de setenta y cinco metros', 'vivienda'), null);
+  igual('rellenar: la terraza no cuenta', superficieDe('superficie útil de setenta metros, contando con una terraza de superficie aproximada cinco metros', 'vivienda'), 70);
+  igual('rellenar: municipios', [['CL GIRONA 1. 43202 REUS (TARRAGONA)', '43'], ['CL/ X. 08718 CABRERA DANOIA (BARCELONA)', '08'], ['sito en Pradell de la Teixeta, calle de Dalt', '43'], ['situada en Santa Agnès, término municipal de La Roca del Vallès', '08'], ['Plaza X 6 4ºC Sabadell', '08'], ['calle Barcelona, 4', '08'], ['Registro de la Propiedad de Lloret de Mar -1', '17'], ['08718 CABRERA DIGUALADA (BARCELONA)', '08']]
+    .map(([t, p]) => municipioDe(t, p, municipios)), ['43123', '08028', '43115', '08181', '08187', null, null, null]);
+  const coches = leerTexto(correo('Vehiculos Espana', una('SUB-AT-2026-1A', 'TURISMO NACIONAL/IMPORTAC 0000KCC KIA SPORTAGE'), una('SUB-JV-2026-2', 'Subasta con varios lotes. Lote 1: DESCRIPCION COMPLETA DEL LOTE: vehículo marca FIAT, modelo FIAT 500, matrícula 0000HKV y bastidor nº ZFA31200000000000. Lote 2: INMUEBLE', '(2 lotes)')), lugares).lista;
+  igual('rellenar: correo con vehículos', coches.map((s) => [s.id, s.fin, s.lotes.map((l) => [l.tipo, l.detalles.marca, l.detalles.modelo, l.detalles.anio].filter(Boolean))]), [['SUB-AT-2026-1A', '2027-01-11T17:00:00.000Z', [['vehiculo', 'Kia', 'Sportage', 2017]]], ['SUB-JV-2026-2', '2027-01-11T17:00:00.000Z', [['vehiculo', 'Fiat', '500', 2012], ['inmueble']]]]);
+  igual('rellenar: sin bastidor', /ZFA/.test(coches[1].lotes[0].descripcion), false);
+  const [piso] = leerTexto(correo('Inmuebles Lleida', una('SUB-JA-2026-3', 'URBANA: mitad indivisa de VIVIENDA sita en Juneda, calle Pinell. LINDA: con Don Fulano')), lugares).lista;
+  igual('rellenar: correo con un piso', [piso.lotes[0].cod_municipio, piso.lotes[0].detalles, piso.lotes[0].descripcion.includes('Fulano')], ['25119', { subtipo: 'vivienda', parte: '1/2' }, false]);
+  const guardada = { id_oficial: 'SUB-JA-2026-3', fuente: 'boe_api', titulo: 'Subasta judicial SUB-JA-2026-3', organismo: 'Juzgado de Lleida', estado: 'activa', publicada: '2026-12-22', enlace: 'https://x', lotes: [{ numero: 1, tipo: 'sin_clasificar', detalles: { prov_organismo: '25' } }] };
+  const junta = combinar(guardada, piso, municipios);
+  igual('rellenar: completa la que ya estaba', [junta.titulo, junta.organismo, junta.enlace, junta.lotes[0].detalles.prov_organismo], ['Vivienda en Juneda', 'Juzgado de Lleida', 'https://x', '25']);
+  igual('rellenar: una alerta no pisa lo corregido', combinar({ ...guardada, titulo: 'Mi piso', lotes: [{ numero: 1, tipo: 'inmueble', cod_provincia: '25', cod_municipio: '25120', valor_subasta: 5, detalles: { subtipo: 'local' } }] }, piso, municipios).lotes[0], { tipo: 'inmueble', descripcion: piso.lotes[0].descripcion, cod_provincia: '25', cod_municipio: '25120', valor_subasta: 5, tasacion: null, puja_minima: null, deposito: null, detalles: { subtipo: 'local', parte: '1/2' } });
+  const f = leerTexto(FICHA + AUTORIDAD + BIEN, lugares), [s] = f.lista, [l] = s.lotes;
+  igual('rellenar: ficha del portal', [f.avisos, s.id, s.organismo, s.inicio, s.fin, s.lotes.length], [[], 'SUB-JA-2026-900001', 'JUZGADO DE PRUEBA DE LLEIDA', '2026-12-22T17:00:00.000Z', '2027-01-11T17:00:00.000Z', 1]);
+  igual('rellenar: importes y bien', [l.tipo, l.valor_subasta, l.tasacion, l.puja_minima, l.deposito, l.cod_municipio, l.detalles.direccion, l.detalles.cargas, l.detalles.posesion, l.detalles.visitable, l.descripcion], ['inmueble', 120500.5, 130000, undefined, 6025.03, '25120', 'CALLE MAYOR 3', 1000, undefined, 'No', 'PISO SEGUNDO.']);
+  igual('rellenar: solo una pestaña', combinar({ ...guardada, titulo: 'Mi piso' }, leerTexto(FICHA, lugares).lista[0], municipios).lotes[0].deposito, 6025.03);
+  const menu = 'Identificador\tSUB-JA-2026-900001\nLote 1\nLote 2\nLote 3\n';
+  igual('rellenar: menú de lotes sin saber cuál', [leerTexto(`${menu}Valor subasta\t5,00 €`, lugares).avisos.length, leerTexto(`${menu}Lote 2\nValor subasta\t5,00 €`, lugares).lista[0].lotes.map((x) => [x.numero, x.valor_subasta])], [1, [[2, 5]]]);
+  igual('rellenar: texto que no es', leerTexto('hola, esto no es una subasta', lugares), { lista: [], avisos: [] });
+  igual('rellenar: descripción vacía', loteDeTexto('Ver detalle en contenido subasta').descripcion, null);
+}

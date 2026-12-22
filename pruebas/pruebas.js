@@ -11,6 +11,7 @@ import { calendario, coste, impuesto, parecidas, pujaMaxima, riesgos, tablaExcel
 import { necesitaPasos } from '../web/js/oficial.js';
 import * as muestras from './muestras.mjs';
 import { boletines } from './boletines.js';
+import { rellenar } from './rellenar.js';
 import { portales as portalesPublicos } from './portales.js';
 import { FILTRO_VACIO, cumple, deposito, distancia, boletinesCaidos, problemasDeFuentes, salida, semaforo, situacion, usarCoordenadas } from '../web/js/calculos.js';
 import { buscarCoche, busquedas, estimarVivienda, usarPrecios } from '../web/js/mercado.js';
@@ -372,7 +373,7 @@ async function estudio() {
   igual('Excel: decimales con coma y sin fórmulas', tablaExcel([['=1+1', 2.5, 'a"b']]), '\uFEFF"\'=1+1";2,5;"a""b"');
 }
 
-for (const [nombre, fn] of [['Números y riesgos', estudio], ['Inmuebles de bancos', bancos], ['Lector del BOE', lector], ['Seguridad Social y CIDO', seguridadSocial], ['Toda España', todaEspana], ['Precios de adjudicación y de bancos', preciosPasados], ['Portales públicos', () => portalesPublicos(igual, falla, lugares)], ['Boletines provinciales', () => boletines(igual, lugares)], ['Distancia, precios y filtros', calculos], ['Precio de mercado', mercado], ['Mapa y avisos', avisos], ['Base de datos', base]]) {
+for (const [nombre, fn] of [['Rellenar', () => rellenar(igual, lugares)], ['Números y riesgos', estudio], ['Inmuebles de bancos', bancos], ['Lector del BOE', lector], ['Seguridad Social y CIDO', seguridadSocial], ['Toda España', todaEspana], ['Precios de adjudicación y de bancos', preciosPasados], ['Portales públicos', () => portalesPublicos(igual, falla, lugares)], ['Boletines provinciales', () => boletines(igual, lugares)], ['Distancia, precios y filtros', calculos], ['Precio de mercado', mercado], ['Mapa y avisos', avisos], ['Base de datos', base]]) {
   pantalla.textContent += `\n${nombre}\n`;
   try { await fn(); } catch (e) { fallos++; pantalla.textContent += `ERROR ${e.message}\n${e.stack}\n`; }
 }
