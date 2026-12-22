@@ -1,5 +1,5 @@
 // Boletines provinciales: ventas de ayuntamientos pequeños que no salen en otro sitio. Lo ejecuta GitHub Actions.
-import { analizarBoletin, BOLETINES, fechaDe } from './analizar_boletines.mjs';
+import { analizarBoletin, BOLETINES, fechaDe, fechaLarga } from './analizar_boletines.mjs';
 import { anotar, esperar, lugares, pedir, supabase, ultimaLectura } from './comun.mjs';
 
 const DIA = 86_400_000, inicio = Date.now();
@@ -9,9 +9,10 @@ const dias = process.env.DESDE_CERO === 'true' || !ultima ? 30 : Math.min(30, Ma
 const errores = [], vistas = new Map();
 let leidas = 0, nuevas = 0;
 
-async function bajar(url, pausa = 1000) {
+async function bajar(direccion, pausa = 1000) {
   await esperar(pausa);
-  const r = await pedir(url, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; lector-subastas/1.0)' } }, 2);
+  const [url, opciones] = [direccion].flat();
+  const r = await pedir(url, { ...opciones, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; lector-subastas/1.0)', Accept: 'text/html,application/json;q=0.9,*/*;q=0.8', ...opciones?.headers } }, 2);
   if (r.status === 404) return null; // ese dia no hubo boletin
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   const bytes = await r.arrayBuffer();
@@ -24,12 +25,15 @@ async function* sumarios(b) {
   if (b.ultimo) {
     const t = await bajar(b.ultimo);
     if (t) yield { t, fecha: fechaDe(t) };
+  } else if (b.paginas) {
+    // Cada anuncio trae su fecha.
+    for (const url of b.paginas) { const t = await bajar(url); if (t) yield { t, fecha: null }; }
   } else if (b.dia) {
     for (let i = 0; i <= dias; i++) {
       const f = new Date(inicio - i * DIA);
       if (f.getUTCDay() % 6 === 0) continue; // sabado y domingo no salen
       const t = await bajar(b.dia({ a: f.getUTCFullYear(), m: f.getUTCMonth() + 1, d: f.getUTCDate() }));
-      if (t) yield { t, fecha: f.toISOString().slice(0, 10) };
+      if (t) yield { t, fecha: b.fecha?.(t) ?? f.toISOString().slice(0, 10) };
     }
   } else {
     const indice = await bajar(b.indice, b.pausa);
@@ -43,11 +47,7 @@ async function* sumarios(b) {
   }
 }
 /** Los numeros atrasados llevan su fecha en el titulo. */
-const fechaPublicada = (t) => {
-  const m = t.match(/BOLET[IÍ]N N[ºo°]\s*\d+\s*-\s*(\d+) de (\p{L}+) de (\d{4})/iu);
-  const mes = m ? 'enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre'.split(' ').indexOf(m[2].toLowerCase()) + 1 : 0;
-  return mes ? `${m[3]}-${String(mes).padStart(2, '0')}-${m[1].padStart(2, '0')}` : fechaDe(t);
-};
+const fechaPublicada = (t) => fechaLarga(t.match(/BOLET[IÍ]N N[ºo°]\s*\d+\s*-[^<]*/i)?.[0]) ?? fechaDe(t);
 
 // Cada boletin es un servidor distinto: se leen a la vez, y cada uno despacio.
 await Promise.all(Object.entries(BOLETINES).map(async ([nombre, b]) => {
@@ -58,7 +58,9 @@ await Promise.all(Object.entries(BOLETINES).map(async ([nombre, b]) => {
       suyas += anuncios.length;
       const iguales = new Map();
       for (const x of anuncios) {
-        const s = analizarBoletin(x, nombre, fecha, lugares);
+        const suya = x.fecha ?? fecha;
+        if (!suya || Date.parse(suya) < inicio - (dias + 1) * DIA) continue;
+        const s = analizarBoletin(x, nombre, suya, lugares);
         // Un pueblo puede anunciar dos ventas el mismo día con idéntico título.
         if (s) { const n = (iguales.get(s.id_oficial) ?? 0) + 1; iguales.set(s.id_oficial, n); if (n > 1) s.id_oficial += `-${n}`; }
         // Si un anuncio se repite, vale la fecha mas reciente, que se lee antes.
@@ -66,7 +68,7 @@ await Promise.all(Object.entries(BOLETINES).map(async ([nombre, b]) => {
       }
     }
     if (!suyas) throw new Error('el sumario no tiene el formato esperado');
-  } catch (e) { errores.push(`${nombre}: ${e.message}`); }
+  } catch (e) { errores.push(`${nombre}: ${e.message}${e.cause ? ` (${e.cause.code ?? e.cause.message})` : ''}`); }
   leidas += suyas;
   console.log(`${nombre}: ${suyas} anuncios, ${ventas} ventas.`);
 }));
@@ -76,4 +78,4 @@ for (const s of vistas.values()) {
   try { if (await supabase('rpc/importar_subasta', { p: s })) nuevas++; } catch (e) { errores.push(`${s.id_oficial}: ${e.message}`); }
 }
 // Que un boletin falle no impide seguir desde aqui con los demas: hay tres dias de margen.
-await anotar('boletines', leidas, nuevas, errores, errores.length < 6 ? new Date(inicio).toISOString() : null);
+await anotar('boletines', leidas, nuevas, errores, errores.length < 12 ? new Date(inicio).toISOString() : null);

@@ -25,24 +25,32 @@ async function pagina(consulta, cuerpo) {
   return new TextDecoder('windows-1252').decode(await r.arrayBuffer());
 }
 
-/** A veces una ficha llega rota: se pide otra vez antes de darla por perdida. */
-async function ficha(id) {
+/** Cada busqueda vive en su propia sesion. Devuelve la primera pagina de resultados. */
+async function buscar(b) {
+  galletas = new Map();
+  const formulario = await pagina('?opcion=6&avanzada=1');
+  const provincias = [...new Set([...formulario.matchAll(/name="provincia" value="(\d+)"/g)].map((m) => m[1]))];
+  if (!provincias.length) throw new Error('el formulario ha cambiado');
+  return pagina('', new URLSearchParams([['opcion', '7'], ...b.codigos.map((c) => ['EMB_TIPOBIEN', c]), ...provincias.map((p) => ['provincia', p]),
+    ...['TASACION', 'CARGAS', 'FSUBASTA', 'LICITACION'].flatMap((c) => [[`CAMPO_${c}_DESDE`, ''], [`CAMPO_${c}_HASTA`, '']])]));
+}
+
+/** Tras muchas consultas la web deja de contestar bien a la misma sesion: se abre otra y se repite. */
+async function ficha(id, b) {
   const consulta = `?opcion=13&EMB_ID=${id}&opcion2=1&tipoOperacion=0`;
-  try { return leerFicha(await pagina(consulta)); } catch { await esperar(2000); return leerFicha(await pagina(consulta)); }
+  try { return leerFicha(await pagina(consulta)); } catch {
+    await esperar(3000);
+    await buscar(b);
+    return leerFicha(await pagina(consulta));
+  }
 }
 
 const errores = [], bienes = [];
 let leidas = 0, fallidas = 0;
 for (const b of BUSQUEDAS) {
   try {
-    galletas = new Map(); // cada busqueda vive en su propia sesion
-    const formulario = await pagina('?opcion=6&avanzada=1');
-    const provincias = [...new Set([...formulario.matchAll(/name="provincia" value="(\d+)"/g)].map((m) => m[1]))];
-    if (!provincias.length) throw new Error('el formulario ha cambiado');
-    const cuerpo = new URLSearchParams([['opcion', '7'], ...b.codigos.map((c) => ['EMB_TIPOBIEN', c]), ...provincias.map((p) => ['provincia', p]),
-      ...['TASACION', 'CARGAS', 'FSUBASTA', 'LICITACION'].flatMap((c) => [[`CAMPO_${c}_DESDE`, ''], [`CAMPO_${c}_HASTA`, '']])]);
     for (let n = 1, vistos = 0, total = 1; vistos < total; n++) {
-      const lista = leerLista(n === 1 ? await pagina('', cuerpo) : await pagina(`?pagina=${n}&opcion=7`));
+      const lista = leerLista(n === 1 ? await buscar(b) : await pagina(`?pagina=${n}&opcion=7`));
       if (lista.total === 0) break;
       if (!lista.filas.length) throw new Error(`la página ${n} viene vacía`);
       total = lista.total;
@@ -50,7 +58,7 @@ for (const b of BUSQUEDAS) {
       for (const f of lista.filas) {
         leidas++;
         try {
-          bienes.push({ ...(await ficha(f.id)), id: f.id, tipo: b.tipo, subtipo: b.subtipo });
+          bienes.push({ ...(await ficha(f.id, b)), id: f.id, tipo: b.tipo, subtipo: b.subtipo });
         } catch (e) {
           errores.push(`${b.tipo} ${f.id}: ${e.message}`);
           if (++fallidas > 5) throw new Error('fallan demasiadas fichas');
