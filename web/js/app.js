@@ -1,11 +1,12 @@
-import { datos, MODO_PRUEBA } from './datos.js?v=17';
-import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir, oficiales } from './imagenes.js?v=17';
-import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, boletinesCaidos, problemasDeFuentes, salida, semaforo, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=17';
-import { CLASES_BANCO, DIAS_REVISION, PROVINCIAS_BANCO, conPrecio, deBanco, enIdealista, porRevisar, portalDe, portales, preciosDe, revisadoEl, ultimoCambio } from './bancos.js?v=17';
-import { FASES, FASES_BANCO, calendario, coste, parecidas, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=17';
-import { enCanarias, pintarMapa } from './mapa.js?v=17';
-import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=17';
-import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=17';
+import { datos, MODO_PRUEBA } from './datos.js?v=18';
+import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir, oficiales } from './imagenes.js?v=18';
+import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, boletinesCaidos, problemasDeFuentes, salida, semaforo, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=18';
+import { CLASES_BANCO, DIAS_REVISION, PROVINCIAS_BANCO, conPrecio, deBanco, enIdealista, porRevisar, portalDe, portales, preciosDe, revisadoEl, ultimoCambio } from './bancos.js?v=18';
+import { FASES, FASES_BANCO, calendario, coste, parecidas, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=18';
+import { enCanarias, pintarMapa } from './mapa.js?v=18';
+import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=18';
+import { combinar, esDelPortal, leerTexto } from './rellenar.js?v=18';
+import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=18';
 
 const DIA = 86_400_000;
 const MAX_FOTOS = 8;
@@ -555,7 +556,7 @@ function listado(clave) {
         <div id="resultados"></div>
       </div>
     </form>${tipo === 'vehiculo' ? otrosPortales() : ''}`,
-  franja(nombre + (ambito ? ' en toda España' : ''), ambito ? '' : 'Estos anuncios no dicen qué se subasta. Ábrelos en el portal oficial y elige qué son: pasarán a su sección.', { solapa: true }));
+  franja(nombre + (ambito ? ' en toda España' : ''), ambito ? '' : 'Estos anuncios no dicen qué se subasta. Rellénalos con el texto del portal oficial, o elige qué son y pasarán a su sección.', { solapa: true, boton: clave === 'clasificar' ? '<a class="boton" href="#/rellenar">Rellenar varias</a>' : '' }));
   pintarResultados(clave);
 }
 
@@ -764,6 +765,7 @@ function pendientesHtml(lista) {
     const enlace = urlSegura(s.enlace);
     return `<li><div><a href="#/subasta/${s.id}"><strong>${esc(s.titulo)}</strong></a><span>${esc(s.organismo)}${s.publicada ? `, publicada el ${diaCorto(s.publicada)}` : ''}</span></div>
       <div class="decidir">${enlace ? `<a class="boton suave" href="${enlace}" target="_blank" rel="noopener noreferrer">Ver la subasta</a>` : ''}
+        ${esDelPortal(s) ? `<a class="boton suave" href="#/rellenar/${s.id}">Rellenar</a>` : ''}
         ${['inmueble', 'vehiculo', 'pertenencia'].map((t) => `<button type="button" class="opcion" data-accion="clasificar" data-id="${s.id}" data-tipo="${t}">${TIPOS[t]}</button>`).join('')}
         <button type="button" class="enlace" data-accion="descartar" data-id="${s.id}">Descartar</button></div></li>`;
   }).join('')}</ul>`;
@@ -1021,6 +1023,7 @@ function ficha(id) {
           ${enlace ? `<a class="boton" href="${enlace}" target="_blank" rel="noopener noreferrer" ${necesitaPasos(s.enlace) ? `data-accion="oficial" data-id="${s.id}"` : ''}>${banco ? 'Ver el anuncio' : 'Ir a esta subasta'}</a>` : ''}
           ${lotes.some((l) => l.tipo !== 'sin_clasificar') ? `<button class="boton mercado-ver" data-accion="mercado" data-id="${s.id}">Ver precio de mercado</button>` : ''}
           <button class="boton suave" data-accion="favorita" data-id="${s.id}" aria-pressed="${!!g.favorita}">${CORAZON}<span>${g.favorita ? 'Guardada' : 'Guardar'}</span></button>
+          ${esDelPortal(s) ? `<a class="boton suave" href="#/rellenar/${s.id}">Rellenar</a>` : ''}
           <a class="boton suave" href="#/editar/${s.id}">Corregir</a>
           ${limite(s) > Date.now() && !terminada(s) ? `<button class="enlace" data-accion="calendario" data-id="${s.id}">Añadir al calendario</button>` : ''}
           <button class="enlace" data-accion="descartar" data-id="${s.id}">Descartar</button>
@@ -1040,7 +1043,7 @@ function ficha(id) {
       const datosLote = `${banco ? dato('Precio', eur(l.valor_subasta)) : `${dato('Puja desde', sal && eur(sal.valor))}${dato('Depósito para pujar', dep && eur(dep.valor))}${dato('Valor de subasta', eur(l.valor_subasta))}${fila('Tasación', eur(l.tasacion))}${dato('Cargas anteriores', d.cargas === 0 ? 'Ninguna' : eur(d.cargas))}`}
         ${fila('Modalidad', l.detalles?.modalidad)}${fila('Se vende', parteDe(l))}${l.tipo === 'sin_clasificar' ? '' : fila(l.tipo === 'vehiculo' && s.fuente === 'seg_social' ? 'Provincia que lo subasta' : 'Ubicación', nombreLugar(l))}${fila(`Distancia a ${ORIGEN.nombre}`, dist && `${dist.km} km en línea recta${dist.aprox ? ', hasta la capital de la provincia' : ''}`)}
         ${l.tipo === 'inmueble' ? `${dato('Superficie', d.superficie && `${miles(d.superficie)} m²`)}${dato('Referencia catastral', d.referencia_catastral)}` : ''}
-        ${l.tipo === 'vehiculo' ? `${dato('Marca', d.marca)}${dato('Modelo', d.modelo)}${dato(d.anio_estimado ? 'Año aproximado, por la matrícula' : 'Año', d.anio)}${dato('Kilómetros', d.kilometros && miles(d.kilometros))}${dato('Combustible', d.combustible)}${dato('Matrícula', d.matricula)}${dato('Llaves', d.llaves)}${dato('Documentación', d.documentacion)}` : ''}`;
+        ${l.tipo === 'vehiculo' ? `${dato('Marca', d.marca)}${dato('Modelo', d.modelo)}${dato(d.anio_estimado ? 'Año aproximado, por la matrícula' : 'Año', d.anio)}${dato('Kilómetros', d.kilometros && miles(d.kilometros))}${dato('Combustible', d.combustible)}${dato('Matrícula', d.matricula)}${dato('Llaves', d.llaves)}${dato('Documentación', d.documentacion)}` : ''}${fila('Situación posesoria', d.posesion)}${fila('Se puede visitar', d.visitable)}${fila('Vivienda habitual', d.vivienda_habitual)}`;
       return `<section class="lote"><h2>${solo ? '' : `Lote ${l.numero}: `}${claseDe(s, l)}</h2>
         ${l.descripcion && l.descripcion !== s.titulo ? `<p>${esc(l.descripcion)}</p>` : ''}
         ${d.bienes ? `<ul class="bienes">${d.bienes.map((x) => `<li>${esc(x.nombre)}<span>${x.tasacion == null ? '' : eur(x.tasacion)}</span></li>`).join('')}</ul>` : ''}
@@ -1152,6 +1155,65 @@ async function guardarFormulario(form) {
   location.hash = `#/subasta/${nuevo}`;
 }
 
+// ---------------------------------------------------------------- Rellenar con el texto del portal o de una alerta
+function pintarRellenar(id) {
+  const s = id ? buscarSubasta(id) : null, enlace = urlSegura(s?.enlace);
+  if (id && !s) return ficha(id);
+  marco('', `
+    <a class="volver" href="${s ? `#/subasta/${id}` : '#/clasificar'}">← ${s ? 'Volver a la ficha' : 'Volver'}</a>
+    <h1>${s ? 'Rellenar' : 'Rellenar varias'}</h1>
+    ${s ? `<p>${esc(s.titulo)} · ${esc(s.id_oficial)}</p>
+    <ol class="pasos"><li>${enlace ? `<a href="${enlace}" target="_blank" rel="noopener noreferrer">Abre esta subasta en el portal</a>` : 'Abre esta subasta en el portal'}.</li>
+      <li>Selecciona toda la página (Ctrl+A), cópiala (Ctrl+C) y pégala aquí (Ctrl+V).</li>
+      <li>Haz lo mismo con las pestañas «Bienes» o «Lotes» y «Autoridad gestora», una debajo de otra.</li></ol>`
+    : '<p>Abre un correo de alerta del Portal de Subastas, selecciónalo entero, cópialo y pégalo aquí. Puedes pegar varios seguidos.</p>'}
+    <form data-form="rellenar" data-id="${id || ''}">
+      <label>Texto copiado<textarea name="pegado" rows="9" spellcheck="false"></textarea></label>
+      <div id="entendido" aria-live="polite"></div>
+      <div class="botonera"><button class="boton" disabled>Guardar datos</button></div>
+    </form>`);
+}
+
+/** Lo que se va a guardar con el texto pegado, o el motivo por el que no se puede. */
+function entender(form) {
+  const texto = form.elements.pegado.value, s = Number(form.dataset.id) ? buscarSubasta(form.dataset.id) : null;
+  if (!texto.trim()) return { cambios: [] };
+  const { lista, avisos } = leerTexto(texto, { municipios: [...municipios], provincias });
+  if (avisos.length) return { cambios: [], motivo: avisos[0] };
+  if (!lista.length) return { cambios: [], motivo: 'No encuentro datos de una subasta en este texto. Copia la página entera del portal o el correo de alerta completo.' };
+  if (s && !lista.some((x) => (x.id ?? s.id_oficial) === s.id_oficial)) return { cambios: [], motivo: `Este texto es de otra subasta (${lista[0].id}).` };
+  if (!s && lista.some((x) => !x.id)) return { cambios: [], motivo: 'Falta el identificador de la subasta (SUB-…). Copia también la pestaña de información general.' };
+  return { cambios: lista.filter((x) => !s || (x.id ?? s.id_oficial) === s.id_oficial).map((x) => {
+    const previa = s ?? subastas.find((y) => y.id_oficial === x.id) ?? null;
+    return { previa, p: combinar(previa, x, [...municipios]) };
+  }) };
+}
+
+function verPegado(form) {
+  const { cambios, motivo } = entender(form), nuevas = cambios.filter((c) => !c.previa).length;
+  form.querySelector('button').disabled = !cambios.length;
+  document.getElementById('entendido').innerHTML = motivo ? `<p class="ambito"><strong>${esc(motivo)}</strong></p>` : !cambios.length ? '' : `
+    <h2>Se va a guardar</h2>${cambios.length > 1 ? `<p class="ambito">${plural(cambios.length - nuevas, 'subasta completada', 'subastas completadas')} y ${plural(nuevas, 'nueva', 'nuevas')}.</p>` : ''}
+    <ul class="pendientes">${cambios.map(({ p }) => {
+      const [l] = p.lotes, d = l.detalles, datos = [TIPOS[l.tipo], l.cod_provincia && nombreLugar(l), ...clavesDe(l), l.valor_subasta != null && `Valor ${eur(l.valor_subasta)}`, l.deposito != null && `Depósito ${eur(l.deposito)}`, d.cargas != null && `Cargas ${eur(d.cargas)}`, p.fin && `Hasta el ${fecha(p.fin)}`];
+      return `<li><div><strong>${esc(p.titulo)}</strong><span>${esc(datos.filter(Boolean).join(' · '))}</span></div></li>`;
+    }).join('')}</ul>`;
+}
+
+async function guardarRellenado(form) {
+  const { cambios, motivo } = entender(form);
+  if (!cambios.length) return avisar(motivo ?? 'Pega primero el texto.', true);
+  const fallos = [];
+  let ultima;
+  for (const { previa, p } of cambios) {
+    try { ultima = await datos.guardar(p, previa?.id); } catch (e) { console.error(e); fallos.push(p.id_oficial); }
+  }
+  await recargar();
+  if (fallos.length) return avisar(`No se han podido guardar ${fallos.length}: ${fallos.slice(0, 3).join(', ')}.`, true);
+  avisar(cambios.length === 1 ? 'Datos guardados.' : `${cambios.length} subastas guardadas.`);
+  location.hash = cambios.length === 1 ? `#/subasta/${ultima}` : '#/inicio';
+}
+
 // ---------------------------------------------------------------- Panel de control
 const LEIDAS = {
   boe_api: 'BOE: juzgados de toda España, Hacienda y otros organismos', seg_social: 'Seguridad Social', cido: 'Ayuntamientos y organismos catalanes (CIDO)',
@@ -1204,7 +1266,7 @@ function listaPanel() {
         ${suyas.length ? `<details><summary>${plural(total, 'subasta', 'subastas')} en curso de ${plural(suyas.length, 'entidad', 'entidades')}</summary><ul>${suyas.map(([o, n]) => `<li><span>${esc(o)}</span><span>${n}</span></li>`).join('')}</ul></details>` : ''}</div>
       <button type="button" class="boton suave" data-accion="sincronizar" data-fuente="${k}" ${x.espera ? 'disabled' : ''} aria-label="Sincronizar ${esc(nombre)}">${x.espera ? 'Leyendo…' : 'Sincronizar'}</button></li>`;
   });
-  const alertas = `<li>${luz({ color: 'naranja', texto: 'Pendiente de conectar' })}<div><strong>Alertas del Portal de Subastas del BOE</strong><span>Te llegan al correo. Se conectarán cuando llegue la primera.</span></div></li>`;
+  const alertas = `<li>${luz({ color: 'naranja', texto: 'A mano' })}<div><strong>Alertas del Portal de Subastas del BOE</strong><span>Te llegan al correo. Copia una entera y pégala para guardar sus subastas.</span></div><a class="boton suave" href="#/rellenar">Pegar alerta</a></li>`;
   const cerrados = [...boletinesEnRojo(), ...SIN_ACCESO].map(([n, url, motivo]) => `<li>${luz({ color: 'rojo', texto: 'Sin acceso' })}<div><strong>${n}</strong><span>${motivo}</span></div><a class="boton suave" href="${url}" target="_blank" rel="noopener noreferrer" aria-label="Abrir ${n}">Abrir su web</a></li>`);
   return `<h2>Se leen solas</h2><ul class="pendientes fuentes">${filas.join('')}${alertas}</ul>
     <h2>No dejan leer sus datos</h2><p class="ambito">Ábrelas tú y guarda lo que te interese con «Añadir subasta».</p><ul class="pendientes fuentes cerradas">${cerrados.join('')}</ul>`;
@@ -1270,7 +1332,7 @@ let dentro = false;
 function pintar() {
   if (!dentro) return login();
   const [, seccion = 'inicio', id] = location.hash.split('/');
-  ({ inicio, favoritas, fuentes, ayuntamientos, bancos, 'nuevo-banco': () => formularioBanco(), subasta: () => ficha(+id), nueva: () => formulario(), editar: () => formulario(+id) }[seccion]
+  ({ inicio, favoritas, fuentes, ayuntamientos, bancos, 'nuevo-banco': () => formularioBanco(), subasta: () => ficha(+id), nueva: () => formulario(), rellenar: () => pintarRellenar(+id), editar: () => formulario(+id) }[seccion]
     ?? (SECCIONES[seccion]?.tipo ? () => listado(seccion) : inicio))();
 }
 
@@ -1486,11 +1548,13 @@ document.addEventListener('submit', async (e) => {
     } else if (f.dataset.form === 'precio-banco') await apuntarPrecio(+f.dataset.id, Number(new FormData(f).get('precio')));
     else if (f.dataset.form === 'banco') await guardarBanco(f);
     else if (f.dataset.form === 'subasta') await guardarFormulario(f);
+    else if (f.dataset.form === 'rellenar') await guardarRellenado(f);
   });
   if (boton) boton.disabled = false;
 });
 
 document.addEventListener('input', (e) => {
+  if (e.target.name === 'pegado') return verPegado(e.target.form);
   const f = e.target.closest('[data-form="filtros"]');
   if (f) {
     const clave = f.dataset.seccion, campo = e.target.name;
