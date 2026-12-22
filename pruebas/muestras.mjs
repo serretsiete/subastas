@@ -28,3 +28,22 @@ export const fuera = ficha({
 const enLote = { lote: '1. Composici&oacute;n del lote.', tipo: '300,00', expediente: '08 01 26 000004' };
 export const silla = ficha({ titulo: 'SILLA SKAY', tasacion: '10,00', ...enLote });
 export const mesa = ficha({ titulo: 'MESA 70*70', tasacion: '290,00', ...enLote });
+
+// ---------------------------------------------------------------- Plataforma de Contratacion (inventado, mismo formato)
+const lotePlacsp = (nombre, precio) => `<cac:ProcurementProjectLot><cbc:ID>1</cbc:ID><cac:ProcurementProject><cbc:Name>${nombre}</cbc:Name><cac:BudgetAmount><cbc:TotalAmount currencyID="EUR">${precio}</cbc:TotalAmount><cbc:TaxExclusiveAmount currencyID="EUR">${precio}</cbc:TaxExclusiveAmount></cac:BudgetAmount></cac:ProcurementProject></cac:ProcurementProjectLot>`;
+export const entradaPlacsp = ({ id = 1, titulo, estado = 'PUB', tipo = 50, fin = '2027-01-15', lotes = '', organo = 'Alcaldía del Ayuntamiento de Los Realejos', cp = '38410', ciudad = 'Los Realejos', zona = 'ES70' }) => `<entry><id>https://contrataciondelestado.es/sindicacion/licitacionesPerfilContratante/${id}</id>
+  <link href="https://contrataciondelestado.es/wps/poc?uri=deeplink:detalle_licitacion&amp;idEvl=abc%3D"/><title>${titulo}</title><updated>2026-12-14T14:48:27.899+01:00</updated>
+  <cac-place-ext:ContractFolderStatus><cbc:ContractFolderID>2026/597</cbc:ContractFolderID><cbc-place-ext:ContractFolderStatusCode languageID="es">${estado}</cbc-place-ext:ContractFolderStatusCode>
+  <cac-place-ext:LocatedContractingParty><cac:Party><cac:PartyName><cbc:Name>${organo}</cbc:Name></cac:PartyName><cac:PostalAddress><cbc:CityName>${ciudad}</cbc:CityName><cbc:PostalZone>${cp}</cbc:PostalZone></cac:PostalAddress></cac:Party></cac-place-ext:LocatedContractingParty>
+  <cac:ProcurementProject><cbc:Name>${titulo}</cbc:Name><cbc:TypeCode listURI="x">${tipo}</cbc:TypeCode><cac:BudgetAmount><cbc:TaxExclusiveAmount currencyID="EUR">7850</cbc:TaxExclusiveAmount></cac:BudgetAmount><cac:RealizedLocation><cbc:CountrySubentityCode>${zona}</cbc:CountrySubentityCode></cac:RealizedLocation></cac:ProcurementProject>${lotes}
+  <cac:TenderingProcess><cac:TenderSubmissionDeadlinePeriod><cbc:EndDate>${fin}</cbc:EndDate><cbc:EndTime>14:00:00</cbc:EndTime></cac:TenderSubmissionDeadlinePeriod></cac:TenderingProcess></cac-place-ext:ContractFolderStatus></entry>`;
+export const lotesPlacsp = lotePlacsp('Furgoneta mixta RENAULT EXPRESS 1.4., con matrícula TF-2035-AU y con número &#xD; de bastidor VF1INVENTADO0001', 820) + lotePlacsp('Vehículo 4X4 NISSAN PATROL GR (bomberos), con matrícula 6236GSJ y 120.500 km', 1040);
+export const archivoPlacsp = `<?xml version="1.0"?><feed xmlns="x"><link href="https://contrataciondelestado.es/sindicacion/s/a_1.atom" rel="next"/><at:deleted-entry ref="https://contrataciondelestado.es/sindicacion/licitacionesPerfilContratante/99" when="x"/>${entradaPlacsp({ titulo: 'Obras' })}</feed>`;
+
+export const decomisos = `<h2>Otro</h2><div id="contenido"><h2>Subasta p&uacute;blica electr&oacute;nica 7/2026 (Veh&iacute;culos)</h2>
+  <p><span>Evento 5</span></p><p>Del 27 de diciembre al 10 de enero</p><p>SEGOVIA-<a href="https://www.escrapalia.com/es/evento/vehiculo-ubicado-en-segovia-202611231044427600" target="_blank">https://x</a></p>
+  <p><span>Evento 4 (finalizado)</span></p><p>Del 19 de octubre al 5 de noviembre</p><p>CEUTA - <a href="https://www.escrapalia.com/es/evento/vehiculos-ubicados-en-ceuta-202610141406270259">https://x</a></p></div>`;
+export const barcos = `<div id="contenido"><h2>Subasta p&uacute;blica electr&oacute;nica 1/2026 (Embarcaciones)</h2><p>Encargo abierto a partir del 12 de marzo en el que se ir&aacute;n integrando.</p>
+  <ul><li><span>Embarcaci&oacute;n pesquera &ldquo;El Vilerda&rdquo;.</span></li></ul><ul><li><p><a href="https://www.escrapalia.com/es/evento/embarcacion-vilerda">https://x</a></p></li><li>El inicio de la subasta tendr&aacute; lugar el 30 de noviembre y finalizar&aacute; el 23 de diciembre de 2026.</li></ul></div>`;
+export const aduana = `<nav>veh&iacute;culos</nav><p>Esta Dependencia acuerda celebrar el 18 de marzo de 2027, a las 10:00 horas, en Calle Falsa, 11, 29002 M&Aacute;LAGA, la venta de veh&iacute;culos.</p>
+  <a href="/static_files/x/Foto_lotes_1_25.pdf">a</a><a href="/static_files/x/ANEXO_I.pdf">b</a><a href="/static_files/x/ANEXO_II.pdf">c</a>`;

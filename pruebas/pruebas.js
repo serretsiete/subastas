@@ -4,6 +4,9 @@ import { PGlite } from 'https://cdn.jsdelivr.net/npm/@electric-sql/pglite@0.6.4/
 import { anunciosDeSubasta, analizar, fechaMadrid } from '../lectores/analizar.mjs';
 import { agrupar, anioMatricula, leerFicha, leerLista, mereceFicha } from '../lectores/analizar_seg_social.mjs';
 import { analizarCido } from '../lectores/analizar_cido.mjs';
+import { analizarPlacsp, leerArchivo, vehiculoDeTexto } from '../lectores/analizar_placsp.mjs';
+import { leerAduana, leerDecomisos, paginasAduanas, paginasDecomisos } from '../lectores/analizar_estado.mjs';
+import { necesitaPasos } from '../web/js/oficial.js';
 import * as muestras from './muestras.mjs';
 import { FILTRO_VACIO, cumple, deposito, distancia, salida, usarCoordenadas } from '../web/js/calculos.js';
 import { buscarCoche, busquedas, estimarVivienda, usarPrecios } from '../web/js/mercado.js';
@@ -32,12 +35,13 @@ async function seguridadSocial() {
   igual('Lista vacía', leerLista(muestras.vacia).total, 0);
   await falla('Página con otro formato: error', () => leerLista('<p>En mantenimiento</p>'));
 
-  const f = (k, tipo) => ({ ...leerFicha(muestras[k]), tipo });
+  const f = (k, tipo) => ({ ...leerFicha(muestras[k]), id: '188', tipo });
   const r = agrupar([f('coche', 'vehiculo'), f('piso', 'inmueble'), f('fuera', 'inmueble'), f('silla', 'pertenencia'), f('mesa', 'pertenencia')], lugares);
   igual('Finca de fuera de Cataluña: se ignora', r.length, 3);
   const [coche, piso, lote] = r;
   igual('Vehículo: datos', [coche.titulo, coche.lotes[0].valor_subasta, coche.lotes[0].cod_provincia, coche.celebracion], ['Peugeot 207', 1200.5, '28', '2027-01-20T08:30:00.000Z']);
   const v = coche.lotes[0].detalles;
+  igual('Enlace a la ficha exacta', [coche.enlace, necesitaPasos(coche.enlace), necesitaPasos('https://www.boe.es/')], ['https://w6.seg-social.es/subastas/SubaSeControladorInter?opcion=13&EMB_ID=188&opcion2=1&tipoOperacion=0', true, false]);
   igual('Vehículo: detalles', [v.anio, v.anio_estimado, v.kilometros, v.combustible, v.llaves, v.documentacion, v.cargas], [2008, true, 422180, 'Diésel', 'Sí', 'No', 0]);
   igual('No se guarda la persona ni el bastidor', /inventad/i.test(JSON.stringify(r)), false);
   igual('Identificador estable', coche.id_oficial, 'TGSS-280126000001-L1-20270120-2375GDD');
@@ -54,6 +58,35 @@ async function seguridadSocial() {
   igual('CIDO: vehículo sin plazo pero reciente', cido({ titol: "Subhasta d'un vehicle Fiat 500", importIvaExclos: 0 }).lotes[0].tipo, 'vehiculo');
   igual('CIDO: anuncio parado hace meses, se ignora', cido({ titol: "Subhasta d'un bé moble", maxDataPublicacioDocument: '2025-01-09' }), null);
   igual('CIDO: alquileres y compras, se ignoran', [cido({ titol: "Arrendament d'un magatzem" }), cido({ titol: "Adquisició d'un bé immoble" }), cido({ titol: 'Alienació de fusta' })], [null, null, null]);
+}
+
+async function todaEspana() {
+  const ahora = Date.parse('2026-12-22'), leer = (x, op = {}) => analizarPlacsp(muestras.entradaPlacsp(x), lugares, { ahora, ...op });
+  const a = leerArchivo(muestras.archivoPlacsp);
+  igual('Archivo: entradas, anuladas y siguiente', [a.entradas.length, a.anuladas, a.siguiente], [1, ['99'], 'https://contrataciondelestado.es/sindicacion/s/a_1.atom']);
+  await falla('Archivo con otro formato: error', () => leerArchivo('<html></html>'));
+  const s = leer({ id: 77, titulo: 'Subasta de un vehículo 4x4 y una furgoneta', lotes: muestras.lotesPlacsp });
+  igual('Ayuntamiento: identificador, cierre y enlace exacto', [s.id_oficial, s.fin, s.enlace], ['PLACSP-77', '2027-01-15T13:00:00.000Z', 'https://contrataciondelestado.es/wps/poc?uri=deeplink:detalle_licitacion&idEvl=abc%3D']);
+  igual('Ayuntamiento: un lote por vehículo', s.lotes.map((l) => [l.valor_subasta, l.cod_municipio, l.detalles.marca, l.detalles.modelo, l.detalles.matricula, l.detalles.anio ?? null, l.detalles.kilometros ?? null]),
+    [[820, '38031', 'Renault', 'Express 1.4', 'TF-2035-AU', null, null], [1040, '38031', 'Nissan', 'Patrol GR', '6236GSJ', 2009, 120500]]);
+  igual('Ayuntamiento: no se guarda el bastidor', /INVENTADO/.test(JSON.stringify(s)), false);
+  igual('Ayuntamiento: sin lotes, el anuncio entero', leer({ titulo: 'Enajenación de 43 vehículos abandonados' }).lotes.map((l) => l.valor_subasta), [7850]);
+  igual('No son ventas de vehículos, o ya no están abiertas', [
+    { titulo: 'Suministro de un vehículo para la policía', tipo: 1 }, { titulo: 'Servicio de subasta de vehículos abandonados', tipo: 2 }, { titulo: 'Concesión demanial para recarga de vehículos y venta de energía' },
+    { titulo: 'Enajenación de una parcela' }, { titulo: 'Subasta de un vehículo', estado: 'RES' }, { titulo: 'Subasta de un vehículo', fin: '2026-12-01' }].map((x) => leer(x)), [null, null, null, null, null, null]);
+  igual('Autonómicas: las catalanas ya llegan por CIDO', [leer({ titulo: 'Subhasta de vehicles', zona: 'ES511' }, { agregada: true }), leer({ titulo: 'Subasta de vehículos', zona: 'ES618' }, { agregada: true }).id_oficial], [null, 'PLACSP-A1']);
+  igual('Vehículo en una frase', vehiculoDeTexto('Turismo Seat León matrícula 1234 BCD'), { marca: 'Seat', modelo: 'León', matricula: '1234BCD', anio: 2000, anio_estimado: true });
+
+  const [d, ...mas] = leerDecomisos(muestras.decomisos, lugares, ahora);
+  igual('Decomisos: solo los abiertos, con su enlace', [mas.length, d.titulo, d.lotes[0].cod_municipio, d.inicio, d.fin, d.enlace], [0, 'Vehículos decomisados en Segovia', '40194', '2026-12-26T23:00:00.000Z', '2027-01-10T11:00:00.000Z', 'https://www.escrapalia.com/es/evento/vehiculo-ubicado-en-segovia-202611231044427600']);
+  const [b] = leerDecomisos(muestras.barcos, lugares, ahora);
+  igual('Decomisos: barco con la fecha detrás', [b.titulo, b.fin, b.lotes[0].detalles.subtipo], ['Embarcación pesquera “El Vilerda”', '2026-12-23T11:00:00.000Z', 'barco']);
+  igual('Decomisos: páginas que se leen', paginasDecomisos('<a href="../proximas/a(1)/home.htm">Subasta 7/2026 (Veh&iacute;culos)</a><a href="../proximas/b/home.htm">Subasta 9/2026 (relojes)</a><a href="../proximas/c/home.htm">Subasta 1/2020 (Veh&iacute;culos)</a>', 'https://pnsd.sanidad.gob.es/x/proximas/home.htm', ahora).map((p) => p.url), ['https://pnsd.sanidad.gob.es/x/proximas/a(1)/home.htm']);
+  const p = { url: 'https://sede.agenciatributaria.gob.es/Sede/x/otras-subastas/subasta-1-2027.html', titulo: 'Subasta nº 1/2027 de Andalucía' };
+  const ad = leerAduana(muestras.aduana, p, lugares, ahora);
+  igual('Aduanas: fecha, provincia y documentos', [ad.id_oficial, ad.celebracion, ad.lotes[0].cod_provincia, ad.lotes[0].tipo, ad.lotes[0].detalles.documentos.map((x) => x.nombre)], ['ADUANA-subasta-1-2027', '2027-03-18T09:00:00.000Z', '29', 'vehiculo', ['Fotos de los lotes', 'Lista de lotes']]);
+  igual('Aduanas: las pasadas se ignoran', leerAduana(muestras.aduana, p, lugares, Date.parse('2027-04-01')), null);
+  igual('Aduanas: páginas que se leen', paginasAduanas('<a href="/Sede/otras-subastas/a.html">Subasta 1/2026</a><a href="/Sede/otras-subastas/b.html">Subasta 1/2023</a>', 'https://sede.agenciatributaria.gob.es/', ahora).length, 1);
 }
 
 async function calculos() {
@@ -127,6 +160,7 @@ async function base() {
   await db.exec(await texto('../supabase/04_fotos.sql'));
   await db.exec(await texto('../supabase/05_mas_fuentes.sql'));
   await db.exec(await texto('../supabase/06_mercado.sql'));
+  await db.exec(await texto('../supabase/07_vehiculos_espana.sql'));
   await db.exec(`insert into public.usuarios_permitidos values ('00000000-0000-0000-0000-000000000001')`);
   const como = (rol, uid = '') => db.exec(`reset role; set test.uid = '${uid}'; set role ${rol};`);
   const uno = async (q, p) => Object.values((await db.query(q, p)).rows[0] ?? {})[0];
@@ -190,7 +224,17 @@ async function base() {
   await importar(ss('C'));
   igual('Si vuelve a salir, se reactiva', (await ver('C')).estado, 'activa');
 
-  await db.exec(`reset role; delete from public.subastas where id_oficial in ('A', 'B', 'C')`);
+  await db.exec(`update public.subastas set enlace = 'https://w6.seg-social.es/subastas/SubaSeControladorInter?opcion=3&avanzada=0' where id_oficial = 'B'`);
+  await importar(ss('B', { enlace: 'https://w6.seg-social.es/exacto' }));
+  igual('El enlace general se cambia por el exacto sin tocar lo corregido', [await uno(`select enlace from public.subastas where id_oficial = 'B'`), (await ver('B')).titulo], ['https://w6.seg-social.es/exacto', 'Mía']);
+  for (const id of ['PLACSP-1', 'PLACSP-2']) await importar({ ...ss(id), fuente: 'placsp' });
+  igual('Anulada por el ayuntamiento', [await uno(`select public.cancelar_subastas('{PLACSP-1}')`), (await ver('PLACSP-1')).estado, (await ver('PLACSP-2')).estado], [1, 'cancelada', 'activa']);
+  await db.exec(`insert into public.ejecuciones (fuente, hasta) values ('placsp', now())`);
+  igual('El lector sabe por dónde iba', !!(await uno(`select hasta from public.ejecuciones where fuente = 'placsp' and hasta is not null`)), true);
+  await como('authenticated', YO);
+  await falla('La web no puede cancelar en bloque', () => db.query(`select public.cancelar_subastas('{PLACSP-2}')`));
+
+  await db.exec(`reset role; delete from public.subastas where id_oficial in ('A', 'B', 'C', 'PLACSP-1', 'PLACSP-2')`);
   igual('La limpieza borra 2', await uno('select public.mantenimiento()'), 2);
   igual('Quedan las que tocan', (await db.query('select id_oficial from public.subastas order by 1')).rows.map((r) => r.id_oficial).sort(), ['acto posterior', 'cancelada', 'futura', 'reciente', 'sin fecha favorita', 'suspendida']);
   igual('No quedan lotes ni notas sueltos', [+(await uno('select count(*) from public.lotes')), +(await uno('select count(*) from public.seguimiento'))], [11, 1]);
@@ -198,7 +242,7 @@ async function base() {
   igual('La reciente pasa a finalizada', await uno(`select estado from public.subastas where id_oficial = 'reciente'`), 'finalizada');
 }
 
-for (const [nombre, fn] of [['Lector del BOE', lector], ['Seguridad Social y CIDO', seguridadSocial], ['Distancia, precios y filtros', calculos], ['Precio de mercado', mercado], ['Base de datos', base]]) {
+for (const [nombre, fn] of [['Lector del BOE', lector], ['Seguridad Social y CIDO', seguridadSocial], ['Vehículos de toda España', todaEspana], ['Distancia, precios y filtros', calculos], ['Precio de mercado', mercado], ['Base de datos', base]]) {
   pantalla.textContent += `\n${nombre}\n`;
   try { await fn(); } catch (e) { fallos++; pantalla.textContent += `ERROR ${e.message}\n${e.stack}\n`; }
 }
