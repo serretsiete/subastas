@@ -1,0 +1,47 @@
+# Puesta en marcha
+
+No hace falta instalar nada. Los nombres de los menús pueden variar un poco si Supabase o GitHub cambian su web.
+
+## 1. Supabase
+
+1. Crea una cuenta y un proyecto gratuito en [supabase.com](https://supabase.com). Elige una región europea.
+2. En **SQL Editor**, pega y ejecuta [01_esquema.sql](supabase/01_esquema.sql).
+3. Haz lo mismo con [02_limpieza_diaria.sql](supabase/02_limpieza_diaria.sql).
+4. En **Authentication > Sign In / Providers**, desactiva el registro de usuarios nuevos.
+5. En **Authentication > Users > Add user**, crea tu usuario con correo y contraseña, y márcalo como confirmado.
+6. Pon tu correo en [03_dar_acceso.sql](supabase/03_dar_acceso.sql) y ejecútalo. Debe devolver una fila.
+
+## 2. Conectar la web
+
+En **Project Settings** copia la URL del proyecto y la clave **pública** (`publishable` o `anon`). Pégalas en [web/js/config.js](web/js/config.js).
+
+La clave **secreta** (`secret` o `service_role`) no va nunca en ese archivo ni en el chat: da acceso a todo.
+
+## 3. GitHub
+
+1. Crea un repositorio **público** con la rama `main`.
+2. Sube el contenido de esta carpeta, incluida `.github`. No subas `.claude` ni `datos/fuente-ine`.
+3. En **Settings > Secrets and variables > Actions**, crea dos secretos:
+   - `SUPABASE_URL`: la URL del proyecto.
+   - `SUPABASE_CLAVE_SECRETA`: la clave secreta.
+4. En **Settings > Pages > Source**, elige **GitHub Actions**.
+5. En **Actions**, ejecuta a mano **Publicar la web** y después **Leer subastas del BOE**. En la primera lectura pon 30 días.
+
+A partir de ahí se lee el BOE dos veces al día.
+
+## 4. Alertas del Portal de Subastas
+
+1. Regístrate en [subastas.boe.es](https://subastas.boe.es).
+2. Crea las 9 alertas de la sección 11 de [ESTRUCTURA.md](ESTRUCTURA.md).
+3. Cuando llegue el primer correo, avísame para hacer el lector.
+
+Mientras tanto puedes usar **Añadir subasta** en la web.
+
+## Mantenimiento
+
+- **Copia:** en **Fuentes > Descargar copia**, una vez por semana.
+- **Si la carga se para:** GitHub desactiva las tareas de los repositorios públicos tras 60 días sin cambios. Se reactivan en la pestaña **Actions**.
+
+## Probar en este ordenador
+
+Clic derecho en `probar.ps1` > **Ejecutar con PowerShell**, y abre http://localhost:8123/web/. Las pruebas automáticas están en http://localhost:8123/pruebas/.

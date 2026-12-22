@@ -1,0 +1,169 @@
+# Web personal de subastas: estructura del proyecto
+
+Fecha: 22/12/2026. Estado: base construida y probada en local, sin publicar. Los pasos de puesta en marcha están en [GUIA.md](GUIA.md).
+
+## 1. Qué va a mostrar
+
+| Tipo | Territorio |
+|---|---|
+| Inmuebles (viviendas, locales, parkings, fincas, solares) | Cataluña: Barcelona, Girona, Lleida, Tarragona |
+| Pertenencias (joyas, maquinaria, mobiliario, electrónica, derechos) | Cataluña |
+| Vehículos (coches, motos, furgonetas, camiones, embarcaciones) | Toda España: 17 comunidades, Ceuta y Melilla |
+
+La regla se aplica al guardar: `es vehículo` o `está en Cataluña`. Lo demás no entra en la base de datos.
+
+- En vehículos cuenta el tipo de bien, no quién subasta.
+- En el resto cuenta **dónde está el bien**, no el organismo. Un juzgado de Madrid puede subastar un piso en Girona.
+- Si no se sabe dónde está el bien, se guarda como "ubicación por revisar" en vez de perderlo.
+
+## 2. De dónde salen los datos
+
+No hay que visitar 8.132 webs de ayuntamientos. Muchos organismos publican en portales comunes, así que se empieza por ellos y se añaden ayuntamientos concretos después.
+
+| Prioridad | Fuente | Qué aporta | Cómo se obtiene | Situación comprobada |
+|---|---|---|---|---|
+| 1 | Portal de Subastas del BOE | Judiciales, notariales, AEAT y otras administraciones. Es la fuente principal | Alertas oficiales por correo | Su `robots.txt` prohíbe los robots en todo el portal |
+| 1 | API de datos abiertos del BOE | Anuncios de Seguridad Social y otros organismos | API oficial, a diario | Funciona. En la semana del 14 al 21 de diciembre había anuncios de este tipo |
+| 2 | AEAT, "otras subastas" | Aduanas y vehículos fuera del portal del BOE | Lectura de su web | `robots.txt` no bloquea esa sección |
+| 2 | Seguridad Social | Inmuebles y vehículos embargados | Lectura de su web | `robots.txt` no la bloquea |
+| 3 | Agència Tributària de Catalunya | Bienes embargados por la Generalitat | Alta manual, o permiso | `robots.txt` bloquea los robots genéricos |
+| 3 | DOGC y boletines de las 4 provincias catalanas | Anuncios de ayuntamientos y diputaciones | Por comprobar uno a uno | Pendiente |
+| 4 | Webs de ayuntamientos grandes y Parque Móvil del Estado | Vehículos de depósito municipal y oficiales | Un lector por web | Pendiente |
+
+Los anuncios de la AEAT en el BOE solo traen el identificador y el enlace: ni bien, ni precio, ni fechas. Entran en la sección **Por clasificar** para completarlos o descartarlos.
+
+### El punto delicado: el portal del BOE
+
+Un `robots.txt` no es una ley, pero expresa que el portal no quiere lectura automática, y pueden bloquear a quien lo haga. Por eso propongo este orden:
+
+1. **Alertas oficiales.** El portal permite a los usuarios registrados guardar búsquedas y recibir un correo cuando se abre una subasta que encaja.
+2. **Pedir autorización** a la Agencia Estatal BOE para una consulta diaria de bajo volumen y uso personal.
+3. **Alta manual** desde la web, pegando los datos, para lo que interese y no llegue por otra vía.
+
+Límite de las alertas: avisan al abrirse la subasta, así que las que ya están abiertas el primer día hay que darlas de alta a mano. Tampoco sé aún qué datos trae cada correo. Si solo trae el identificador y el enlace, la ficha tendrá esos datos y el resto se consultará en el BOE.
+
+## 3. Cómo encajan las piezas
+
+```
+Correo de alertas del BOE ──> Google Apps Script ──┐
+API del BOE, AEAT, Seg. Social ──> GitHub Actions ─┼──> Supabase ──> Web (GitHub Pages)
+Alta manual desde la web ──────────────────────────┘       │
+                                                    limpieza diaria
+```
+
+| Pieza | Herramienta | Motivo |
+|---|---|---|
+| Web | HTML, CSS y JavaScript sin compilación, en GitHub Pages | Gratis, y no hay que instalar nada |
+| Datos y acceso | Supabase (Postgres + login) | Filtros, búsqueda y usuario único |
+| Lectores de fuentes | Node en GitHub Actions, 2 veces al día | Gratis y con registro de errores |
+| Correos | Google Apps Script sobre una etiqueta de Gmail | No hay que guardar la contraseña del correo |
+| Limpieza | `pg_cron` dentro de Supabase | No depende de GitHub |
+
+## 4. ¿Basta con los planes gratis?
+
+**Sí, para uso personal.**
+
+| Servicio | Límite gratis | Uso previsto | Conclusión |
+|---|---|---|---|
+| Supabase, base de datos | 500 MB | Unos 100 MB con 20.000 subastas a 5 KB cada una (estimación) | Suficiente |
+| Supabase, tráfico | 5 GB al mes | Una persona, con listas paginadas | Suficiente |
+| Supabase, archivos | 1 GB | 0: se enlazan fotos y PDF, no se copian | Suficiente |
+| GitHub Actions | 2.000 min/mes en privado; gratis en público | Unos 300 min/mes (estimación) | Suficiente |
+
+Tres condiciones que hay que tener en cuenta:
+
+- **Supabase pausa** los proyectos gratis tras 1 semana sin actividad. La carga diaria debería evitarlo.
+- **No hay copias de seguridad** automáticas en el plan gratis. Las subastas se pueden volver a cargar; notas y favoritos se exportarán cada semana a tu ordenador con un botón.
+- **GitHub Pages gratis exige repositorio público.** El código sería visible, pero los datos no: están en Supabase, detrás de tu login. Además, GitHub desactiva las tareas programadas de un repositorio público tras 60 días sin actividad, así que la web avisará si una fuente lleva más de 48 horas sin actualizarse.
+
+## 5. Base de datos
+
+| Tabla | Contenido |
+|---|---|
+| `fuentes` | Cada portal, su método y si está activo |
+| `subastas` | Identificador oficial, fuente, organismo, estado, inicio, fin, enlace, `borrar_el` |
+| `lotes` | Tipo, descripción, municipio, importes y datos propios del inmueble o vehículo |
+| `seguimiento` | Favoritos, notas, puja máxima personal |
+| `ejecuciones` | Resultado de cada carga: fecha, nuevas, cambiadas, errores |
+
+- Una subasta puede tener varios lotes, por eso van separados.
+- `fuente + identificador oficial` es único, y así no se duplica al recargar.
+- No se guardan nombres ni DNI de deudores. No hacen falta y son datos personales.
+
+## 6. Borrado a los 30 días
+
+1. Cuando una subasta pasa a finalizada o cancelada, se calcula `borrar_el = fecha de fin + 30 días`.
+2. Cada noche se borran las subastas con `borrar_el` vencido.
+3. El borrado arrastra **todo** lo relacionado: lotes, datos del bien, enlaces, favoritos y notas.
+4. Los lectores ignoran las subastas terminadas hace más de 30 días, para que no reaparezcan.
+
+Casos especiales:
+
+- **Suspendida:** no cuenta como finalizada, porque puede reanudarse.
+- **Sin fecha conocida:** se borra a los 90 días de publicarse, salvo que esté en favoritas.
+- **Prórroga:** si cambia la fecha de fin, se recalcula el borrado.
+- **Aviso previo:** los favoritos muestran "se borra en X días" durante la última semana.
+
+El correo original de la alerta también se envía a la papelera de Gmail al cumplirse el plazo, si lo activas.
+
+## 7. Pantallas
+
+1. **Inicio:** nuevas hoy, terminan en 48 horas, favoritas y estado de las fuentes.
+2. **Inmuebles, Vehículos y Pertenencias:** lista con filtros propios de cada tipo.
+3. **Mapa:** por municipio.
+4. **Ficha:** datos, cuenta atrás, depósito, documentos, notas y botón al anuncio oficial.
+5. **Favoritos:** con puja máxima personal.
+6. **Alta manual.**
+7. **Fuentes:** última carga y errores.
+
+Filtros comunes: provincia, municipio, precio, estado, fecha de fin, organismo. En vehículos se añaden comunidad, marca, año y combustible. Todo adaptado a móvil.
+
+En la ficha se separarán siempre **valor de subasta, tasación, puja mínima y depósito**, porque confundirlos sale caro. Los datos son orientativos: antes de pujar manda el anuncio oficial.
+
+## 8. Seguridad
+
+- Un único usuario, con el registro público cerrado.
+- Reglas RLS en todas las tablas: sin login no se lee nada.
+- La clave de administración de Supabase solo estará en los secretos de GitHub, nunca en el código.
+- El script de Gmail usará una clave propia que solo permite añadir subastas.
+
+## 9. Ayuntamientos
+
+[datos/municipios.csv](datos/municipios.csv) contiene los **8.132 municipios** del INE a 1 de enero de 2026, con código, provincia y comunidad. De ellos, 947 son catalanes: Barcelona 311, Girona 221, Lleida 231 y Tarragona 184.
+
+Sirve para los filtros y para ubicar cada bien. El INE no da la web de cada ayuntamiento, así que esas direcciones se añadirán en la fase 5 a los que publiquen subastas propias.
+
+## 10. Fases
+
+| Fase | Resultado | Terminada cuando |
+|---|---|---|
+| 0. Prueba de datos | Un correo de alerta real y anuncios reales de la API | Sabemos qué campos llegan |
+| 1. Base | Repositorio, Supabase, tablas, municipios y login | Solo tú puedes entrar |
+| 2. Primeras fuentes | API del BOE y alertas por correo | Entran subastas solas y sin duplicados |
+| 3. Web | Listas, filtros, ficha, favoritos y alta manual | Se usa bien en móvil y ordenador |
+| 4. Limpieza | Borrado a 30 días y panel de fuentes | Una subasta de prueba desaparece entera |
+| 5. Más fuentes | AEAT, Seguridad Social, boletines catalanes y ayuntamientos | Cada una cargada y vigilada |
+| 6. Extras | Mapa y avisos | Según lo que eches en falta |
+
+La fase 0 va primero porque decide cuánto detalle tendrán las fichas.
+
+## 11. Qué necesito de ti
+
+1. Cuenta gratuita en GitHub y en Supabase.
+2. Registro en el Portal de Subastas del BOE, y estas alertas:
+   - Inmuebles: una por provincia catalana (4).
+   - Otros bienes muebles: una por provincia catalana (4).
+   - Vehículos: una para toda España (1).
+3. Un correo de alerta recibido, para ver su formato.
+
+Las contraseñas las introduces siempre tú; no me las pases por el chat.
+
+## Fuentes consultadas
+
+- [INE, relación de municipios 2026](https://www.ine.es/daco/daco42/codmun/diccionario26.xlsx)
+- [Portal de Subastas, robots.txt](https://subastas.boe.es/robots.txt)
+- [BOE, condiciones de reutilización](https://www.boe.es/informacion/aviso_legal/index.php): permite reutilizar citando la fuente. No menciona el portal de subastas.
+- [AEAT, preguntas frecuentes sobre pujas](https://sede.agenciatributaria.gob.es/Sede/deudas-apremios-embargos-subastas/subastas/preguntas-frecuentes/pujas.html)
+- [Precios de Supabase](https://supabase.com/pricing.md)
+- [GitHub Actions, facturación](https://docs.github.com/en/billing/concepts/product-billing/github-actions) y [tareas programadas](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)
+- [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-github-pages-site)
