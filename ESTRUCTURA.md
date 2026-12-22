@@ -34,6 +34,7 @@ No hay que visitar 8.132 webs de ayuntamientos. Muchos organismos publican en po
 | 2 | Diputación de Cáceres (OARGT) | Inmuebles embargados, con fotos e importes | Solo enlace, en rojo en el **Panel** | Su web corta la conexión desde GitHub. No se lee |
 | 2 | BASE, Diputació de Tarragona | Inmuebles embargados | Lectura de su web | Conectada. Solo da el municipio y el enlace al portal del BOE |
 | 2 | Ministerio de Defensa (INVIED) | Subastas de viviendas, locales y suelo | Lectura de su web | Conectada. Avisa cuando hay una y enlaza los pliegos |
+| 2 | Boletines provinciales | Ventas de ayuntamientos pequeños que no salen en otro sitio | Sumario del día de 31 boletines (`boletines.mjs`) | Conectada. Da el título, el ayuntamiento y el enlace: el precio y el plazo están en el anuncio. Los demás boletines van en rojo en el **Panel** |
 | - | Gipuzkoa, Suma, INCASÒL, Adif, Navarra y otros | Bienes embargados o patrimoniales | Solo enlace, en el **Panel** | En rojo, cada uno con su motivo. La lista está en `SIN_ACCESO`, en `web/js/app.js` |
 | - | Escrapalia e IAG Auction | Donde se puja por decomisos, por el Ayuntamiento de Madrid y por otros | Solo enlace en **Vehículos** | Sus condiciones prohíben reproducir anuncios y fotos |
 | 4 | Ayuntamientos que solo publican en su propia web | Vehículos de depósito municipal | Buscador de **Ayuntamientos** | No existe un registro único. Los revisados (Zaragoza, Barcelona, Ponferrada, Jaén, Cuenca) subastan en el portal del BOE, y Benavente en la plataforma del Estado |
