@@ -45,3 +45,21 @@ Mientras tanto puedes usar **Añadir subasta** en la web.
 ## Probar en este ordenador
 
 Clic derecho en `probar.ps1` > **Ejecutar con PowerShell**, y abre http://localhost:8123/web/. Las pruebas automáticas están en http://localhost:8123/pruebas/.
+
+## Fotos
+
+- **Inmuebles**: con la referencia catastral puesta en la ficha, la web busca sola la foto de fachada del Catastro y la vista aérea del IGN.
+- **Todo lo demás**: abre la ficha y pulsa «Añadir fotos», o copia una imagen y pégala con Ctrl+V. Hasta 8 por subasta. Se borran con ella.
+- La tabla de fotos y los ajustes se crean con `supabase/04_fotos.sql`.
+
+### Activar Google Street View (opcional)
+
+Google exige una cuenta de facturación con tarjeta. Las primeras 10.000 fotos de cada mes son gratis y después cobra 7 $ por cada 1.000.
+
+1. Entra en https://console.cloud.google.com, crea un proyecto y activa la facturación.
+2. En «APIs y servicios» activa **Street View Static API**.
+3. En «Credenciales» crea una clave de API. En restricciones de aplicación elige «Sitios web» y añade `https://serretsiete.github.io/*`. En restricciones de API deja solo Street View Static API.
+4. En «Cuotas» de esa API baja el límite diario a 300. Así no puedes pasar de las 10.000 gratis al mes.
+5. En tu web, abre «Fuentes», pega la clave y pulsa «Comprobar y guardar».
+
+Desde ese momento se muestra primero la foto con fecha más reciente. En cada ficha puedes elegir otra con «Usar como portada». Las condiciones de Google en Europa no dejan juntar sus fotos con mapas, así que esos inmuebles no muestran la vista aérea.
