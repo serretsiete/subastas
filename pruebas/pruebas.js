@@ -10,8 +10,9 @@ import { deBanco, enIdealista, portalDe, portales } from '../web/js/bancos.js';
 import { calendario, coste, impuesto, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from '../web/js/estudio.js';
 import { necesitaPasos } from '../web/js/oficial.js';
 import * as muestras from './muestras.mjs';
+import { boletines } from './boletines.js';
 import { portales as portalesPublicos } from './portales.js';
-import { FILTRO_VACIO, cumple, deposito, distancia, problemasDeFuentes, salida, semaforo, situacion, usarCoordenadas } from '../web/js/calculos.js';
+import { FILTRO_VACIO, cumple, deposito, distancia, boletinesCaidos, problemasDeFuentes, salida, semaforo, situacion, usarCoordenadas } from '../web/js/calculos.js';
 import { buscarCoche, busquedas, estimarVivienda, usarPrecios } from '../web/js/mercado.js';
 
 const pantalla = document.getElementById('r');
@@ -274,6 +275,7 @@ async function base() {
     create function extensions.http(r extensions.http_request) returns table (status int) language plpgsql as $$ begin
       update public.github set cuerpo = r.content, permiso = (r.headers[1]).value; return query select estado from public.github; end $$;`);
   await db.exec((await texto('../supabase/09_panel.sql')).replace(/create extension.*;/, ''));
+  await db.exec(await texto('../supabase/10_boletines.sql'));
   const pedir = (f) => uno('select public.sincronizar($1)', [f]);
   await como('authenticated', OTRO);
   await falla('Panel: otro usuario no puede sincronizar', () => pedir('cido'));
@@ -293,7 +295,7 @@ async function base() {
   igual('Panel: permiso caducado', await pedir('aduanas'), 'sin_permiso');
   await db.exec('reset role; update public.github set estado = 204');
   await como('authenticated', YO);
-  igual('Panel: todas a la vez', [await pedir('todas'), +(await uno('select count(*) from public.peticiones'))], ['pedida', 13]);
+  igual('Panel: todas a la vez', [await pedir('todas'), +(await uno('select count(*) from public.peticiones'))], ['pedida', 14]);
 
   // El BOE solo da el numero: otro organismo lo completa. Lo corregido a mano no se pisa.
   await db.exec('reset role');
@@ -311,6 +313,9 @@ async function avisos() {
   const hace = (h, fuente, errores = 0) => ({ fuente, errores, momento: new Date(Date.now() - h * 3_600_000).toISOString() });
   igual('Avisa de la fuente parada', problemasDeFuentes([hace(1, 'cido'), hace(60, 'placsp'), hace(72, 'placsp')]), [{ fuente: 'placsp', dias: 2 }]);
   igual('Un fallo suelto no avisa, dos seguidos s\u00ed', problemasDeFuentes([hace(1, 'a', 1), hace(9, 'a'), hace(9, 'b', 2), hace(1, 'b', 1)]), [{ fuente: 'b', dias: 0 }]);
+  igual('Boletines que no contestan', boletinesCaidos('Teruel: fetch failed (X)\nBOP-1: malo\nJaén: HTTP 403').map(([n]) => n), ['Teruel', 'Jaén']);
+  igual('Sin errores no hay boletines caidos', boletinesCaidos(null), []);
+  igual('Que falle algun boletin no avisa', problemasDeFuentes([1, 9].map((h) => ({ ...hace(h, 'boletines', 1), leidas: 50 }))), []);
   const luz = (es, pedida) => { const x = semaforo(es, 'a', pedida); return `${x.color}: ${x.texto}`; }, h = (n) => new Date(Date.now() - n * 3_600_000).toISOString();
   const e = (n, leidas = 5, errores = null) => ({ fuente: 'a', momento: h(n), leidas, errores });
   igual('Semáforo de cada fuente', [luz([e(1)]), luz([e(27), e(40)]), luz([]), luz([e(1, 5, 'x'), e(9)]), luz([e(1, 0, 'x'), e(9)]), luz([e(1, 5, 'x'), e(9, 5, 'x')]), luz([e(72)])],
@@ -349,7 +354,7 @@ async function estudio() {
   igual('Excel: decimales con coma y sin fórmulas', tablaExcel([['=1+1', 2.5, 'a"b']]), '\uFEFF"\'=1+1";2,5;"a""b"');
 }
 
-for (const [nombre, fn] of [['Números y riesgos', estudio], ['Inmuebles de bancos', bancos], ['Lector del BOE', lector], ['Seguridad Social y CIDO', seguridadSocial], ['Toda España', todaEspana], ['Portales públicos', () => portalesPublicos(igual, falla, lugares)], ['Distancia, precios y filtros', calculos], ['Precio de mercado', mercado], ['Mapa y avisos', avisos], ['Base de datos', base]]) {
+for (const [nombre, fn] of [['Números y riesgos', estudio], ['Inmuebles de bancos', bancos], ['Lector del BOE', lector], ['Seguridad Social y CIDO', seguridadSocial], ['Toda España', todaEspana], ['Portales públicos', () => portalesPublicos(igual, falla, lugares)], ['Boletines provinciales', () => boletines(igual, lugares)], ['Distancia, precios y filtros', calculos], ['Precio de mercado', mercado], ['Mapa y avisos', avisos], ['Base de datos', base]]) {
   pantalla.textContent += `\n${nombre}\n`;
   try { await fn(); } catch (e) { fallos++; pantalla.textContent += `ERROR ${e.message}\n${e.stack}\n`; }
 }
