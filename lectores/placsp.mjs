@@ -36,6 +36,36 @@ async function bajar(url, carpeta) {
   }
 }
 
+/** Suma a `r` los archivos del paquete de un mes. Falso si ese mes no existe. */
+async function sumarMes(ruta, mes, r) {
+  const carpeta = await mkdtemp(join(tmpdir(), 'subastas-'));
+  try {
+    if (!(await bajar(`${BASE}${ruta}${mes}.zip`, carpeta))) return false;
+    let algo = false;
+    for (const f of await readdir(carpeta)) if (f.endsWith('.atom')) { r.sumar(leerArchivo(await readFile(join(carpeta, f), 'utf8'))); algo = true; }
+    return algo;
+  } finally { await rm(carpeta, { recursive: true, force: true }); }
+}
+
+async function guardarAdjudicadas(r) {
+  const xs = r.adjudicadas();
+  for (let i = 0; i < xs.length; i += 200) await supabase('rpc/guardar_adjudicaciones', { p: xs.slice(i, i + 200) });
+  console.log(`Precios de adjudicación: ${xs.length}.`);
+}
+
+/** Una sola vez: precios de adjudicacion de los doce meses anteriores. */
+async function historia() {
+  const d = new Date();
+  for (let i = 1; i <= 12; i++) {
+    const mes = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - i, 1)).toISOString().slice(0, 7).replace('-', '');
+    for (const { nombre, ruta, agregada } of FUENTES) {
+      const r = reunir(lugares, { agregada });
+      console.log(`${nombre} ${mes}: ${await sumarMes(ruta, mes, r) ? 'leído' : 'no existe'}`);
+      await guardarAdjudicadas(r);
+    }
+  }
+}
+
 async function leer({ nombre, ruta, agregada }) {
   const errores = [], inicio = Date.now(), r = reunir(lugares, { agregada });
   let nuevas = 0, hasta = null;
@@ -46,13 +76,7 @@ async function leer({ nombre, ruta, agregada }) {
     // Primero el mes actual: si el anterior falla, lo reciente ya esta leido.
     for (const mes of mesesPorLeer(ultima).reverse()) {
       console.log(`${new Date().toISOString().slice(11, 19)} ${nombre} ${mes}`);
-      const carpeta = await mkdtemp(join(tmpdir(), 'subastas-'));
-      try {
-        if (!(await bajar(`${BASE}${ruta}${mes}.zip`, carpeta))) continue;
-        for (const f of await readdir(carpeta)) {
-          if (f.endsWith('.atom')) { r.sumar(leerArchivo(await readFile(join(carpeta, f), 'utf8'))); algo = true; }
-        }
-      } finally { await rm(carpeta, { recursive: true, force: true }); }
+      if (await sumarMes(ruta, mes, r)) algo = true;
     }
     if (!algo) throw new Error('no se ha encontrado ningún paquete mensual');
     hasta = r.nueva;
@@ -66,8 +90,10 @@ async function leer({ nombre, ruta, agregada }) {
     const anuladas = [...r.anuladas].map((n) => idDe(n, agregada));
     if (anuladas.length) console.log(`Anuladas: ${await supabase('rpc/cancelar_subastas', { p_ids: anuladas })}.`);
   } catch (e) { errores.push(e.message); }
+  try { await guardarAdjudicadas(r); } catch (e) { errores.push(e.message); }
   console.log(`Ventas abiertas: ${subastas.length}. Minutos: ${Math.round((Date.now() - inicio) / 6000) / 10}. Dato más reciente: ${r.nueva ? new Date(r.nueva).toISOString() : 'ninguno'}.`);
   await anotar(nombre, r.leidas, nuevas, errores, !errores.length && hasta ? new Date(hasta).toISOString() : null);
 }
 
-for (const f of FUENTES) if (pedida(f.nombre)) await leer(f);
+if (process.env.HISTORIA === 'true') await historia();
+else for (const f of FUENTES) if (pedida(f.nombre)) await leer(f);

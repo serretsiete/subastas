@@ -69,11 +69,12 @@ export function reunir(lugares, { agregada = false, ahora = Date.now() } = {}) {
       for (const e of a.entradas) {
         const n = numeroDe(e.match(/<id>([^<]+)/)?.[1] ?? ''), t = Date.parse(e.match(/<updated>([^<]+)/)?.[1]) || 0;
         if (!n || (ultimas.get(n)?.t ?? -1) >= t) continue;
-        ultimas.set(n, { t, s: analizarPlacsp(e, lugares, { agregada, ahora }) });
+        ultimas.set(n, { t, s: analizarPlacsp(e, lugares, { agregada, ahora }), r: adjudicaciones(e, lugares, { agregada }) });
         if (/StatusCode[^>]*>ANUL</.test(e)) anuladas.add(n);
       }
     },
     abiertas: () => [...ultimas].filter(([n, x]) => x.s && !anuladas.has(n)).map(([, x]) => x.s),
+    adjudicadas: () => [...ultimas].filter(([n]) => !anuladas.has(n)).flatMap(([, x]) => x.r),
   };
 }
 
@@ -113,10 +114,8 @@ export function inmuebleDeTexto(t) {
   return d;
 }
 
-/** Una entrada pasa a subasta solo si vende bienes y sigue abierta; si no, null. */
-export function analizarPlacsp(entrada, { provincias, municipios }, { agregada = false, ahora = Date.now() } = {}) {
-  if (!VENTA.test(entrada)) return null; // descarte rapido
-  if (texto(entrada, 'ContractFolderStatusCode') !== 'PUB') return null;
+/** Lo comun a una venta abierta y a una ya adjudicada; null si no vende bienes. */
+function leerVenta(entrada, { provincias, municipios }) {
   const titulo = limpiar(entrada.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? '');
   const trozos = [...entrada.matchAll(/<cac:ProcurementProjectLot>([\s\S]*?)<\/cac:ProcurementProjectLot>/g)].map((m) => m[1]);
   const proyecto = dentro(entrada.replace(/<cac:ProcurementProjectLot>[\s\S]*?<\/cac:ProcurementProjectLot>/g, ''), 'ProcurementProject');
@@ -125,10 +124,6 @@ export function analizarPlacsp(entrada, { provincias, municipios }, { agregada =
   if (!patrimonial && !VENTA_AL_INICIO.test(titulo)) return null;
   if (!['50', '7'].includes(clase) && NO_CONTRATO.test(titulo)) return null;
 
-  const plazo = dentro(entrada, 'TenderSubmissionDeadlinePeriod');
-  const f = texto(plazo, 'EndDate').match(/^(\d{4})-(\d\d)-(\d\d)/), h = texto(plazo, 'EndTime').match(/^(\d\d):(\d\d)/);
-  const fin = f ? fechaMadrid(+f[1], +f[2], +f[3], h ? +h[1] : 23, h ? +h[2] : 59) : null;
-  if (fin && Date.parse(fin) < ahora) return null;
 
   let validos = trozos.map((x) => ({ x, nombre: texto(x, 'Name') || titulo }));
   if (!validos.length) validos = [{ x: proyecto, nombre: titulo }];
@@ -139,13 +134,9 @@ export function analizarPlacsp(entrada, { provincias, municipios }, { agregada =
 
   const quien = dentro(entrada, 'LocatedContractingParty');
   const organismo = texto(dentro(quien, 'PartyName'), 'Name') || null;
-  // La Seguridad Social ya se lee en su propia web, con mas datos.
-  if (/^TGSS|tesorer[ií]a general de la seguridad social/i.test(organismo ?? '')) return null;
   const cp = texto(quien, 'PostalZone').match(/^\d{5}$/)?.[0];
   const zona = texto(dentro(proyecto, 'RealizedLocation'), 'CountrySubentityCode').replace(/^ES/, '');
   const prov = ZONAS[zona] ?? (provincias.some((p) => p.cod === cp?.slice(0, 2)) ? cp.slice(0, 2) : null);
-  // Las ventas catalanas ya llegan por CIDO; no hace falta tenerlas dos veces.
-  if (agregada && PROVINCIAS_CATALUNYA.includes(prov)) return null;
   const pueblo = texto(quien, 'CityName') || organismo?.match(/ayuntamiento de (.+)$/i)?.[1];
   const cod = prov && pueblo ? municipioExacto(pueblo, municipios, [prov]) : null;
 
@@ -156,11 +147,58 @@ export function analizarPlacsp(entrada, { provincias, municipios }, { agregada =
     const valor = importe(dentro(x, 'BudgetAmount')) ?? (trozos.length < 2 ? importe(dentro(proyecto, 'BudgetAmount')) : null);
     return { tipo, descripcion: recortar(desc, 1500), cod_provincia: prov, cod_municipio: cod, valor_subasta: valor, detalles: tipo === 'vehiculo' ? vehiculoDeTexto(desc) : tipo === 'inmueble' ? inmuebleDeTexto(desc) : {} };
   };
+  return { titulo, organismo, prov, cod, trozos, validos, lote };
+}
+
+const numeroEntrada = (e) => numeroDe(e.match(/<id>([^<]+)/)?.[1] ?? '');
+
+/** Una entrada pasa a subasta solo si vende bienes y sigue abierta; si no, null. */
+export function analizarPlacsp(entrada, lugares, { agregada = false, ahora = Date.now() } = {}) {
+  if (!VENTA.test(entrada)) return null; // descarte rapido
+  if (texto(entrada, 'ContractFolderStatusCode') !== 'PUB') return null;
+  const plazo = dentro(entrada, 'TenderSubmissionDeadlinePeriod');
+  const f = texto(plazo, 'EndDate').match(/^(\d{4})-(\d\d)-(\d\d)/), h = texto(plazo, 'EndTime').match(/^(\d\d):(\d\d)/);
+  const fin = f ? fechaMadrid(+f[1], +f[2], +f[3], h ? +h[1] : 23, h ? +h[2] : 59) : null;
+  if (fin && Date.parse(fin) < ahora) return null;
+  const v = leerVenta(entrada, lugares);
+  if (!v) return null;
+  const { titulo, organismo, prov, validos, lote } = v;
+  // La Seguridad Social ya se lee en su propia web, con mas datos.
+  if (/^TGSS|tesorer[ií]a general de la seguridad social/i.test(organismo ?? '')) return null;
+  // Las ventas catalanas ya llegan por CIDO; no hace falta tenerlas dos veces.
+  if (agregada && PROVINCIAS_CATALUNYA.includes(prov)) return null;
   const lotes = validos.map(lote);
   for (const l of lotes) l.detalles.expediente = texto(entrada, 'ContractFolderID') || undefined;
   const enlace = entrada.match(/<link href="([^"]+)"/)?.[1].replace(/&amp;/g, '&') ?? null;
   return {
-    id_oficial: idDe(numeroDe(entrada.match(/<id>([^<]+)/)?.[1] ?? ''), agregada), fuente: 'placsp', organismo, titulo: recortar(sinBastidor(titulo), 220),
+    id_oficial: idDe(numeroEntrada(entrada), agregada), fuente: 'placsp', organismo, titulo: recortar(sinBastidor(titulo), 220),
     publicada: entrada.match(/<updated>(\d{4}-\d\d-\d\d)/)?.[1] ?? null, fin, enlace: /^https?:\/\//.test(enlace ?? '') ? enlace : null, lotes,
   };
+}
+
+const RESULTADO = { 1: 'vendida', 2: 'vendida', 8: 'vendida', 9: 'vendida', 3: 'desierta' };
+/** Precios a los que se han adjudicado los lotes de una venta ya resuelta. Nunca se guarda quien compra. */
+export function adjudicaciones(entrada, lugares, { agregada = false } = {}) {
+  if (!VENTA.test(entrada) || !['ADJ', 'RES'].includes(texto(entrada, 'ContractFolderStatusCode'))) return [];
+  const v = leerVenta(entrada, lugares);
+  if (!v) return [];
+  const numero = (x) => { const m = texto(x, 'ID'); return m || null; };
+  const salida = new Map();
+  for (const [, r] of entrada.matchAll(/<cac:TenderResult>([\s\S]*?)<\/cac:TenderResult>/g)) {
+    const estado = RESULTADO[texto(r, 'ResultCode')], n = texto(r, 'ProcurementProjectLotID') || null;
+    // Con varios lotes hay que saber de cual es cada resultado.
+    const suyo = v.trozos.length > 1 ? v.validos.find((l) => n && numero(l.x) === n) : v.validos[0];
+    if (!estado || !suyo) continue;
+    const { tipo, descripcion, cod_provincia, cod_municipio, valor_subasta, detalles } = v.lote(suyo);
+    const importe = estado === 'vendida' ? Number(texto(dentro(r, 'LegalMonetaryTotal'), 'TaxExclusiveAmount')) : null;
+    // Un importe disparatado suele ser un precio por metro o el de otro lote.
+    if (!valor_subasta || (importe != null && !(importe >= valor_subasta * 0.3 && importe <= valor_subasta * 5))) continue;
+    const id = `${idDe(numeroEntrada(entrada), agregada)}-${n ?? 1}`, ofertas = Number(texto(r, 'ReceivedTenderQuantity'));
+    salida.set(id, {
+      id, estado, tipo, descripcion: recortar(v.trozos.length > 1 && !v.titulo.includes(descripcion) ? `${descripcion}. ${v.titulo}` : descripcion, 400), organismo: v.organismo, cod_provincia, cod_municipio,
+      superficie: detalles.superficie ?? null, salida: valor_subasta, importe, ofertas: Number.isInteger(ofertas) ? ofertas : null,
+      fecha: texto(r, 'AwardDate').match(/^\d{4}-\d\d-\d\d/)?.[0] ?? entrada.match(/<updated>(\d{4}-\d\d-\d\d)/)?.[1] ?? null,
+    });
+  }
+  return [...salida.values()];
 }

@@ -1,4 +1,4 @@
-// Ventas de ayuntamientos que se anuncian en los boletines provinciales. Sin red, para poder probarlo aparte.
+// Ventas que se anuncian en los boletines provinciales y autonomicos. Sin red, para poder probarlo aparte.
 // Solo se lee el sumario: quien anuncia, el titulo y el enlace. El precio y el plazo estan en el anuncio.
 import { inmuebleDeTexto, INMUEBLE, NO_BIENES, NO_VENTA, tipoDe, VEHICULO, vehiculoDeTexto } from './analizar_placsp.mjs';
 import { frase, limpiar } from './analizar_seg_social.mjs';
@@ -36,6 +36,11 @@ export const fechaLarga = (s) => {
   const m = s?.match(/(\d{1,2}) de (\p{L}+) de (\d{4})/iu), mes = m ? MESES.indexOf(m[2].toLowerCase()) + 1 : 0;
   return mes ? `${m[3]}-${dos(mes)}-${dos(m[1])}` : null;
 };
+const deRss = (x, quien) => x.split('<item>').slice(1).map((i) => {
+  const titulo = limpiar(limpiar(i.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? '')), dia = Date.parse(i.match(/<pubDate>([^<]+)/)?.[1]);
+  // La medianoche de aqui es la vispera en hora universal.
+  return { quien: quien(i, titulo), titulo, fecha: dia ? new Date(dia + 7_200_000).toISOString().slice(0, 10) : null, url: absoluta(i.match(/<link>\s*([^<\s]+)/)?.[1] ?? '', 'https://www.boe.es') };
+});
 /** `cerrado`: su web rechaza al servidor de lecturas o tiene mal el certificado; no se lee. Cada boletin: provincia, direccion (con fecha si deja ver dias pasados) y como se lee su sumario. */
 export const BOLETINES = {
   Granada: { prov: '18', dia: conFecha('https://bop.dipgra.es'), leer: inpro('https://bop.dipgra.es') },
@@ -159,7 +164,7 @@ export const BOLETINES = {
     },
   },
   Cuenca: {
-    prov: '16', pdf: true, dia: (f) => `https://www.dipucuenca.es/boletin?p_p_id=as_asac_asset_search_AssetSearchInstancePortlet_INSTANCE_4WltI3x65yUH&p_p_lifecycle=0&p_p_state=normal&p_p_mode=view&p_r_p_endDate=${dos(f.d)}%2F${dos(f.m)}%2F${f.a}&p_r_p_startDate=${dos(f.d)}%2F${dos(f.m)}%2F${f.a}`,
+    prov: '16', cerrado: true, pdf: true, dia: (f) => `https://www.dipucuenca.es/boletin?p_p_id=as_asac_asset_search_AssetSearchInstancePortlet_INSTANCE_4WltI3x65yUH&p_p_lifecycle=0&p_p_state=normal&p_p_mode=view&p_r_p_endDate=${dos(f.d)}%2F${dos(f.m)}%2F${f.a}&p_r_p_startDate=${dos(f.d)}%2F${dos(f.m)}%2F${f.a}`,
     sumario: (h) => { const r = h.match(/href="(\/documents\/[^"]+)"[^>]*>\s*BOP firmado/)?.[1]; return r ? absoluta(r, 'https://www.dipucuenca.es') : null; },
     // El sumario va al principio: "Ayuntamiento de X.— Titulo".
     leer: (t, url) => [...t.slice(0, 12_000).matchAll(/((?:Ayuntamiento|Diputaci[oó]n|Mancomunidad|Entidad|Consorcio)[^\n]{3,90}?)\s*\.\s*[-—–]\s*((?:(?!\n\s*\n|\.\s*[-—–])[\s\S]){10,500}?)(?=\n\s*\n|\.{4}|\n\s*(?:Ayuntamiento|Diputaci|Mancomunidad|Entidad|Consorcio)|$)/g)]
@@ -234,7 +239,41 @@ export const BOLETINES = {
     prov: '38', ultimo: 'https://www.bopsantacruzdetenerife.es/bopsc2/main1.php',
     leer: (h) => porCabeceras(h, /<b><i>(?<quien>[^<]*)<\/i><\/b>/, /<br>\s*-\s(?<t>[^<]+)/, (g) => ({ titulo: limpiar(g.t), url: 'https://www.bopsantacruzdetenerife.es/' })),
   },
+  // Boletines de comunidades autonomas: `provs` en lugar de `prov`.
+  Andalucía: {
+    clave: 'AND', provs: ['04', '11', '14', '18', '21', '23', '29', '41'], paginas: ['https://www.juntadeandalucia.es/boja/distribucion/boja.xml'],
+    leer: (x) => x.split('<entry>').slice(1).flatMap((e) => {
+      const fecha = fechaLarga(e.match(/<title>([^<]*)/)?.[1]);
+      return porCabeceras(e, /<p>(?!<strong>)(?<quien>[^<]*)<\/p>/, /<li><a href="(?<u>[^"]+\.html)">(?<t>[\s\S]*?)<\/a>/, (g) => ({ fecha, titulo: limpiar(g.t), url: g.u.replace(/^http:/, 'https:') }));
+    }),
+  },
+  'Castilla y León': {
+    clave: 'CYL', provs: ['05', '09', '24', '34', '37', '40', '42', '47', '49'], dia: (f) => `https://bocyl.jcyl.es/boletin.do?fechaBoletin=${dos(f.d)}/${dos(f.m)}/${f.a}`,
+    leer: (h) => porCabeceras(h, /<h[56] class="encabezado[56]"[^>]*>(?<quien>[\s\S]*?)<\/h[56]>/, /<p>(?<t>[^<]*)<\/p>\s*<ul class="descargaBoletin">\s*<li><a href='(?<u>[^']+\.pdf)'/, (g) => ({ titulo: limpiar(g.t), url: g.u })),
+  },
+  Galicia: {
+    clave: 'GAL', provs: ['15', '27', '32', '36'], paginas: ['https://www.xunta.gal/diario-oficial-galicia/rss/Sumario_es.rss'],
+    leer: (x) => deRss(x, (i) => limpiar(i.match(/<\/br>([\s\S]*?)\]\]>/)?.[1] ?? '') || null),
+  },
+  Canarias: {
+    clave: 'CAN', provs: ['35', '38'], paginas: ['otros_anuncios', 'anuncios'].map((c) => `https://www.gobiernodecanarias.org/boc/feeds/capitulo/${c}.rss`),
+    leer: (x) => deRss(x, (i, titulo) => titulo.match(/^(.{3,150}?)\.-\s/)?.[1] ?? null),
+  },
+  Aragón: {
+    clave: 'ARA', provs: ['22', '44', '50'], dia: (f) => `https://www.boa.aragon.es/cgi-bin/EBOA/BRSCGI?CMD=VERLST&OUTPUTMODE=JSON&BASE=BOLE&DOCS=1-250&SEC=OPENDATABOAJSON&SORT=-PUBL&SEPARADOR=&PUBL=${f.a}${dos(f.m)}${dos(f.d)}`,
+    // Lo que entrega no siempre es JSON valido: se saca campo a campo.
+    leer: (t) => t.split('"NOrden"').slice(1).map((x) => ({
+      quien: limpiar(x.match(/"Emisor"\s*:\s*"([^"\n]*)/)?.[1] ?? '') || null, titulo: limpiar(x.match(/"Titulo"\s*:\s*"([^\n]*?)",?\s*\n/)?.[1] ?? ''),
+      url: absoluta(x.match(/"UrlPdf"\s*:\s*"`?([^`"´\s]+)/)?.[1] ?? '', 'https://www.boa.aragon.es/'),
+    })),
+  },
+  'País Vasco': {
+    clave: 'EUS', provs: ['01', '20', '48'], ultimo: 'https://www.euskadi.eus/bopv2/datos/Ultimo.shtml',
+    leer: (h) => porCabeceras(h, /<h5 class="BOPVSumarioOrganismo">(?<quien>[\s\S]*?)<\/h5>/, /<p class="BOPVSumarioTitulo"><a href="(?<u>[^"]+)">(?<t>[\s\S]*?)<\/a>/, (g) => ({ titulo: limpiar(g.t), url: absoluta(g.u, 'https://www.euskadi.eus/bopv2/datos/') })),
+  },
 };
+/** Provincias de las que puede hablar un boletin. */
+export const provinciasDe = (nombre) => BOLETINES[nombre].provs ?? [BOLETINES[nombre].prov];
 
 /** Fecha del boletin que se ve en la pagina; si no se ve ninguna reciente, la de hoy. */
 export function fechaDe(html, ahora = Date.now()) {
@@ -251,27 +290,52 @@ const sinAcentos = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(
 const sinPersonas = (s) => s.replace(/[\s,.;:(-]*\b(?:deudor(?:a|es)?|propiedad de|a nombre de|contra|seguid[oa] a|embargad[oa]s? a)\b[\s\S]*$/i, '').trim();
 const DE_PUEBLO = /^(?:excmo\.?\s+)?(?:ayuntamiento|ajuntament|ajuntamiento)\s+(?:de\s+la\s+|de\s+|del\s+|d['’]\s*)?/i;
 
+// En los boletines autonomicos el titulo empieza por quien firma y la fecha: lo que importa viene detras.
+const asuntoDe = (t) => t.replace(/^.*?\b(?:por (?:el|la|los|las) que(?: se)?|relativ[oa]s? al?|referid[oa]s? al?)\s+/i, '');
+const RUIDO_AUTONOMICO = /pagar[eé]s|valores|\bbonos?\b|obligaciones|deuda|energ|el[eé]ctric|autoriza|resultado|resuelv|modific|medicament|farmac|premio|ayudas|subvenci|convenio|\bcursos?\b|estatutos|\bregula|aliment|agroaliment|comercializaci/i;
+const PALABRA = String.raw`\p{Lu}[\p{L}'’-]*`;
+const LUGAR = String.raw`\s+(${PALABRA}(?:\s+(?:(?:de|del|la|las|los|el|do|da|y|e)\s+)*${PALABRA})*)`;
+/** Con varias provincias solo vale el nombre completo y en mayuscula, para no confundir palabras con pueblos. */
+function municipioNombrado(texto, municipios, provs) {
+  for (const clave of ['(?:[Aa]yuntamiento|[Cc]oncello|[Mm]unicipio|[Mm]unicipal|[Ll]ocalidad|AYUNTAMIENTO)\\s+(?:de|do|da|DE)', '\\b(?:en|sit[oa]s? en)']) {
+    for (const [, nombre] of texto.matchAll(new RegExp(clave + LUGAR, 'gu'))) {
+      for (let p = nombre.split(/\s+/); p.length; p = p.slice(0, -1)) {
+        const cod = municipioExacto(p.join(' '), municipios, provs);
+        if (cod) return cod;
+      }
+    }
+  }
+  return null;
+}
+
 /** Un anuncio del sumario pasa a subasta solo si vende un bien; si no, null. */
-export function analizarBoletin({ quien, titulo, url }, nombre, publicada, { municipios }) {
-  if (!VENTA.test(titulo) || NO_VENTA.test(titulo) || NO_BIENES.test(titulo) || RUIDO.test(titulo) || YA_LEIDOS.test(quien ?? '')) return null;
-  const { prov } = BOLETINES[nombre], texto = sinPersonas(titulo);
+export function analizarBoletin({ quien, titulo, url }, nombre, publicada, { municipios, provincias = [] }) {
+  const { prov, provs, clave } = BOLETINES[nombre];
+  const asunto = provs ? asuntoDe(titulo).replace(/\bVenta de Baños\b/gi, 'V. de Baños') : titulo;
+  if (!VENTA.test(asunto) || (NO_VENTA.test(asunto) && !(provs && /venta forzosa/i.test(asunto))) || NO_BIENES.test(asunto) || RUIDO.test(asunto) || (provs && RUIDO_AUTONOMICO.test(asunto)) || YA_LEIDOS.test(quien ?? '')) return null;
+  const texto = sinPersonas(asunto);
   if (!VENTA.test(texto)) return null;
   const lugar = quien?.replace(/\s*\([^)]*\)\s*$/, '').replace(DE_PUEBLO, '').trim();
-  const cod = (lugar ? municipioExacto(lugar, municipios, [prov]) ?? municipioExacto(quien.replace(/^ayuntamiento de\s+/i, ''), municipios, [prov]) : null)
-    ?? municipioTras(texto, /\b(?:ayuntamiento de|ajuntament de|en|de)\s+/gi, municipios, prov);
+  // "AYUNTAMIENTO DE LEDRADA (SALAMANCA)" o "en la provincia de Salamanca".
+  const entreParentesis = sinAcentos((`${quien ?? ''} ${titulo}`.match(/\(([^()]{3,30})\)/g) ?? []).join(' ')), liso = sinAcentos(titulo);
+  const dichas = provincias.filter(({ cod: c, nombre: n }) => provs?.includes(c) && n.split('/').map(sinAcentos).some((x) => entreParentesis.includes(x) || liso.includes(`provincia de ${x}`))).map(({ cod: c }) => c);
+  const donde = provs ? (dichas.length === 1 ? dichas : provs) : [prov];
+  const cod = (lugar ? municipioExacto(lugar, municipios, donde) ?? municipioExacto(quien.replace(/^ayuntamiento de\s+/i, ''), municipios, donde) : null)
+    ?? (provs ? municipioNombrado(texto, municipios, donde) : municipioTras(texto, /\b(?:ayuntamiento de|ajuntament de|en|de)\s+/gi, municipios, prov));
+  const suProvincia = cod?.slice(0, 2) ?? (donde.length === 1 ? donde[0] : null);
   const conocido = INMUEBLE.test(texto) || /\bterreos?\b|\bpredios?\b|\bvivendas?\b/i.test(texto) || VEHICULO.test(texto) || /mobiliario|maquinaria|material|muebles/i.test(texto);
   const tipo = conocido ? tipoDe(texto) : 'sin_clasificar';
   const pueblo = cod && municipios.find(([c]) => c === cod)[1].split('/')[0].replace(/^(.+), (.+)$/, (_, a, b) => b + (b.endsWith("'") ? '' : ' ') + a);
   // Solo se cambia el nombre si quien anuncia es el propio ayuntamiento.
-  const suyo = pueblo && lugar && municipioExacto(lugar, municipios, [prov]) === cod;
+  const suyo = pueblo && lugar && municipioExacto(lugar, municipios, donde) === cod;
   const bonito = frase(texto), corto = bonito.length > 220 ? `${bonito.slice(0, 219).trimEnd()}…` : bonito;
   return {
-    id_oficial: `BOP-${prov}-${publicada.slice(0, 4)}-${huella(sinAcentos(`${quien ?? ''} ${titulo}`))}`, fuente: 'boletines',
-    organismo: (suyo ? null : quien) || (pueblo ? `Ayuntamiento de ${pueblo}` : `Boletín Oficial de ${nombre}`),
+    id_oficial: `BOP-${clave ?? prov}-${publicada.slice(0, 4)}-${huella(sinAcentos(`${quien ?? ''} ${titulo}`))}`, fuente: 'boletines',
+    organismo: (suyo ? null : quien) || (pueblo && (suyo || !provs) ? `Ayuntamiento de ${pueblo}` : `Boletín Oficial de ${nombre}`),
     titulo: corto[0].toUpperCase() + corto.slice(1), publicada, enlace: url,
     lotes: [{
-      tipo, descripcion: bonito.slice(0, 1500), cod_provincia: prov, cod_municipio: cod,
-      detalles: { ...(tipo === 'vehiculo' ? vehiculoDeTexto(texto) : tipo === 'inmueble' ? inmuebleDeTexto(texto) : {}), boletin: nombre, prov_organismo: prov },
+      tipo, descripcion: bonito.slice(0, 1500), cod_provincia: suProvincia, cod_municipio: cod,
+      detalles: { ...(tipo === 'vehiculo' ? vehiculoDeTexto(texto) : tipo === 'inmueble' ? inmuebleDeTexto(texto) : {}), boletin: nombre, ...(suProvincia ? { prov_organismo: suProvincia } : {}) },
     }],
   };
 }
