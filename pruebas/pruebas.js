@@ -283,6 +283,9 @@ async function estudio() {
   igual('Riesgos ya sabidos por el anuncio', [r({ tipo: 'inmueble', detalles: { cargas: 0, parte: '1/2' } }).cargas, r({ tipo: 'inmueble', detalles: { parte: '1/2' } }).completa, r({ tipo: 'inmueble', detalles: { cargas: 0 } }, { cargas: 'mal' }).cargas, 'cesion' in r({ tipo: 'inmueble' }, {}, true)], ['bien', 'mal', 'mal', true]);
   const ics = calendario({ id: 1, titulo: 'Piso, en Lleida', fin: '2027-01-10T17:00:00Z', enlace: 'https://x.es' }, new Date('2026-12-22T00:00:00Z'));
   igual('Calendario', [ics.includes('DTEND:20270110T170000Z'), ics.includes('Piso\\, en Lleida'), ics.split('\r\n').every((x) => new TextEncoder().encode(x).length <= 75)], [true, true, true]);
+  const acto = calendario({ id: 1, titulo: 'Coche', fin: null, celebracion: '2027-03-17T09:15:00Z' });
+  igual('Calendario: el acto presencial empieza a su hora', ['DTSTART:20270317T091500Z', 'DTEND:20270317T101500Z', 'SUMMARY:Acto de subasta: Coche'].map((x) => acto.includes(x)), [true, true, true]);
+  igual('Depósito judicial: sin clasificar no se calcula', deposito(ja, { ...piso, tipo: 'sin_clasificar' }), null);
   igual('Excel: decimales con coma y sin fórmulas', tablaExcel([['=1+1', 2.5, 'a"b']]), '\uFEFF"\'=1+1";2,5;"a""b"');
 }
 
