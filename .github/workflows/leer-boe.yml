@@ -1,4 +1,4 @@
-name: Leer subastas del BOE
+name: Leer subastas
 
 on:
   schedule:
@@ -6,25 +6,34 @@ on:
   workflow_dispatch:
     inputs:
       dias:
-        description: Días hacia atrás que se leen
+        description: Días hacia atrás que se leen del BOE
         default: '7'
 
 permissions:
   contents: read
 
-concurrency: leer-boe
+concurrency: leer-subastas
 
 jobs:
   leer:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_CLAVE_SECRETA: ${{ secrets.SUPABASE_CLAVE_SECRETA }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node lectores/boe.mjs
+      # Cada fuente va aparte: si una falla, las demás se leen igual.
+      - name: BOE
+        run: node lectores/boe.mjs
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_CLAVE_SECRETA: ${{ secrets.SUPABASE_CLAVE_SECRETA }}
           DIAS: ${{ inputs.dias || '7' }}
+      - name: Seguridad Social
+        if: ${{ !cancelled() }}
+        run: node lectores/seg_social.mjs
+      - name: Ayuntamientos y organismos catalanes (CIDO)
+        if: ${{ !cancelled() }}
+        run: node lectores/cido.mjs
