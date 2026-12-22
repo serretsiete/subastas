@@ -556,7 +556,7 @@ function pintarPortales() {
     <div class="banda"><span><b>Todos los bancos a la vez.</b> ${esc(`Idealista los reúne y deja ver solo los ${que === 'viviendas' ? 'pisos y casas' : que} de bancos en ${muni ?? `la provincia de ${prov}`}, del más barato al más caro`)}.</span>
       <a class="boton" href="${esc(enIdealista(enBancos, muni, prov))}" ${fuera}>Ver ${que} de bancos</a></div>`;
   document.getElementById('webs-banco').innerHTML = `<section class="lote"><h2>La web de cada banco</h2>
-      <p class="ambito">Sus condiciones no permiten copiar aquí los anuncios. Las que pone «${esc(prov)}» se abren ya en esa provincia; en las demás tendrás que elegirla allí.</p>
+      <p class="ambito">Varias prohíben copiar sus anuncios o bloquean la lectura automática, así que aquí solo se enlazan. Las que ponen «${esc(prov)}» se abren ya en esa provincia; en las demás tendrás que elegirla allí.</p>
       <ul class="otros">${portales(enBancos, prov).map(([n, quien, url, directa]) => `<li><span><b>${n}</b>. ${esc(quien)}</span><a class="boton suave" href="${esc(url)}" ${fuera}>${directa ? `Ver ${esc(prov)}` : 'Abrir'}<span class="oculto"> en ${n}</span></a></li>`).join('')}</ul></section>`;
 }
 
