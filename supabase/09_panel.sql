@@ -1,9 +1,53 @@
--- Panel de control: pedir desde la web que se lea una fuente, o todas.
+-- Panel de control: pedir desde la web que se lea una fuente, o todas. Y portales publicos nuevos.
 -- Pegar entero en SQL Editor y pulsar Run. Solo se ejecuta una vez.
 -- El permiso de GitHub NO va aqui: se guarda cifrado en Vault con el nombre github_lecturas.
 begin;
 
 create extension if not exists http with schema extensions;
+
+alter table public.subastas drop constraint subastas_fuente_check;
+alter table public.subastas add constraint subastas_fuente_check
+  check (fuente in ('boe_api', 'boe_alertas', 'aeat', 'seg_social', 'atc', 'cido', 'placsp', 'decomisos', 'aduanas', 'patrimonio_estado', 'bizkaia', 'caceres', 'base_tarragona', 'defensa', 'manual'));
+
+create or replace function public.importar_subasta(p jsonb) returns boolean
+language plpgsql set search_path = '' as $$
+declare v public.subastas;
+begin
+  select * into v from public.subastas where id_oficial = p ->> 'id_oficial';
+  if not found then
+    perform public.guardar_subasta(p);
+    return true;
+  end if;
+  if v.editada then
+    if v.fuente = 'seg_social' and v.enlace like '%opcion=3&avanzada=0' then
+      -- Aunque la hayas corregido, el enlace general se cambia por el de la subasta.
+      update public.subastas set enlace = p ->> 'enlace' where id = v.id;
+    end if;
+  elsif v.fuente = 'boe_api' then
+    -- El BOE solo da el numero: lo completa otro organismo, o el propio BOE si sigue sin clasificar.
+    if p ->> 'fuente' <> 'boe_api' or not exists (select 1 from public.lotes where subasta_id = v.id and tipo <> 'sin_clasificar') then
+      perform public.guardar_subasta(p, v.id);
+    end if;
+  elsif v.fuente = p ->> 'fuente' and v.fuente <> 'manual' then
+    perform public.guardar_subasta(p, v.id);
+  end if;
+  return false;
+end $$;
+
+create or replace function public.retirar_ausentes(p_fuente text, p_ids text[]) returns int
+language plpgsql set search_path = '' as $$
+declare n int;
+begin
+  if p_fuente not in ('seg_social', 'cido', 'decomisos', 'aduanas', 'patrimonio_estado', 'bizkaia', 'caceres', 'base_tarragona', 'defensa') or coalesce(cardinality(p_ids), 0) = 0 then
+    raise exception 'Lista vacía o fuente sin retirada automática';
+  end if;
+  update public.subastas set estado = 'cancelada'
+   where fuente = p_fuente and estado = 'activa' and not editada
+     and (greatest(fin, celebracion) > now() or (fin is null and celebracion is null))
+     and id_oficial <> all (p_ids);
+  get diagnostics n = row_count;
+  return n;
+end $$;
 
 -- La ultima vez que se pidio cada fuente.
 create table public.peticiones (
@@ -25,7 +69,7 @@ $$;
 create function public.sincronizar(p_fuente text) returns text
 language plpgsql security definer set search_path = '' as $$
 declare
-  todas constant text[] := array['boe_api', 'seg_social', 'cido', 'placsp', 'placsp_autonomicas', 'decomisos', 'aduanas'];
+  todas constant text[] := array['boe_api', 'seg_social', 'cido', 'placsp', 'placsp_autonomicas', 'decomisos', 'aduanas', 'patrimonio_estado', 'bizkaia', 'caceres', 'base_tarragona', 'defensa'];
   v_token text;
   v_estado int;
 begin
