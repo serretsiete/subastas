@@ -2,7 +2,7 @@
 
 export const PROVINCIAS_CATALUNYA = ['08', '17', '25', '43'];
 
-const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+export const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const ALIAS = { gerona: '17', 'lérida': '25', lerida: '25', vizcaya: '48', 'guipúzcoa': '20', orense: '32', 'la coruña': '15', baleares: '07', alicante: '03', valencia: '46', 'castellón': '12', 'álava': '01' };
 
 const lista = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
@@ -17,7 +17,9 @@ export function anunciosDeSubasta(sumario) {
       for (const dep of lista(seccion.departamento)) {
         const items = [...lista(dep.item), ...lista(dep.epigrafe).flatMap((e) => lista(e.item))];
         for (const i of items) {
-          if (!/subasta/i.test(i.titulo)) continue;
+          // Guardia Civil, Policia y otros anuncian a veces la venta sin decir "subasta".
+          const vende = /enajenaci[oó]n|\bventa de\b/i.test(i.titulo) && /veh[ií]cul|motocicl|turismos\b|embarcaci|aeronave/i.test(i.titulo);
+          if (!vende && !/subasta/i.test(i.titulo)) continue;
           if (/letras del tesoro|formalizaci[oó]n de contrato|desierta|adjudicaci[oó]n de la subasta/i.test(i.titulo)) continue;
           salida.push({ id: i.identificador, titulo: i.titulo, departamento: dep.nombre });
         }

@@ -3,9 +3,10 @@
 import { fechaMadrid, interesa, PROVINCIAS_CATALUNYA } from './analizar.mjs';
 import { municipioExacto, municipioTras } from './lugares.mjs';
 
-const ENTIDADES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', euro: '€', ordm: 'º', ordf: 'ª', aacute: 'á', eacute: 'é', iacute: 'í', oacute: 'ó', uacute: 'ú', ntilde: 'ñ', uuml: 'ü', ccedil: 'ç', agrave: 'à', egrave: 'è', ograve: 'ò', middot: '·' };
-const limpiar = (s) => s.replace(/<[^>]+>/g, ' ')
+const ENTIDADES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', euro: '€', ordm: 'º', ordf: 'ª', aacute: 'á', eacute: 'é', iacute: 'í', oacute: 'ó', uacute: 'ú', ntilde: 'ñ', uuml: 'ü', ccedil: 'ç', agrave: 'à', egrave: 'è', ograve: 'ò', middot: '·', ldquo: '“', rdquo: '”', lsquo: '‘', rsquo: '’', ndash: '–', mdash: '—', laquo: '«', raquo: '»', iquest: '¿', iexcl: '¡', hellip: '…' };
+export const limpiar =(s) => s.replace(/<[^>]+>/g, ' ')
   .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n))
+  .replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
   .replace(/&([a-z]+);/gi, (t, n) => { const v = ENTIDADES[n.toLowerCase()]; return v ? (n[0] !== n[0].toLowerCase() ? v.toUpperCase() : v) : t; })
   .replace(/\s+/g, ' ').trim();
 const plano = (s) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -154,7 +155,11 @@ function inmueble(c, titulo, texto, { municipios }) {
 const numeroLote = (c) => c.lote?.match(/N[uú]mero\s+(\d+)/i)?.[1] ?? '1';
 const enComposicion = (c) => /composici/i.test(plano(c.lote));
 
-/** Un codigo que no cambia entre lecturas: la web oficial no da ninguno. */
+const WEB = 'https://w6.seg-social.es/subastas/SubaSeControladorInter';
+/** La ficha exacta. La web oficial pide haber buscado antes: de eso se ocupa web/js/oficial.js. */
+const enlaceExacto = (id) => (id ? `${WEB}?opcion=13&EMB_ID=${id}&opcion2=1&tipoOperacion=0` : `${WEB}?opcion=3&avanzada=0`);
+
+/** Un codigo propio, que ya usan las subastas guardadas. */
 function identificador(x) {
   const [d, m, a] = x.campos.fecha.split(/[\s/]/);
   const propio = enComposicion(x.campos) ? '' : x.campos.matricula || (x.campos.finca ? `F${x.campos.finca}` : '');
@@ -201,7 +206,7 @@ function subasta(id, xs, lugares) {
   const tasaciones = xs.map((y) => importe(y.campos['importe de tasacion'])).filter((n) => n != null);
   return {
     id_oficial: id, fuente: 'seg_social', organismo: 'Tesorería General de la Seguridad Social', titulo: recortar(titulo, 300),
-    celebracion: fechaMadrid(a, m, d, h, min), enlace: 'https://w6.seg-social.es/subastas/SubaSeControladorInter?opcion=3&avanzada=0',
+    celebracion: fechaMadrid(a, m, d, h, min), enlace: enlaceExacto(x.id),
     lotes: [{
       tipo: x.tipo, descripcion: texto && xs.length === 1 ? recortar(frase(texto), 1500) : null, cod_provincia: provincia, cod_municipio: cod,
       valor_subasta: importe(c['tipo de enajenacion']), tasacion: tasaciones.length ? Math.round(tasaciones.reduce((p, q) => p + q, 0) * 100) / 100 : null, detalles,

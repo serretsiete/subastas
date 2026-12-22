@@ -31,6 +31,16 @@ export async function supabase(ruta, cuerpo) {
   return texto ? JSON.parse(texto) : null;
 }
 
+/** Momento (ms) hasta el que llego la ultima lectura sin fallos de una fuente. */
+export async function ultimaLectura(fuente) {
+  const headers = { apikey: clave };
+  if (clave.startsWith('eyJ')) headers.Authorization = `Bearer ${clave}`;
+  const r = await pedir(`${url}/rest/v1/ejecuciones?select=hasta&fuente=eq.${fuente}&hasta=not.is.null&order=momento.desc&limit=1`, { headers });
+  if (!r.ok) throw new Error(`Supabase ${r.status}`);
+  const [fila] = await r.json();
+  return fila ? Date.parse(fila.hasta) : null;
+}
+
 const json = async (ruta) => JSON.parse(await readFile(new URL(ruta, import.meta.url), 'utf8'));
 export const lugares = { provincias: await json('../web/datos/provincias.json'), municipios: await json('../web/datos/municipios.json') };
 
@@ -47,9 +57,9 @@ export async function guardarTodas(fuente, subastas, errores) {
   return nuevas;
 }
 
-export async function anotar(fuente, leidas, nuevas, errores) {
+export async function anotar(fuente, leidas, nuevas, errores, hasta = null) {
   console.log(`${fuente}. Anuncios: ${leidas}. Nuevas: ${nuevas}. Errores: ${errores.length}.`);
   errores.forEach((e) => console.error(e));
-  await supabase('ejecuciones', { fuente, leidas, nuevas, errores: errores.join('\n').slice(0, 2000) || null });
+  await supabase('ejecuciones', { fuente, leidas, nuevas, errores: errores.join('\n').slice(0, 2000) || null, ...(hasta ? { hasta } : {}) });
   if (errores.length) process.exitCode = 1;
 }

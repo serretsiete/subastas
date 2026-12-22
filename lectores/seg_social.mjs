@@ -45,7 +45,7 @@ for (const b of BUSQUEDAS) {
       for (const f of lista.filas) {
         if (b.tipo === 'inmueble' && !mereceFicha(f, lugares)) continue;
         leidas++;
-        bienes.push({ ...leerFicha(await pagina(`?opcion=13&EMB_ID=${f.id}&opcion2=1&tipoOperacion=0`)), tipo: b.tipo, subtipo: b.subtipo });
+        bienes.push({ ...leerFicha(await pagina(`?opcion=13&EMB_ID=${f.id}&opcion2=1&tipoOperacion=0`)), id: f.id, tipo: b.tipo, subtipo: b.subtipo });
       }
     }
   } catch (e) {

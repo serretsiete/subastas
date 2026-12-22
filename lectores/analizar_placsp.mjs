@@ -1,0 +1,111 @@
+// Ventas de vehiculos de ayuntamientos, diputaciones y ministerios, a partir de los
+// datos abiertos de la Plataforma de Contratacion. Sin red, para poder probarlo aparte.
+import { fechaMadrid, PROVINCIAS_CATALUNYA } from './analizar.mjs';
+import { anioMatricula, limpiar, marcaModelo } from './analizar_seg_social.mjs';
+import { municipioExacto } from './lugares.mjs';
+
+export const VEHICULO = /veh[ií]cul|\bvehicles?\b|\bturismos\b|motocicl|ciclomotor|\bmotos?\b|furgon|\bcami[oó]n(?:es)?\b|\btractor(?:es|a|as)?\b|autob[uú]s|autocar|ambulancia|embarcaci|\bbarcos?\b|\bbuques?\b|remolque|todoterreno/i;
+const VENTA = /enajenaci|subasta|alienaci|subhasta|\bventa\b|\bvenda\b|alleamento|\bpoxa\b/i;
+const VENTA_AL_INICIO = /^\W*(?:\S+\s+){0,3}?(?:enajenaci|subasta p[uú]blica|subasta de|venta de|alienaci|subhasta)/i;
+const NO_VENTA = /adquisici|arrend|alquil|concesi[oó]n|licencia|aprovechamiento|recarga/i;
+const NO_CONTRATO = /suministr|\bservicios? de|\bobras?\b|\bseguros?\b|renting|mantenimiento/i;
+
+// Codigo de zona europeo (NUTS) a provincia.
+const ZONAS = Object.fromEntries('111:15 112:27 113:32 114:36 120:33 12:33 130:39 13:39 211:01 212:20 213:48 220:31 22:31 230:26 23:26 241:22 242:44 243:50 300:28 30:28 411:05 412:09 413:24 414:34 415:37 416:40 417:42 418:47 419:49 421:02 422:13 423:16 424:19 425:45 431:06 432:10 511:08 512:17 513:25 514:43 521:03 522:12 523:46 531:07 532:07 533:07 53:07 611:04 612:11 613:14 614:18 615:21 616:23 617:29 618:41 620:30 62:30 630:51 63:51 640:52 64:52 703:38 704:35 705:35 706:38 707:38 708:35 709:38'.split(' ').map((x) => x.split(':')));
+
+const dentro = (x, etiqueta) => x.match(new RegExp(`<[\\w-]+:${etiqueta}(?:\\s[^>]*)?>([\\s\\S]*?)</[\\w-]+:${etiqueta}>`))?.[1] ?? '';
+const texto = (x, etiqueta) => limpiar(dentro(x, etiqueta));
+const recortar = (s, n) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
+const sinBastidor = (s) => s.replace(/,?\s*(?:y\s+)?(?:con\s+)?(?:el\s+)?(?:n(?:[uú]mero|[º°.]+)\s*)?(?:de\s+)?(?:bastidor|chasis)\s*(?:n[º°.]*)?\s*:?\s*[A-Z0-9*-]{6,}/gi, '').trim();
+
+const MARCAS = 'Alfa Romeo|Audi|BMW|Chevrolet|Chrysler|Citro[eë]n|Cupra|Dacia|DAF|Derbi|Ducati|Fiat|Ford|Honda|Hyundai|Isuzu|Iveco|Jaguar|Jeep|Kawasaki|Kia|KTM|Kymco|Land Rover|Lexus|MAN|Mazda|Mercedes(?:[- ]Benz)?|Mini|Mitsubishi|Nissan|Opel|Pegaso|Peugeot|Piaggio|Porsche|Renault|Scania|Seat|Skoda|SsangYong|Subaru|Suzuki|SYM|Toyota|Vespa|Volkswagen|VW|Volvo|Yamaha';
+
+/** Marca, modelo, matricula, año y kilometros que se puedan leer en una frase. */
+export function vehiculoDeTexto(t) {
+  const d = {};
+  const m = t.match(new RegExp(`(?<![\\p{L}\\d])(${MARCAS})(?![\\p{L}\\d])[\\s,:-]*(?:modelo\\s*:?\\s*)?([^,;()\\n]*)`, 'iu'));
+  if (m) {
+    const resto = m[2].split(/\s+(?:con\b|matr|n[º°ú]|de\b|del\b|y\b|\d{4}\s?-?[A-Z]{3}\b|[A-Z]{1,2}\s?-?\d{4})|\s[–-]\s|\.\s|\.$/i)[0].trim().split(/\s+/).slice(0, 3).join(' ');
+    const { marca, modelo } = marcaModelo(m[1], resto);
+    if (marca) d.marca = marca;
+    if (modelo) d.modelo = modelo;
+  }
+  const placas = [...t.matchAll(/\b(\d{4})\s?-?\s?([B-DF-HJ-NP-TV-Z]{3})\b|\b([A-Z]{1,2})[\s-]{1,3}(\d{4})[\s-]{1,3}([A-Z]{1,2})\b/g)];
+  if (placas.length === 1) {
+    const [, n, l, a, b, c] = placas[0];
+    d.matricula = n ? n + l : `${a}-${b}-${c}`;
+    const anio = anioMatricula(n ? n + l : '');
+    if (anio) { d.anio = anio; d.anio_estimado = true; }
+  }
+  const km = t.match(/(\d{1,3}(?:\.\d{3})+|\d{4,6})\s*(?:km|kil[oó]metros)\b/i);
+  if (km) d.kilometros = Number(km[1].replace(/\./g, ''));
+  return d;
+}
+
+const numeroDe = (id) => id.match(/(\d+)\s*$/)?.[1] ?? null;
+
+/** Lo que trae un archivo: { entradas, anuladas, siguiente, nueva, vieja }. */
+export function leerArchivo(xml) {
+  if (!/<feed[\s>]/.test(xml)) throw new Error('el archivo no tiene el formato esperado');
+  const entradas = [];
+  for (let i = xml.indexOf('<entry>'); i >= 0; i = xml.indexOf('<entry>', i + 7)) {
+    const f = xml.indexOf('</entry>', i);
+    if (f < 0) break;
+    entradas.push(xml.slice(i, f));
+  }
+  const fechas = entradas.map((e) => Date.parse(e.match(/<updated>([^<]+)/)?.[1])).filter(Number.isFinite);
+  const cabecera = xml.slice(0, xml.indexOf('<entry>') + 1 || undefined);
+  const siguiente = cabecera.match(/<link href="([^"]+)" rel="next"/)?.[1].replace(/&amp;/g, '&') ?? null;
+  return {
+    entradas, siguiente,
+    anuladas: [...xml.matchAll(/<at:deleted-entry ref="([^"]+)"/g)].map((m) => numeroDe(m[1])).filter(Boolean),
+    nueva: fechas.length ? Math.max(...fechas) : null, vieja: fechas.length ? Math.min(...fechas) : null,
+  };
+}
+
+export const idDe = (numero, agregada) => `PLACSP-${agregada ? 'A' : ''}${numero}`;
+
+/** Una entrada pasa a subasta solo si vende vehiculos y sigue abierta; si no, null. */
+export function analizarPlacsp(entrada, { provincias, municipios }, { agregada = false, ahora = Date.now() } = {}) {
+  if (!VEHICULO.test(entrada) || !VENTA.test(entrada)) return null; // descarte rapido
+  if (texto(entrada, 'ContractFolderStatusCode') !== 'PUB') return null;
+  const titulo = limpiar(entrada.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? '');
+  const trozos = [...entrada.matchAll(/<cac:ProcurementProjectLot>([\s\S]*?)<\/cac:ProcurementProjectLot>/g)].map((m) => m[1]);
+  const proyecto = dentro(entrada.replace(/<cac:ProcurementProjectLot>[\s\S]*?<\/cac:ProcurementProjectLot>/g, ''), 'ProcurementProject');
+  const patrimonial = ['50', '7'].includes(texto(proyecto, 'TypeCode'));
+  if (!VENTA.test(titulo) || NO_VENTA.test(titulo)) return null;
+  if (!patrimonial && (!VENTA_AL_INICIO.test(titulo) || NO_CONTRATO.test(titulo))) return null;
+
+  const plazo = dentro(entrada, 'TenderSubmissionDeadlinePeriod');
+  const f = texto(plazo, 'EndDate').match(/^(\d{4})-(\d\d)-(\d\d)/), h = texto(plazo, 'EndTime').match(/^(\d\d):(\d\d)/);
+  const fin = f ? fechaMadrid(+f[1], +f[2], +f[3], h ? +h[1] : 23, h ? +h[2] : 59) : null;
+  if (fin && Date.parse(fin) < ahora) return null;
+
+  const todosSonVehiculos = VEHICULO.test(titulo);
+  const nombres = trozos.map((x) => texto(x, 'Name'));
+  const validos = trozos.map((x, i) => ({ x, nombre: nombres[i] })).filter((l) => todosSonVehiculos || VEHICULO.test(l.nombre));
+  if (!validos.length && !todosSonVehiculos) return null;
+
+  const quien = dentro(entrada, 'LocatedContractingParty');
+  const organismo = texto(dentro(quien, 'PartyName'), 'Name') || null;
+  const cp = texto(quien, 'PostalZone').match(/^\d{5}$/)?.[0];
+  const zona = texto(dentro(proyecto, 'RealizedLocation'), 'CountrySubentityCode').replace(/^ES/, '');
+  const prov = ZONAS[zona] ?? (provincias.some((p) => p.cod === cp?.slice(0, 2)) ? cp.slice(0, 2) : null);
+  // Las ventas catalanas ya llegan por CIDO; no hace falta tenerlas dos veces.
+  if (agregada && PROVINCIAS_CATALUNYA.includes(prov)) return null;
+  const pueblo = texto(quien, 'CityName') || organismo?.match(/ayuntamiento de (.+)$/i)?.[1];
+  const cod = prov && pueblo ? municipioExacto(pueblo, municipios, [prov]) : null;
+
+  const importe = (x) => { const n = Number(texto(x, 'TaxExclusiveAmount') || texto(x, 'TotalAmount')); return n > 0 ? n : null; };
+  const lote = (x, nombre) => {
+    const desc = sinBastidor(nombre);
+    return { tipo: 'vehiculo', descripcion: recortar(desc, 1500), cod_provincia: prov, cod_municipio: cod, valor_subasta: importe(dentro(x, 'BudgetAmount')), detalles: vehiculoDeTexto(desc) };
+  };
+  const lotes = validos.length ? validos.map((l) => lote(l.x, l.nombre || titulo)) : [lote(proyecto, titulo)];
+  for (const l of lotes) l.detalles.expediente = texto(entrada, 'ContractFolderID') || undefined;
+  const enlace = entrada.match(/<link href="([^"]+)"/)?.[1].replace(/&amp;/g, '&') ?? null;
+  return {
+    id_oficial: idDe(numeroDe(entrada.match(/<id>([^<]+)/)?.[1] ?? ''), agregada), fuente: 'placsp', organismo, titulo: recortar(sinBastidor(titulo), 220),
+    publicada: entrada.match(/<updated>(\d{4}-\d\d-\d\d)/)?.[1] ?? null, fin, enlace: /^https?:\/\//.test(enlace ?? '') ? enlace : null, lotes,
+  };
+}
