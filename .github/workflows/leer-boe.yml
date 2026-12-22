@@ -12,7 +12,7 @@ on:
         description: Fuente que se lee
         type: choice
         default: todas
-        options: [todas, boe_api, seg_social, cido, decomisos, aduanas, patrimonio_estado, base_tarragona, defensa, placsp, placsp_autonomicas]
+        options: [todas, boe_api, seg_social, cido, decomisos, aduanas, patrimonio_estado, base_tarragona, defensa, placsp, placsp_autonomicas, boletines]
       desde_cero:
         description: Releer también el mes anterior de la Plataforma de Contratación
         type: boolean
@@ -57,5 +57,10 @@ jobs:
       - name: Ayuntamientos y organismos de toda España (datos abiertos de contratación)
         if: ${{ !cancelled() && contains(fromJSON('["todas","placsp","placsp_autonomicas"]'), env.FUENTE) }}
         run: node lectores/placsp.mjs
+        env:
+          DESDE_CERO: ${{ inputs.desde_cero || 'false' }}
+      - name: Boletines provinciales
+        if: ${{ !cancelled() && contains(fromJSON('["todas","boletines"]'), env.FUENTE) }}
+        run: node lectores/boletines.mjs
         env:
           DESDE_CERO: ${{ inputs.desde_cero || 'false' }}
