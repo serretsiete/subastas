@@ -198,6 +198,7 @@ export function adjudicaciones(entrada, lugares, { agregada = false } = {}) {
       id, estado, tipo, descripcion: recortar(v.trozos.length > 1 && !v.titulo.includes(descripcion) ? `${descripcion}. ${v.titulo}` : descripcion, 400), organismo: v.organismo, cod_provincia, cod_municipio,
       superficie: detalles.superficie ?? null, salida: valor_subasta, importe, ofertas: Number.isInteger(ofertas) ? ofertas : null,
       fecha: texto(r, 'AwardDate').match(/^\d{4}-\d\d-\d\d/)?.[0] ?? entrada.match(/<updated>(\d{4}-\d\d-\d\d)/)?.[1] ?? null,
+      version: entrada.match(/<updated>([^<]+)/)?.[1] ?? null, // para que un archivo viejo no pise uno nuevo
     });
   }
   return [...salida.values()];

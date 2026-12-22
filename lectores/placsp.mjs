@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { idDe, leerArchivo, mesesPorLeer, reunir } from './analizar_placsp.mjs';
-import { anotar, esperar, lugares, pedida, supabase, ultimaLectura } from './comun.mjs';
+import { anotar, consultar, esperar, lugares, pedida, supabase, ultimaLectura } from './comun.mjs';
 
 const BASE = 'https://contrataciondelsectorpublico.gob.es/sindicacion/';
 const FUENTES = [
@@ -53,18 +53,22 @@ async function guardarAdjudicadas(r) {
   console.log(`Precios de adjudicación: ${xs.length}.`);
 }
 
-/** Una sola vez: precios de adjudicacion de los doce meses anteriores, del mas antiguo al mas
-    reciente. Si un mes falla se sigue con los demas, y se para antes de que GitHub corte a las dos horas. */
+/** Precios de adjudicacion de los doce meses anteriores, del mas reciente al mas antiguo. Cada mes leido se
+    apunta: si un mes falla o se acaba el tiempo, la siguiente vez se sigue por los que faltan. */
 async function historia() {
-  const d = new Date(), tope = Date.now() + 75 * 60_000, sinLeer = [];
-  for (let i = 12; i >= 1; i--) {
+  const d = new Date(), tope = Date.now() + 75 * 60_000, sinLeer = []; // GitHub corta a las dos horas
+  const hechos = new Set(process.env.DESDE_CERO === 'true' ? [] : (await consultar('meses_leidos?select=fuente,mes')).map((x) => `${x.fuente} ${x.mes}`));
+  for (let i = 1; i <= 12; i++) {
     const mes = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - i, 1)).toISOString().slice(0, 7).replace('-', '');
     for (const { nombre, ruta, agregada } of FUENTES) {
+      if (hechos.has(`${nombre} ${mes}`)) continue;
       if (Date.now() > tope) { sinLeer.push(`${nombre} ${mes}: sin tiempo`); continue; }
       try {
-        const r = reunir(lugares, { agregada });
-        console.log(`${nombre} ${mes}: ${await sumarMes(ruta, mes, r) ? 'leído' : 'no existe'}`);
+        const r = reunir(lugares, { agregada }), existe = await sumarMes(ruta, mes, r);
+        console.log(`${nombre} ${mes}: ${existe ? 'leído' : 'no existe'}`);
+        if (!existe) continue;
         await guardarAdjudicadas(r);
+        await supabase('rpc/apuntar_mes', { p_fuente: nombre, p_mes: mes });
       } catch (e) { sinLeer.push(`${nombre} ${mes}: ${e.message}`); }
     }
   }

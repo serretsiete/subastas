@@ -111,7 +111,7 @@ function referencia(texto) {
 function parte(t) {
   const m = t.match(/\b(\d{1,2})\s*\/\s*(\d{1,3})\b(?=[^.]{0,30}(?:indivis|pleno|plena|nuda|p\.i|propiedad))/) ?? t.match(/(?:propiedad|dominio)\s+(\d{1,2})\s*\/\s*(\d{1,3})\b/);
   if (m && +m[1] < +m[2]) return `${m[1]}/${m[2]}`;
-  const pct = t.match(/\b(\d{1,2}(?:,\d+)?)\s*%(?=[^.]{0,30}(?:indivis|pleno|plena|nuda|propiedad))/);
+  const pct = t.match(/(?<![\d.,])(\d{1,2}(?:,\d+)?)\s*%(?=[^.]{0,30}(?:indivis|pleno|plena|nuda|propiedad))/);
   if (pct) return pct[1] === '50' ? '1/2' : pct[1] === '25' ? '1/4' : `${pct[1]} %`;
   return /mitad indivis/.test(t) ? '1/2' : /cuarta parte indivis/.test(t) ? '1/4' : /tercera parte indivis/.test(t) ? '1/3' : null;
 }

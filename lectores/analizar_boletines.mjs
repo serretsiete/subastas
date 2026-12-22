@@ -110,7 +110,7 @@ export const BOLETINES = {
   },
   // Cantabria: la web del boletin no contesta al servidor de lecturas; el Gobierno publica los ultimos anuncios tambien en la suya.
   Cantabria: {
-    prov: '39', paginas: ['https://www.cantabria.es/web/boc'],
+    prov: '39', soloUltimos: true, paginas: ['https://www.cantabria.es/web/boc'],
     leer: (h) => h.split('class="anuncio-boc"').slice(1).map((x) => {
       const f = x.match(/fecha-completa">\s*(\d\d)\/(\d\d)\/(\d{4})/);
       return {

@@ -68,7 +68,7 @@ const fechaPublicada = (t) => fechaLarga(t.match(/BOLET[IÍ]N N[ºo°]\s*\d+\s*-
 
 // Cada boletin es un servidor distinto: se leen a la vez, y cada uno despacio.
 await Promise.all(Object.entries(BOLETINES).filter(([, b]) => !b.cerrado).map(async ([nombre, b]) => {
-  let suyas = 0, ventas = 0, muestra = '';
+  let suyas = 0, ventas = 0, muestra = '', primera = null;
   try {
     for await (const { t, fecha, url } of sumarios(b)) {
       const anuncios = b.leer(t, url);
@@ -77,6 +77,7 @@ await Promise.all(Object.entries(BOLETINES).filter(([, b]) => !b.cerrado).map(as
       const iguales = new Map();
       for (const x of anuncios) {
         const suya = x.fecha ?? fecha;
+        if (suya && (!primera || suya < primera)) primera = suya;
         if (!suya || Date.parse(suya) < inicio - (dias + 1) * DIA) continue;
         const s = analizarBoletin(x, nombre, suya, lugares);
         // Un pueblo puede anunciar dos ventas el mismo día con idéntico título.
@@ -87,6 +88,8 @@ await Promise.all(Object.entries(BOLETINES).filter(([, b]) => !b.cerrado).map(as
     }
     if (!suyas && muestra) console.log(`--- ${nombre}\n${muestra}\n---`);
     if (!suyas) throw new Error('el sumario no tiene el formato esperado');
+    // Su pagina solo trae los ultimos anuncios: si no llega hasta la lectura anterior, hay dias sin ver.
+    if (b.soloUltimos && ultima && primera > new Date(ultima).toISOString().slice(0, 10)) errores.push(`${nombre}: faltan días, su página solo llega hasta el ${primera}`);
   } catch (e) { errores.push(`${nombre}: ${e.message}${e.cause ? ` (${e.cause.code ?? e.cause.message})` : ''}`); }
   leidas += suyas;
   console.log(`${nombre}: ${suyas} anuncios, ${ventas} ventas.`);

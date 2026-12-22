@@ -34,16 +34,20 @@ export async function supabase(ruta, cuerpo) {
   return texto ? JSON.parse(texto) : null;
 }
 
-/** Momento (ms) hasta el que llego la ultima lectura sin fallos de una fuente. */
-export async function ultimaLectura(fuente) {
+/** Lee filas de una tabla. */
+export async function consultar(ruta) {
   const headers = { apikey: clave };
   if (clave.startsWith('eyJ')) headers.Authorization = `Bearer ${clave}`;
-  const r = await pedir(`${url}/rest/v1/ejecuciones?select=hasta&fuente=eq.${fuente}&hasta=not.is.null&order=momento.desc&limit=1`, { headers });
+  const r = await pedir(`${url}/rest/v1/${ruta}`, { headers });
   if (!r.ok) throw new Error(`Supabase ${r.status}`);
-  const [fila] = await r.json();
-  return fila ? Date.parse(fila.hasta) : null;
+  return r.json();
 }
 
+/** Momento (ms) hasta el que llego la ultima lectura sin fallos de una fuente. */
+export async function ultimaLectura(fuente) {
+  const [fila] = await consultar(`ejecuciones?select=hasta&fuente=eq.${fuente}&hasta=not.is.null&order=momento.desc&limit=1`);
+  return fila ? Date.parse(fila.hasta) : null;
+}
 const json = async (ruta) => JSON.parse(await readFile(new URL(ruta, import.meta.url), 'utf8'));
 export const lugares = { provincias: await json('../web/datos/provincias.json'), municipios: await json('../web/datos/municipios.json') };
 

@@ -88,7 +88,7 @@ export function leerFichaBizkaia(html, { id, titulo }, { provincias, municipios 
   const sub = tipo === 'inmueble' && CLASES_BIZKAIA.find(([, r]) => r.test(clase))?.[0];
   if (sub) detalles.subtipo = sub;
   if (cod && antes.length > 1) detalles.direccion = antes.slice(0, -1).join(', ');
-  const parte = parteDe(titulo.match(/(\d{1,2}(?:,\d+)?)\s*%/)?.[1]);
+  const parte = parteDe(titulo.match(/(?<![\d.,])(\d{1,2}(?:,\d+)?)\s*%/)?.[1]);
   if (parte) detalles.parte = parte;
   if (/^sin cargas/i.test(c['cargas preferentes'] ?? '')) detalles.cargas = 0;
   const subasta = /^subasta/i.test(c['modalidad de venta']);
