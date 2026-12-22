@@ -1,6 +1,6 @@
 # Web personal de subastas: estructura del proyecto
 
-Fecha: 22/12/2026. Estado: web publicada, con tres fuentes automáticas (BOE, Seguridad Social y CIDO). Los pasos de puesta en marcha están en [GUIA.md](GUIA.md).
+Fecha: 22/12/2026. Estado: web publicada, con seis fuentes automáticas (BOE, Seguridad Social, CIDO, Plataforma de Contratación, decomisos y Aduanas). Los pasos de puesta en marcha están en [GUIA.md](GUIA.md).
 
 ## 1. Qué va a mostrar
 
@@ -24,11 +24,14 @@ No hay que visitar 8.132 webs de ayuntamientos. Muchos organismos publican en po
 |---|---|---|---|---|
 | 1 | Portal de Subastas del BOE | Judiciales, notariales, AEAT y otras administraciones. Es la fuente principal | Alertas oficiales por correo | Su `robots.txt` prohíbe los robots en todo el portal |
 | 1 | API de datos abiertos del BOE | Anuncios de Seguridad Social y otros organismos | API oficial, a diario | Funciona. En la semana del 14 al 21 de diciembre había anuncios de este tipo |
-| 2 | AEAT, "otras subastas" | Aduanas y vehículos fuera del portal del BOE | Lectura de su web | `robots.txt` no bloquea esa sección |
+| 2 | AEAT, "otras subastas" | Aduanas: vehículos y mercancía intervenida | Lectura de su web, dos veces al día | Conectada. Las fotos y los lotes están en PDF y se enlazan |
 | 2 | Seguridad Social | Inmuebles y vehículos embargados | Lectura de su web, dos veces al día | Conectada. Se guardan vehículos de toda España y el resto solo de Cataluña, sin nombres de deudores |
 | 3 | Agència Tributària de Catalunya | Bienes embargados por la Generalitat | Alta manual, o permiso | `robots.txt` bloquea los robots genéricos |
 | 2 | CIDO, de la Diputació de Barcelona | Subastas y ventas de ayuntamientos y organismos catalanes | Datos abiertos (CC BY), dos veces al día | Conectada |
-| 4 | Webs de ayuntamientos grandes y Parque Móvil del Estado | Vehículos de depósito municipal y oficiales | Un lector por web | Pendiente |
+| 2 | Plataforma de Contratación del Sector Público | Ventas de vehículos de ayuntamientos, diputaciones y ministerios de toda España, lote a lote | Archivos de datos abiertos de Hacienda, dos veces al día. Nunca se recorren sus páginas: su `robots.txt` lo prohíbe | Conectada. La primera lectura mira 40 días atrás |
+| 2 | Plan Nacional sobre Drogas | Vehículos y barcos decomisados por Policía, Guardia Civil y Aduanas | Lectura de su web, dos veces al día | Conectada. Solo da lugar, fechas y enlace a la subasta |
+| - | Escrapalia e IAG Auction | Donde se puja por decomisos, por el Ayuntamiento de Madrid y por otros | Solo enlace en **Vehículos** | Sus condiciones prohíben reproducir anuncios y fotos |
+| 4 | Ayuntamientos que solo publican en su propia web | Vehículos de depósito municipal | Un lector por web | Pendiente. No existe un registro único que los reúna |
 
 Los anuncios de la AEAT en el BOE solo traen el identificador y el enlace: ni bien, ni precio, ni fechas. Entran en la sección **Por clasificar** para completarlos o descartarlos.
 
@@ -160,6 +163,9 @@ Las contraseñas las introduces siempre tú; no me las pases por el chat.
 
 ## Fuentes consultadas
 
+- [Hacienda, datos abiertos de la Plataforma de Contratación](https://www.hacienda.gob.es/es-ES/GobiernoAbierto/Datos%20Abiertos/Paginas/licitaciones_plataforma_contratacion.aspx)
+- [Plan Nacional sobre Drogas, subastas](https://pnsd.sanidad.gob.es/delegacionGobiernoPNSD/fondoBienesDecomisados/proximas/home.htm)
+- [Agencia Tributaria, otras subastas](https://sede.agenciatributaria.gob.es/Sede/deudas-apremios-embargos-subastas/otras-subastas.html)
 - [INE, relación de municipios 2026](https://www.ine.es/daco/daco42/codmun/diccionario26.xlsx)
 - [Portal de Subastas, robots.txt](https://subastas.boe.es/robots.txt)
 - [BOE, condiciones de reutilización](https://www.boe.es/informacion/aviso_legal/index.php): permite reutilizar citando la fuente. No menciona el portal de subastas.

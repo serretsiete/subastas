@@ -10,7 +10,7 @@ No hace falta instalar nada. Los nombres de los menús pueden variar un poco si 
 4. En **Authentication > Sign In / Providers**, desactiva el registro de usuarios nuevos.
 5. En **Authentication > Users > Add user**, crea tu usuario con correo y contraseña, y márcalo como confirmado.
 6. Pon tu correo en [03_dar_acceso.sql](supabase/03_dar_acceso.sql) y ejecútalo. Debe devolver una fila.
-7. Ejecuta también [04_fotos.sql](supabase/04_fotos.sql) , [05_mas_fuentes.sql](supabase/05_mas_fuentes.sql) y [06_mercado.sql](supabase/06_mercado.sql).
+7. Ejecuta también [04_fotos.sql](supabase/04_fotos.sql), [05_mas_fuentes.sql](supabase/05_mas_fuentes.sql), [06_mercado.sql](supabase/06_mercado.sql) y [07_vehiculos_espana.sql](supabase/07_vehiculos_espana.sql).
 
 ## 2. Conectar la web
 
@@ -28,7 +28,7 @@ La clave **secreta** (`secret` o `service_role`) no va nunca en ese archivo ni e
 4. En **Settings > Pages > Source**, elige **GitHub Actions**.
 5. En **Actions**, ejecuta a mano **Publicar la web** y después **Leer subastas**. En la primera lectura pon 30 días.
 
-A partir de ahí se leen dos veces al día el BOE, la Seguridad Social y CIDO (ayuntamientos y organismos catalanes). Lo que corrijas a mano no se sobrescribe.
+A partir de ahí se leen dos veces al día el BOE, la Seguridad Social, CIDO (ayuntamientos y organismos catalanes), las ventas de vehículos de la Plataforma de Contratación (toda España), los decomisos y Aduanas. Lo que corrijas a mano no se sobrescribe.
 
 ## 4. Alertas del Portal de Subastas
 
@@ -50,7 +50,7 @@ Clic derecho en `probar.ps1` > **Ejecutar con PowerShell**, y abre http://localh
 ## Fotos
 
 - **Inmuebles**: con la referencia catastral puesta en la ficha, la web busca sola la foto de fachada del Catastro y la vista aérea del IGN.
-- **Todo lo demás**: abre la ficha y pulsa «Añadir fotos», o copia una imagen y pégala con Ctrl+V. Hasta 8 por subasta. Se borran con ella.
+- **Todo lo demás**: abre la ficha y pulsa «Añadir fotos», o copia una imagen y pégala con Ctrl+V. Hasta 8 por subasta. Se borran con ella. La tuya sale siempre la primera. Las fotos oficiales no se copian solas: la Seguridad Social no publica y los demás portales no permiten copiarlas de forma automática.
 - La tabla de fotos y los ajustes se crean con `supabase/04_fotos.sql`.
 
 ### Activar Google Street View (opcional)
