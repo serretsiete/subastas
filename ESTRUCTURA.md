@@ -1,6 +1,6 @@
 # Web personal de subastas: estructura del proyecto
 
-Fecha: 22/12/2026. Estado: base construida y probada en local, sin publicar. Los pasos de puesta en marcha están en [GUIA.md](GUIA.md).
+Fecha: 22/12/2026. Estado: web publicada, con tres fuentes automáticas (BOE, Seguridad Social y CIDO). Los pasos de puesta en marcha están en [GUIA.md](GUIA.md).
 
 ## 1. Qué va a mostrar
 
@@ -25,9 +25,9 @@ No hay que visitar 8.132 webs de ayuntamientos. Muchos organismos publican en po
 | 1 | Portal de Subastas del BOE | Judiciales, notariales, AEAT y otras administraciones. Es la fuente principal | Alertas oficiales por correo | Su `robots.txt` prohíbe los robots en todo el portal |
 | 1 | API de datos abiertos del BOE | Anuncios de Seguridad Social y otros organismos | API oficial, a diario | Funciona. En la semana del 14 al 21 de diciembre había anuncios de este tipo |
 | 2 | AEAT, "otras subastas" | Aduanas y vehículos fuera del portal del BOE | Lectura de su web | `robots.txt` no bloquea esa sección |
-| 2 | Seguridad Social | Inmuebles y vehículos embargados | Lectura de su web | `robots.txt` no la bloquea |
+| 2 | Seguridad Social | Inmuebles y vehículos embargados | Lectura de su web, dos veces al día | Conectada. Se guardan vehículos de toda España y el resto solo de Cataluña, sin nombres de deudores |
 | 3 | Agència Tributària de Catalunya | Bienes embargados por la Generalitat | Alta manual, o permiso | `robots.txt` bloquea los robots genéricos |
-| 3 | DOGC y boletines de las 4 provincias catalanas | Anuncios de ayuntamientos y diputaciones | Por comprobar uno a uno | Pendiente |
+| 2 | CIDO, de la Diputació de Barcelona | Subastas y ventas de ayuntamientos y organismos catalanes | Datos abiertos (CC BY), dos veces al día | Conectada |
 | 4 | Webs de ayuntamientos grandes y Parque Móvil del Estado | Vehículos de depósito municipal y oficiales | Un lector por web | Pendiente |
 
 Los anuncios de la AEAT en el BOE solo traen el identificador y el enlace: ni bien, ni precio, ni fechas. Entran en la sección **Por clasificar** para completarlos o descartarlos.

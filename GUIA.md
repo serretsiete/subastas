@@ -10,6 +10,7 @@ No hace falta instalar nada. Los nombres de los menús pueden variar un poco si 
 4. En **Authentication > Sign In / Providers**, desactiva el registro de usuarios nuevos.
 5. En **Authentication > Users > Add user**, crea tu usuario con correo y contraseña, y márcalo como confirmado.
 6. Pon tu correo en [03_dar_acceso.sql](supabase/03_dar_acceso.sql) y ejecútalo. Debe devolver una fila.
+7. Ejecuta también [04_fotos.sql](supabase/04_fotos.sql) , [05_mas_fuentes.sql](supabase/05_mas_fuentes.sql) y [06_mercado.sql](supabase/06_mercado.sql).
 
 ## 2. Conectar la web
 
@@ -20,14 +21,14 @@ La clave **secreta** (`secret` o `service_role`) no va nunca en ese archivo ni e
 ## 3. GitHub
 
 1. Crea un repositorio **público** con la rama `main`.
-2. Sube el contenido de esta carpeta, incluida `.github`. No subas `.claude` ni `datos/fuente-ine`.
+2. Sube el contenido de esta carpeta, incluida `.github`. No subas `.claude`, `datos/fuente-ine` ni `datos/fuente-tgss` (tiene nombres de personas).
 3. En **Settings > Secrets and variables > Actions**, crea dos secretos:
    - `SUPABASE_URL`: la URL del proyecto.
    - `SUPABASE_CLAVE_SECRETA`: la clave secreta.
 4. En **Settings > Pages > Source**, elige **GitHub Actions**.
-5. En **Actions**, ejecuta a mano **Publicar la web** y después **Leer subastas del BOE**. En la primera lectura pon 30 días.
+5. En **Actions**, ejecuta a mano **Publicar la web** y después **Leer subastas**. En la primera lectura pon 30 días.
 
-A partir de ahí se lee el BOE dos veces al día.
+A partir de ahí se leen dos veces al día el BOE, la Seguridad Social y CIDO (ayuntamientos y organismos catalanes). Lo que corrijas a mano no se sobrescribe.
 
 ## 4. Alertas del Portal de Subastas
 
@@ -63,3 +64,9 @@ Google exige una cuenta de facturación con tarjeta. Las primeras 10.000 fotos d
 5. En tu web, abre «Fuentes», pega la clave y pulsa «Comprobar y guardar».
 
 Desde ese momento se muestra primero la foto con fecha más reciente. En cada ficha puedes elegir otra con «Usar como portada». Las condiciones de Google en Europa no dejan juntar sus fotos con mapas, así que esos inmuebles no muestran la vista aérea.
+
+## Precio de mercado
+
+- **Viviendas**: superficie por el precio medio de los anuncios del municipio. Los precios están en `web/datos/mercado.json` y salen del informe mensual de Idealista (el actual es de noviembre de 2026). No se actualizan solos.
+- **Coches y furgonetas**: `web/datos/hacienda.json` resume la tabla de Hacienda de 2026 (Orden HAC/1501/2025). Es un mínimo, no el precio de mercado. Sale una nueva cada enero.
+- **Todo**: la ficha abre los anuncios parecidos ya filtrados y guarda el precio que apuntes.
