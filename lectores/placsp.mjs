@@ -22,7 +22,7 @@ async function bajar(url, carpeta) {
   const zip = join(carpeta, 'mes.zip');
   for (let i = 1; ; i++) {
     try {
-      const r = await fetch(url, { signal: AbortSignal.timeout(12 * 60_000) });
+      const r = await fetch(url, { signal: AbortSignal.timeout(20 * 60_000) });
       if (r.status === 404) return false;
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       await pipeline(Readable.fromWeb(r.body), createWriteStream(zip));

@@ -23,9 +23,11 @@ const MARCAS = 'Alfa Romeo|Audi|BMW|Chevrolet|Chrysler|Citro[eë]n|Cupra|Dacia|D
 /** Marca, modelo, matricula, año y kilometros que se puedan leer en una frase. */
 export function vehiculoDeTexto(t) {
   const d = {};
+  // Hay quien escribe "NissanTerrano" o "Toyota_LandCruiser".
+  t = t.replace(/_/g, ' ').replace(/(\p{Ll}{3})(\p{Lu}\p{Ll})/gu, '$1 $2');
   const m = t.match(new RegExp(`(?<![\\p{L}\\d])(${MARCAS})(?![\\p{L}\\d])[\\s,:-]*(?:modelo\\s*:?\\s*)?([^,;()\\n]*)`, 'iu'));
   if (m) {
-    const resto = m[2].split(/\s+(?:con\b|matr|n[º°ú]|de\b|del\b|y\b|\d{4}\s?-?[A-Z]{3}\b|[A-Z]{1,2}\s?-?\d{4})|\s[–-]\s|\.\s|\.$/i)[0].trim().split(/\s+/).slice(0, 3).join(' ');
+    const resto = ` ${m[2]}`.split(/\s+(?:con\b|matr|n[º°ú]|de\b|del\b|y\b|\d{4}\s?-?[A-Z]{3}\b|[A-Z]{1,2}\s?-?\d{4})|\s[–-]\s|\.\s|\.$/i)[0].trim().split(/\s+/).slice(0, 3).join(' ');
     const { marca, modelo } = marcaModelo(m[1], resto);
     if (marca) d.marca = marca;
     if (modelo) d.modelo = modelo;
@@ -124,8 +126,10 @@ export function analizarPlacsp(entrada, { provincias, municipios }, { agregada =
 
   const importe = (x) => { const n = Number(texto(x, 'TaxExclusiveAmount') || texto(x, 'TotalAmount')); return n > 0 ? n : null; };
   const lote = (x, nombre) => {
-    const desc = sinBastidor(nombre);
-    return { tipo: 'vehiculo', descripcion: recortar(desc, 1500), cod_provincia: prov, cod_municipio: cod, valor_subasta: importe(dentro(x, 'BudgetAmount')), detalles: vehiculoDeTexto(desc) };
+    const desc = sinBastidor(nombre.replace(/^L\d+\s*-\s*/, ''));
+    // Con un solo lote, el importe a veces solo esta en el conjunto.
+    const valor = importe(dentro(x, 'BudgetAmount')) ?? (trozos.length < 2 ? importe(dentro(proyecto, 'BudgetAmount')) : null);
+    return { tipo: 'vehiculo', descripcion: recortar(desc, 1500), cod_provincia: prov, cod_municipio: cod, valor_subasta: valor,detalles: vehiculoDeTexto(desc) };
   };
   const lotes = validos.length ? validos.map((l) => lote(l.x, l.nombre || titulo)) : [lote(proyecto, titulo)];
   for (const l of lotes) l.detalles.expediente = texto(entrada, 'ContractFolderID') || undefined;
