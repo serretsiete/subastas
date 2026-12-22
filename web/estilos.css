@@ -235,3 +235,11 @@ footer p { margin: 0; }
 .resumen .dinero dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 .resumen .dinero > div:nth-child(-n+2) dd { font-size: 1.5rem; }
 .resumen .dinero p { grid-column: 1 / -1; margin: .1rem 0 0; font-size: .92rem; color: var(--suave); }
+
+/* Precio de mercado */
+.cuerpo .mercado { margin-bottom: .3rem; }
+.mercado .bien { color: #0b6b2e; }
+.resumen .botonera > .mercado-ver { grid-column: 1 / -1; background: var(--marca); color: var(--tinta); border-color: var(--marca); }
+#mercado { scroll-margin-top: 5rem; }
+#mercado .precio { font-size: 2rem; }
+.portales { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
