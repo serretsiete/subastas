@@ -81,7 +81,9 @@ async function todaEspana() {
   igual('Ayuntamiento: sin lotes, el anuncio entero', leer({ titulo: 'Enajenación de 43 vehículos abandonados' }).lotes.map((l) => l.valor_subasta), [7850]);
   igual('No son ventas de bienes, o ya no están abiertas', [
     { titulo: 'Suministro de un vehículo para la policía', tipo: 1 }, { titulo: 'Servicio de subasta de vehículos abandonados', tipo: 2 }, { titulo: 'Concesión demanial para recarga de vehículos y venta de energía' },
-    { titulo: 'Enajenación de aprovechamiento de madera' }, { titulo: 'Subasta de la caza en la finca municipal' }, { titulo: 'Subasta de una finca', tipo: 1 }, { titulo: 'Subasta de un vehículo', estado: 'RES' }, { titulo: 'Subasta de un vehículo', fin: '2026-12-01' }].map((x) => leer(x)), Array(8).fill(null));
+    { titulo: 'Enajenación de aprovechamiento de madera' }, { titulo: 'Subasta de la caza en la finca municipal' }, { titulo: 'Subasta de una finca', tipo: 1 }, { titulo: 'Subasta de un vehículo', estado: 'RES' }, { titulo: 'Subasta de un vehículo', fin: '2026-12-01' },
+    { titulo: 'Servicio de venta de entradas', tipo: 8 }].map((x) => leer(x)), Array(9).fill(null));
+  igual('Ayuntamiento: ventas con contrato privado', leer({ titulo: 'Enajenación de bien patrimonial', tipo: 8 }).lotes.map((l) => l.tipo), ['inmueble']);
   const clase = (titulo) => { const [l] = leer({ titulo }).lotes; return [l.tipo, l.detalles.superficie ?? null]; };
   igual('Ayuntamiento: inmuebles y otros bienes', ['Enajenación de una parcela de 1.250,50 m2', 'Subasta de vivienda con garaje para vehículos', 'Venta de maquinaria en desuso'].map(clase), [['inmueble', 1250.5], ['inmueble', null], ['pertenencia', null]]);
   igual('Autonómicas: las catalanas ya llegan por CIDO', [leer({ titulo: 'Subhasta de vehicles', zona: 'ES511' }, { agregada: true }), leer({ titulo: 'Subasta de vehículos', zona: 'ES618' }, { agregada: true }).id_oficial], [null, 'PLACSP-A1']);
