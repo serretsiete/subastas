@@ -13,8 +13,8 @@ import { anotar, esperar, lugares, supabase, ultimaLectura } from './comun.mjs';
 
 const BASE = 'https://contrataciondelsectorpublico.gob.es/sindicacion/';
 const FUENTES = [
-  { nombre: 'placsp', ruta: 'sindicacion_643/licitacionesPerfilesContratanteCompleto3_', agregada: false },
   { nombre: 'placsp_autonomicas', ruta: 'sindicacion_1044/PlataformasAgregadasSinMenores_', agregada: true },
+  { nombre: 'placsp', ruta: 'sindicacion_643/licitacionesPerfilesContratanteCompleto3_', agregada: false },
 ];
 
 /** Baja un paquete mensual y lo descomprime. Falso si ese mes aun no existe. */
@@ -29,8 +29,9 @@ async function bajar(url, carpeta) {
       execFileSync('unzip', ['-q', '-o', '-j', zip, '-d', carpeta]);
       return true;
     } catch (e) {
-      if (i === 3) throw e;
-      await esperar(5000 * i);
+      console.log(`Intento ${i} fallido: ${e.message}`);
+      if (i === 2) throw e;
+      await esperar(10_000);
     }
   }
 }
@@ -40,7 +41,9 @@ async function leer({ nombre, ruta, agregada }) {
   let nuevas = 0, hasta = null;
   try {
     let algo = false;
-    for (const mes of mesesPorLeer(await ultimaLectura(nombre))) {
+    // Primero el mes actual: si el anterior falla, lo reciente ya esta leido.
+    for (const mes of mesesPorLeer(await ultimaLectura(nombre)).reverse()) {
+      console.log(`${new Date().toISOString().slice(11, 19)} ${nombre} ${mes}`);
       const carpeta = await mkdtemp(join(tmpdir(), 'subastas-'));
       try {
         if (!(await bajar(`${BASE}${ruta}${mes}.zip`, carpeta))) continue;
