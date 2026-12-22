@@ -62,6 +62,11 @@ export function deposito(s, l) {
   if (l.valor_subasta == null) return null;
   const tipo = Number(l.valor_subasta);
   if (s.fuente === 'seg_social') return { valor: centimos(tipo * 0.25), calculado: true, nota: `Es el 25 % del tipo de subasta, con cheque conformado y sobre cerrado antes del acto. Si lo pones en el mismo acto es el 30 %: ${centimos(tipo * 0.3).toLocaleString('es-ES', { useGrouping: 'always' })} €.` };
+  // Judiciales: articulos 647 y 669 de la Ley de Enjuiciamiento Civil, desde el 3 de abril de 2025.
+  if (/^SUB-JA/.test(s.id_oficial)) {
+    const pct = l.tipo === 'inmueble' ? 20 : 10;
+    return { valor: centimos(Math.max(1000, tipo * pct / 100)), calculado: true, nota: `Calculado: el ${pct} % del valor de subasta, con un mínimo de 1.000 €. El juzgado puede cambiarlo y los procedimientos antiguos pedían el 5 %. Confírmalo en el anuncio.` };
+  }
   if (delPortal(s)) return { valor: centimos(tipo * 0.05), calculado: true, nota: 'Calculado con el 5 % habitual en el Portal de Subastas. Confírmalo en el anuncio.' };
   return null;
 }

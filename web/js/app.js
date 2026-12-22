@@ -1,10 +1,11 @@
-import { datos, MODO_PRUEBA } from './datos.js?v=8';
-import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir } from './imagenes.js?v=8';
-import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, problemasDeFuentes, salida, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=8';
-import { CLASES_BANCO, PROVINCIAS_BANCO, deBanco, enIdealista, portalDe, portales } from './bancos.js?v=8';
-import { enCanarias, pintarMapa } from './mapa.js?v=8';
-import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=8';
-import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=8';
+import { datos, MODO_PRUEBA } from './datos.js?v=9';
+import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir } from './imagenes.js?v=9';
+import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, problemasDeFuentes, salida, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=9';
+import { CLASES_BANCO, PROVINCIAS_BANCO, deBanco, enIdealista, portalDe, portales } from './bancos.js?v=9';
+import { FASES, FASES_BANCO, calendario, coste, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=9';
+import { enCanarias, pintarMapa } from './mapa.js?v=9';
+import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=9';
+import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=9';
 
 const DIA = 86_400_000;
 const MAX_FOTOS = 8;
@@ -37,6 +38,16 @@ const filtros = {}; // por seccion
 const mostradas = {}; // cuantas tarjetas se ensenan en cada seccion
 const enMapa = {}; // secciones que se estan viendo en el mapa
 const enBancos = { clase: 'vivienda', prov: ORIGEN.cod.slice(0, 2), muni: '', max: '', m2: '' }; // lo que se busca en Bancos
+const enFavoritas = { fase: 'todas', tabla: false };
+/** Desde cuando es "nueva" una subasta: la visita anterior, no una recarga de hace un rato. */
+const visita = (() => {
+  try {
+    const v = JSON.parse(localStorage.getItem('visita') ?? '{}'), ahora = Date.now();
+    const r = ahora - (v.ahora ?? 0) > 3 * 3_600_000 ? { antes: v.ahora ?? null, ahora } : v;
+    localStorage.setItem('visita', JSON.stringify(r));
+    return r.antes;
+  } catch { return null; }
+})();
 const pueblos = { q: '', prov: '', con: '', tope: 60 }; // filtros de la lista de ayuntamientos
 let claveMapas = '';
 let panelAbierto = matchMedia('(min-width: 961px)').matches;
@@ -276,7 +287,7 @@ function tarjeta(s, tipo) {
   const lugar = sinTipo ? s.organismo : [nombreLugar(l), lejos(l)].filter(Boolean).join(', ');
   return `<li class="tarjeta">
     <a href="#/subasta/${s.id}">
-      <span class="foto">${portada(s, l)}${p.clase === 'urgente' ? `<span class="urge">${p.resta[0].toUpperCase()}${esc(p.resta.slice(1))}</span>` : ''}</span>
+      <span class="foto">${portada(s, l)}${p.clase === 'urgente' ? `<span class="urge">${p.resta[0].toUpperCase()}${esc(p.resta.slice(1))}</span>` : visita && !banco && new Date(s.creada) > visita ? '<span class="urge nueva">Nueva</span>' : ''}</span>
       <span class="cuerpo">
         <span class="precio">${banco ? (valor == null ? '<small>Precio sin apuntar</small>' : `<small>Precio</small> ${eur(valor)}`) : sal ? `<small>Puja desde</small> ${eur(sal.valor)}` : valor != null ? `<small>Valor</small> ${eur(valor)}` : '<small>Precio de salida sin publicar</small>'}</span>
         ${banco ? `<span class="dinero"><span>Banco: ${esc(s.organismo)}</span></span>` : `<span class="dinero"><b>Depósito: ${dep ? eur(dep.valor) : SIN}</b>${sal && valor != null && Number(valor) !== sal.valor ? `<span>Valor: ${eur(valor)}</span>` : ''}${!sal && valor != null ? '<span>Puja mínima: sin publicar</span>' : ''}</span>`}
@@ -287,6 +298,7 @@ function tarjeta(s, tipo) {
         ${no.length && !banco ? `<span class="claves falta">Sin publicar: ${no.join(', ')}</span>` : ''}
         ${parte ? `<span class="parte">${esc(parte)}</span>` : ''}
         <span class="cuando ${p.clase}">${banco ? `Guardado el ${diaCorto(s.creada)}` : esc([p.fecha, p.clase === 'urgente' ? '' : p.resta].filter(Boolean).join(', '))}</span>
+        ${nombreFase(s) ? `<span class="parte fase-de">${nombreFase(s)}</span>` : ''}
         ${maximo ? `<span class="claves">Tu máximo: ${eur(maximo)}${sal && Number(maximo) < sal.valor ? ', no llega a' + (banco ? 'l precio' : ' la salida') : ''}</span>` : ''}
         ${borrar != null ? `<span class="claves">Se borra ${borrar ? `en ${plural(borrar, 'día', 'días')}` : 'esta noche'}</span>` : ''}
       </span>
@@ -492,7 +504,8 @@ function pintarResultados(clave) {
   document.getElementById('resultados').innerHTML = `
     <div class="cuenta"><span role="status">${plural(r.length, 'resultado', 'resultados')}</span>
       ${puestos.map(([k, t]) => `<button type="button" class="ficha-filtro" data-accion="quitar-filtro" data-seccion="${clave}" data-campo="${k}" aria-label="Quitar filtro ${esc(t)}">${esc(t)} ×</button>`).join('')}
-      ${puestos.length ? `<button type="button" class="enlace" data-accion="limpiar" data-seccion="${clave}">Quitar todos</button>` : ''}</div>
+      ${puestos.length ? `<button type="button" class="enlace" data-accion="limpiar" data-seccion="${clave}">Quitar todos</button>` : ''}
+      ${r.length && tipo !== 'sin_clasificar' ? `<button type="button" class="enlace a-excel" data-accion="excel" data-seccion="${clave}">Descargar para Excel</button>` : ''}</div>
     ${incompletas ? `<p class="ambito">${plural(incompletas, 'no publica', 'no publican')} algún dato de los que filtras. Se muestran igual para que no se te escapen.</p>` : ''}
     ${enMapa[clave] ? '<div id="mapa" class="lienzo"></div><p class="ambito" id="nota-mapa"></p><div id="del-lugar"></div>' : tipo === 'sin_clasificar' ? pendientesHtml(r.slice(0, tope)) : rejilla(r.slice(0, tope), tipo, puestos.length ? 'Ninguna subasta cumple estos filtros. Prueba a quitar alguno.' : 'Todavía no hay subastas en esta sección. Aparecerán al clasificarlas o añadirlas.')}
     ${r.length > tope && !enMapa[clave] ? `<div class="mas"><button type="button" class="boton suave" data-accion="mas" data-seccion="${clave}">Ver más (${r.length - tope})</button></div>` : ''}`;
@@ -650,9 +663,109 @@ function pendientesHtml(lista) {
 }
 
 function favoritas() {
-  const r = subastas.filter((s) => s.seguimiento?.favorita).sort(porDistancia());
-  marco('favoritas', `<h1>Favoritas</h1><p class="ambito">${r.length ? plural(r.length, 'subasta guardada', 'subastas guardadas') : ''}</p>${rejilla(r, null, 'Pulsa el corazón de una subasta para guardarla aquí.')}`);
+  const todas = subastas.filter((s) => s.seguimiento?.favorita).sort(porDistancia());
+  const cuantas = (k) => todas.filter((s) => faseDe(s) === k).length;
+  if (enFavoritas.fase !== 'todas' && !cuantas(enFavoritas.fase)) enFavoritas.fase = 'todas';
+  const r = todas.filter((s) => enFavoritas.fase === 'todas' || faseDe(s) === enFavoritas.fase);
+  const chip = (k, t, c) => `<label><input type="radio" name="fase" value="${k}" ${enFavoritas.fase === k ? 'checked' : ''}><span>${t} <small>${c}</small></span></label>`;
+  marco('favoritas', `<h1>Favoritas</h1>
+    ${todas.length ? `<form class="catalogo" data-form="favoritas"><fieldset class="clases"><legend class="oculto">Fase</legend>${chip('todas', 'Todas', todas.length)}${cuantas('') ? chip('', 'Sin estudiar', cuantas('')) : ''}${Object.entries(FASES).filter(([k]) => cuantas(k)).map(([k, t]) => chip(k, t, cuantas(k))).join('')}</fieldset></form>
+    <div class="botonera"><button type="button" class="boton suave" data-accion="comparar">${enFavoritas.tabla ? 'Ver fotos' : 'Comparar en una tabla'}</button><button type="button" class="boton suave" data-accion="excel" data-seccion="favoritas">Descargar para Excel</button></div>` : ''}
+    ${enFavoritas.tabla && r.length ? comparativa(r) : rejilla(r, null, 'Pulsa el corazón de una subasta para guardarla aquí.')}`);
 }
+
+/** Lo que se compara de cada subasta, en la tabla y en Excel. */
+function resumenDe(s) {
+  const l = [...s.lotes].sort(porPrecio(s))[0], banco = deBanco(s), sal = salida(s, l), m = mercadoRapido(s, l), p = datosPlan(s, l);
+  const mirados = riesgos(l, s.seguimiento?.plan?.riesgos, banco);
+  return { l, precio: banco ? l.valor_subasta : sal?.valor ?? null, deposito: banco ? null : deposito(s, l)?.valor ?? null, valor: l.valor_subasta, mercado: m?.valor ?? null, rebaja: rebaja(s, l, m?.valor), calculada: s.lotes.length > 1 ? null : pujaMaxima(p, l.tipo === 'inmueble'),
+    maximo: s.seguimiento?.puja_maxima ?? null, km: distancia(l)?.km ?? null, hechos: mirados.filter((x) => x.estado).length, problemas: mirados.filter((x) => x.estado === 'mal').length, total: mirados.length };
+}
+
+function comparativa(lista) {
+  const x = lista.map((s) => ({ s, ...resumenDe(s) })), nada = '<span class="num">Sin dato</span>';
+  const linea = (t, celda) => `<tr><th scope="row">${t}</th>${x.map((c) => `<td>${celda(c) ?? nada}</td>`).join('')}</tr>`;
+  return `<div class="tabla comparativa" tabindex="0" role="region" aria-label="Comparación de favoritas"><table>
+    <thead><tr><td></td>${x.map(({ s }) => `<th scope="col"><a href="#/subasta/${s.id}">${esc(s.titulo)}</a></th>`).join('')}</tr></thead><tbody>
+    ${linea('Precio o salida', (c) => eur(c.precio))}${linea('Depósito', (c) => eur(c.deposito))}${linea('Mercado', (c) => eur(c.mercado))}
+    ${linea('Frente al mercado', (c) => textoRebaja(c.rebaja) || null)}${linea('Puja máxima calculada', (c) => eur(c.calculada))}${linea('Tu máximo', (c) => eur(c.maximo))}
+    ${linea('Superficie, año o km', (c) => clavesDe(c.l).map(esc).join(', ') || null)}${linea('Lugar', (c) => esc([nombreLugar(c.l), lejos(c.l)].filter(Boolean).join(', ')))}
+    ${linea('Revisado', (c) => `${c.hechos} de ${c.total}${c.problemas ? `, <b class="aviso-mal">${plural(c.problemas, 'problema', 'problemas')}</b>` : ''}`)}
+    ${linea('Fase', ({ s }) => nombreFase(s) || 'Sin estudiar')}${linea('Termina', ({ s }) => (deBanco(s) ? 'Precio fijo' : esc(plazo(s).fecha)))}</tbody></table></div>`;
+}
+
+function bajar(nombre, tipo, contenido) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([contenido], { type: tipo }));
+  a.download = nombre;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// ---------------------------------------------------------------- Estudio: numeros, riesgos y fase
+const faseDe = (s) => s.seguimiento?.plan?.fase ?? '';
+const nombreFase = (s) => (deBanco(s) ? FASES_BANCO : FASES)[faseDe(s)] ?? '';
+/** Lo apuntado en la calculadora, y lo que ya se sabe del anuncio donde no se ha escrito nada. */
+const datosPlan = (s, l) => {
+  const p = s.seguimiento?.plan ?? {};
+  return { ...p, venta: s.seguimiento?.precio_mercado ?? mercadoRapido(s, l)?.valor ?? '', cargas: p.cargas ?? l.detalles?.cargas ?? '', margen: p.margen ?? 15 };
+};
+
+async function guardarPlan(id, cambios, otros = {}) {
+  const s = buscarSubasta(id), plan = { ...s.seguimiento?.plan, ...cambios };
+  await datos.seguir(Number(id), { plan, ...otros });
+  s.seguimiento = { ...s.seguimiento, plan, ...otros };
+}
+
+/** El valor de mercado que has puesto tu. Si es el estimado por la web, null: asi se sigue actualizando. */
+function ventaPropia(f) {
+  const venta = Number(f.elements.venta.value), s = buscarSubasta(f.dataset.id), e = mercadoRapido(s, s.lotes[0]);
+  return venta > 0 && (e?.mio || venta !== e?.valor) ? venta : null;
+}
+
+/** Solo lo escrito a mano; el valor de mercado se guarda aparte. */
+function planDelFormulario() {
+  const { venta, prueba, ...v } = Object.fromEntries(new FormData(document.querySelector('[data-form="calculo"]')));
+  return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x === '' ? undefined : Number(x)]));
+}
+
+function calculadora(s, l) {
+  const p = datosPlan(s, l), banco = deBanco(s), inmueble = l.tipo === 'inmueble';
+  const campo = (n, t, extra = '') => `<label>${t}<input type="number" name="${n}" min="0" step="any" inputmode="decimal" value="${esc(p[n])}" ${extra}></label>`;
+  return `<section class="lote" id="calculadora"><h2>¿Hasta cuánto puedo ${banco ? 'ofrecer' : 'pujar'}?</h2>
+    <form data-form="calculo" data-id="${s.id}" class="calculo"><div class="campos">
+      ${campo('venta', 'Lo que vale en el mercado (€)')}${campo('margen', 'Margen que quiero (%)')}
+      ${campo('cargas', 'Cargas que asumo (€)', 'placeholder="Sin publicar"')}${campo('reforma', inmueble ? 'Reforma (€)' : 'Reparaciones (€)')}
+      ${inmueble ? campo('desocupar', 'Desocuparlo (€)') + campo('vr', 'Valor de referencia (€)') : ''}${campo('otros', inmueble ? 'Notaría, registro y otros (€)' : 'Grúa, trámites y otros (€)')}
+      ${campo('itp', 'Impuesto (%)', `placeholder="${inmueble ? 'General: 10' : 'General: 5'}"`)}${campo('prueba', banco ? 'Probar con esta oferta (€)' : 'Probar con esta puja (€)')}
+    </div><div id="cuentas" aria-live="polite"></div></form></section>`;
+}
+
+function pintarCuentas() {
+  const f = document.querySelector('[data-form="calculo"]');
+  if (!f) return;
+  const s = buscarSubasta(f.dataset.id), l = s.lotes[0], banco = deBanco(s), inmueble = l.tipo === 'inmueble', p = Object.fromEntries(new FormData(f));
+  const max = pujaMaxima(p, inmueble), sal = banco ? Number(l.valor_subasta) || null : salida(s, l)?.valor, prueba = Number(p.prueba) || (max && sal ? sal : max), c = coste(prueba, p, inmueble), gana = Number(p.venta) - c.total;
+  const nombres = { precio: banco ? 'Oferta' : 'Puja', impuesto: 'Impuesto', cargas: 'Cargas', reforma: inmueble ? 'Reforma' : 'Reparaciones', desocupar: 'Desocupar', otros: 'Otros gastos' };
+  const tramos = banco ? null : tramosJudiciales(s, l), entero = (x) => eur(Math.round(x));
+  const avisos = [parteDe(l) && `${esc(parteDe(l))}: arriba pon lo que vale esa parte, no la propiedad entera.`, p.cargas === '' && inmueble && 'No se sabe si tiene cargas. Si las hay, tu máximo baja.'].filter(Boolean);
+  document.getElementById('cuentas').innerHTML = `${avisos.map((t) => `<p><b class="aviso-mal">${t}</b></p>`).join('')}${max == null ? '<p class="ambito">Pon cuánto vale en el mercado y verás hasta dónde puedes llegar.</p>' : `
+    <p class="precio"><small>${banco ? 'Oferta máxima' : 'Puja máxima'}</small> ${eur(max)}</p>
+    ${max === 0 ? '<p><b class="aviso-mal">Con estos gastos no salen las cuentas a ningún precio.</b></p>' : sal && sal > max ? `<p><b class="aviso-mal">${banco ? 'Pide' : 'Sale por'} ${eur(sal)}, por encima de tu máximo.</b></p>` : ''}
+    ${max != null ? `<dl class="cuentas">${Object.entries(c.partes).filter(([, v]) => v).map(([k, v]) => `<div><dt>${nombres[k]}</dt><dd>${entero(v)}</dd></div>`).join('')}
+      <div class="suma"><dt>Coste total</dt><dd>${entero(c.total)}</dd></div><div class="suma"><dt>${gana >= 0 ? 'Te queda' : 'Pierdes'}</dt><dd class="${gana >= 0 ? 'bien' : 'aviso-mal'}">${entero(Math.abs(gana))} (${Math.round(Math.abs(gana) / c.total * 100)} %)</dd></div></dl>` : ''}`}
+    <div class="botonera"><button class="boton">Guardar cálculo</button>${max ? `<button type="button" class="boton suave" data-accion="usar-maximo" data-id="${s.id}" data-valor="${max}">Poner como mi máximo</button>` : ''}</div>
+    ${tramos ? `<h3>Qué pasa según lo que ofrezcas</h3><dl class="tramos">${tramos.map(([pct, v, t]) => `<div><dt>Desde ${entero(v)} <small>${pct} %</small></dt><dd>${t}</dd></div>`).join('')}</dl><p class="ambito">Artículo 670 de la Ley de Enjuiciamiento Civil. En los procedimientos anteriores al 3 de abril de 2025 pueden valer otras reglas.</p>` : ''}
+    <p class="ambito">${inmueble ? 'Impuesto general de Cataluña: 10 % hasta 600.000 €, y más a partir de ahí. Se paga sobre el valor de referencia del Catastro si es mayor que tu precio. Con 35 años o menos, familia numerosa u otros casos puede ser del 5 %. La obra nueva paga IVA en su lugar.' : 'Impuesto del 5 % en Cataluña. Si vende una empresa puede llevar IVA en su lugar: míralo en las condiciones.'} No cuenta impuestos ni gastos de una venta posterior.</p>`;
+}
+
+function revision(s, l) {
+  const xs = riesgos(l, s.seguimiento?.plan?.riesgos, deBanco(s));
+  return `<section class="lote" id="revision"><div class="fila-boton"><h2>Antes de ${deBanco(s) ? 'comprar' : 'pujar'}</h2><span class="num" id="revisado">${textoRevision(xs)}</span></div>
+    <form data-form="riesgos" data-id="${s.id}"><ul class="riesgos">${xs.map((x) => `<li><div><b>${x.titulo}</b><span>${x.nota}${x.segunAnuncio ? ' <i>Marcado según el anuncio.</i>' : ''}</span></div>
+      <fieldset class="clases"><legend class="oculto">${x.titulo}</legend>${[['', 'Sin mirar'], ['bien', 'Bien'], ['mal', 'Problema']].map(([v, t]) => `<label><input type="radio" name="${x.k}" value="${v}" ${x.estado === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</fieldset></li>`).join('')}</ul></form></section>`;
+}
+const textoRevision = (xs) => { const mal = xs.filter((x) => x.estado === 'mal').length; return `${xs.filter((x) => x.estado).length} de ${xs.length} mirados${mal ? `, <b class="aviso-mal">${plural(mal, 'problema', 'problemas')}</b>` : ''}`; };
 
 // ---------------------------------------------------------------- Ficha
 const fila = (k, v) => (v == null || v === '' ? '' : `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`);
@@ -780,11 +893,13 @@ function ficha(id) {
         ${parte ? `<p class="parte">${esc(parte)}, no la propiedad completa</p>` : ''}
         ${banco ? '' : `<p class="plazo-grande ${p.clase}"><b>${esc(p.fecha)}</b>${p.resta ? `${p.resta[0].toUpperCase()}${esc(p.resta.slice(1))}` : ''}</p>`}
         ${b != null ? `<p class="nota-borrado">Se borra ${b === 0 ? 'esta noche' : `en ${plural(b, 'día', 'días')}`}, con sus fotos y notas.</p>` : ''}
+        <label class="fase">Fase<select data-fase="${s.id}">${opcion('', 'Sin estudiar', faseDe(s))}${opciones(banco ? FASES_BANCO : FASES, faseDe(s))}</select></label>
         <div class="botonera">
           ${enlace ? `<a class="boton" href="${enlace}" target="_blank" rel="noopener noreferrer" ${necesitaPasos(s.enlace) ? `data-accion="oficial" data-id="${s.id}"` : ''}>${banco ? 'Ver el anuncio' : 'Ir a esta subasta'}</a>` : ''}
           ${lotes.some((l) => l.tipo !== 'sin_clasificar') ? `<button class="boton mercado-ver" data-accion="mercado" data-id="${s.id}">Ver precio de mercado</button>` : ''}
           <button class="boton suave" data-accion="favorita" data-id="${s.id}" aria-pressed="${!!g.favorita}">${CORAZON}<span>${g.favorita ? 'Guardada' : 'Guardar'}</span></button>
           <a class="boton suave" href="#/editar/${s.id}">Corregir</a>
+          ${limite(s) > Date.now() && !terminada(s) ? `<button class="enlace" data-accion="calendario" data-id="${s.id}">Añadir al calendario</button>` : ''}
           <button class="enlace" data-accion="descartar" data-id="${s.id}">Descartar</button>
         </div>
         ${s.fuente === 'seg_social' && uno.detalles?.expediente ? `<p class="ambito">La web de la Seguridad Social tarda unos segundos en abrirla. Expediente ${esc(uno.detalles.expediente)}, lote ${esc(uno.detalles.lote_oficial)}.</p>` : ''}
@@ -792,6 +907,8 @@ function ficha(id) {
       </aside>
     </div>
     <section class="lote" id="mercado" aria-live="polite" hidden></section>
+    ${solo && uno.tipo !== 'sin_clasificar' ? calculadora(s, uno) : ''}
+    ${uno.tipo !== 'sin_clasificar' ? revision(s, uno) : ''}
     ${lotes.map((l) => {
       const d = l.detalles ?? {}, ref = refCatastral(l);
       const sal = salida(s, l), dep = deposito(s, l), dist = distancia(l);
@@ -819,6 +936,7 @@ function ficha(id) {
       </form></section>
     <p class="legal">${banco ? 'Antes de ofertar, pregunta si está ocupado, si se vende la propiedad completa y qué gastos y deudas asumes. «Cesión de remate» significa que todavía viene de una subasta y no se puede visitar ni hipotecar como un piso normal.' : 'Datos orientativos. Antes de pujar, comprueba siempre las cargas, las condiciones y los importes en el anuncio oficial.'}</p>`);
   prepararGaleria(id);
+  pintarCuentas();
 }
 
 // Fecha y hora de un <input> interpretada siempre como hora de Madrid.
@@ -1072,12 +1190,24 @@ const acciones = {
     b.closest('fieldset').remove();
     document.querySelectorAll('#lotes legend').forEach((l, i) => (l.textContent = `Lote ${i + 1}`));
   },
-  exportar() {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(subastas.map((s) => ({ ...s, fotos: fotosDe(s.id).map((f) => f.datos) })), null, 2)], { type: 'application/json' }));
-    a.download = `subastas-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  exportar() { bajar(`subastas-${new Date().toISOString().slice(0, 10)}.json`, 'application/json', JSON.stringify(subastas.map((s) => ({ ...s, fotos: fotosDe(s.id).map((f) => f.datos) })), null, 2)); },
+  comparar() { enFavoritas.tabla = !enFavoritas.tabla; pintarSinSaltar(); },
+  excel(b) {
+    const k = b.dataset.seccion, lista = k === 'favoritas' ? subastas.filter((s) => s.seguimiento?.favorita) : filtrar(SECCIONES[k].tipo, filtros[k]);
+    const num = (v) => (v == null ? '' : Number(v)), dia = (v) => (v ? aCampo(v).replace('T', ' ') : '');
+    bajar(`${k}-${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv', tablaExcel([['Título', 'Lugar', 'Km', 'Organismo', 'Precio o salida', 'Valor de subasta', 'Depósito', 'Mercado', 'Mi máximo', 'Fase', 'Termina', 'Enlace'],
+      ...lista.map((s) => { const r = resumenDe(s); return [s.titulo, nombreLugar(r.l), num(r.km), s.organismo, num(r.precio), num(r.valor), num(r.deposito), num(r.mercado), num(r.maximo), nombreFase(s), dia(s.fin ?? s.celebracion), s.enlace]; })]));
+  },
+  calendario(b) {
+    const s = buscarSubasta(b.dataset.id);
+    bajar('subasta.ics', 'text/calendar', calendario({ id: s.id, titulo: s.titulo, fin: s.fin ?? s.celebracion, enlace: s.enlace }));
+    avisar('Abre el archivo descargado para guardarla con dos avisos.');
+  },
+  async 'usar-maximo'(b) {
+    const puja_maxima = Number(b.dataset.valor);
+    await guardarPlan(b.dataset.id, planDelFormulario(), { puja_maxima, precio_mercado: ventaPropia(b.form) });
+    document.querySelector('[data-form="notas"] [name="puja_maxima"]').value = puja_maxima;
+    avisar(`Tu máximo es ${eur(puja_maxima)}.`);
   },
 };
 
@@ -1106,11 +1236,16 @@ document.addEventListener('submit', async (e) => {
       const s = subastas.find((x) => x.id === id);
       s.seguimiento = { ...s.seguimiento, ...cambios };
       avisar('Notas guardadas.');
+    } else if (f.dataset.form === 'calculo') {
+      await guardarPlan(f.dataset.id, planDelFormulario(), { precio_mercado: ventaPropia(f) });
+      avisar('Cálculo guardado.');
     } else if (f.dataset.form === 'mercado') {
       const id = Number(f.dataset.id), v = new FormData(f).get('precio_mercado'), precio_mercado = v === '' ? null : Number(v);
       await datos.seguir(id, { precio_mercado });
       const s = buscarSubasta(id);
       s.seguimiento = { ...s.seguimiento, precio_mercado };
+      const venta = document.querySelector('[data-form="calculo"] [name="venta"]');
+      if (venta) { venta.value = precio_mercado ?? ''; pintarCuentas(); }
       avisar(precio_mercado ? 'Precio guardado.' : 'Precio borrado.');
     } else if (f.dataset.form === 'clave') {
       const clave = (new FormData(f).get('clave') ?? '').trim();
@@ -1139,6 +1274,7 @@ document.addEventListener('input', (e) => {
       document.querySelector(`[name="${campo}"]`).focus();
     } else pintarResultados(clave);
   }
+  if (e.target.closest('[data-form="calculo"]')) pintarCuentas();
   const b = e.target.closest('[data-form="bancos"]');
   if (b) {
     const antes = enBancos.prov;
@@ -1160,6 +1296,20 @@ document.addEventListener('input', (e) => {
 
 document.addEventListener('change', (e) => {
   const c = e.target;
+  if (c.dataset.fase) intentar(async () => {
+    // Lo que se empieza a seguir pasa a Favoritas, donde se agrupa por fase.
+    await guardarPlan(c.dataset.fase, { fase: c.value }, c.value ? { favorita: true } : {});
+    const b = document.querySelector('.resumen [data-accion="favorita"]');
+    if (c.value) { b.setAttribute('aria-pressed', true); b.querySelector('span').textContent = 'Guardada'; }
+    avisar(c.value ? 'Fase guardada. La tienes en Favoritas.' : 'Fase quitada.');
+  });
+  const rev = c.closest('[data-form="riesgos"]');
+  if (rev) intentar(async () => {
+    const s = buscarSubasta(rev.dataset.id);
+    await guardarPlan(s.id, { riesgos: { ...s.seguimiento?.plan?.riesgos, [c.name]: c.value } });
+    document.getElementById('revisado').innerHTML = textoRevision(riesgos(s.lotes.find((l) => l.numero === 1) ?? s.lotes[0], s.seguimiento.plan.riesgos, deBanco(s)));
+  });
+  if (c.closest('[data-form="favoritas"]')) { enFavoritas.fase = c.value; pintarSinSaltar(); document.querySelector('[data-form="favoritas"] input:checked').focus(); }
   if (c.dataset.fotos) intentar(() => subirFotos(Number(c.dataset.fotos), c.files));
 });
 
