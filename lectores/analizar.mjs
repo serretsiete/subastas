@@ -1,0 +1,167 @@
+// Convierte anuncios del BOE en subastas. Sin red ni base de datos, para poder probarlo aparte.
+
+export const PROVINCIAS_CATALUNYA = ['08', '17', '25', '43'];
+
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const ALIAS = { gerona: '17', 'lérida': '25', lerida: '25', vizcaya: '48', 'guipúzcoa': '20', orense: '32', 'la coruña': '15', baleares: '07', alicante: '03', valencia: '46', 'castellón': '12', 'álava': '01' };
+
+const lista = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
+const escapar = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Anuncios de subasta de la seccion V de un sumario de la API del BOE. */
+export function anunciosDeSubasta(sumario) {
+  const salida = [];
+  for (const diario of lista(sumario?.data?.sumario?.diario)) {
+    for (const seccion of lista(diario.seccion)) {
+      if (!String(seccion.codigo).startsWith('5')) continue;
+      for (const dep of lista(seccion.departamento)) {
+        const items = [...lista(dep.item), ...lista(dep.epigrafe).flatMap((e) => lista(e.item))];
+        for (const i of items) {
+          if (!/subasta/i.test(i.titulo)) continue;
+          if (/letras del tesoro|formalizaci[oó]n de contrato|desierta|adjudicaci[oó]n de la subasta/i.test(i.titulo)) continue;
+          salida.push({ id: i.identificador, titulo: i.titulo, departamento: dep.nombre });
+        }
+      }
+    }
+  }
+  return salida;
+}
+
+/** Parrafos del cuerpo del anuncio, sin la firma (lleva nombres de personas). */
+export function parrafos(html) {
+  const ini = html.indexOf('id="textoxslt"');
+  const fin = html.indexOf('<!-- #textoxslt -->');
+  if (ini < 0 || fin < 0) throw new Error('El anuncio no tiene el formato esperado');
+  return [...html.slice(ini, fin).matchAll(/<p class="parrafo">([\s\S]*?)<\/p>/g)].map((m) => limpiar(m[1]));
+}
+
+function limpiar(s) {
+  const entidades = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+  return s.replace(/<[^>]+>/g, ' ')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n))
+    .replace(/&(amp|lt|gt|quot|apos|nbsp);/g, (_, n) => entidades[n])
+    .replace(/\s+/g, ' ').trim();
+}
+
+const IMPORTE = String.raw`(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:,\d{1,2})?)(?:\.-)?\s*(?:€|euros)`;
+const numero = (s) => Number(s.replace(/\./g, '').replace(',', '.'));
+
+function importeTras(texto, patron) {
+  const m = texto.match(new RegExp(`${patron}[\\s\\S]{0,250}?${IMPORTE}`, 'i'));
+  return m ? numero(m[1]) : null;
+}
+
+/** Hora de Madrid a ISO con su desfase real (verano o invierno). */
+export function fechaMadrid(anio, mes, dia, h = 23, min = 59) {
+  const utc = Date.UTC(anio, mes - 1, dia, h, min);
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Europe/Madrid', hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric',
+  }).formatToParts(new Date(utc)).map((x) => [x.type, +x.value]));
+  return new Date(2 * utc - Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute)).toISOString();
+}
+
+function fechaTras(texto, prefijo) {
+  const m = texto.match(new RegExp(
+    String.raw`${prefijo}\s+las\s+(\d{1,2})(?:[:.](\d{2}))?\s*(?:horas|h\.?)\s+del\s+(?:día\s+)?(\d{1,2})\s+de\s+(${MESES.join('|')})\s+de\s+(\d{4})`, 'i'));
+  return m ? fechaMadrid(+m[5], MESES.indexOf(m[4].toLowerCase()) + 1, +m[3], +m[1], +(m[2] ?? 0)) : null;
+}
+
+function buscarProvincia(texto, provincias) {
+  const nombres = [...provincias.flatMap((p) => p.nombre.split('/').map((n) => [n, p.cod])), ...Object.entries(ALIAS)];
+  let mejor = null;
+  for (const [nombre, cod] of nombres) {
+    const m = texto.match(new RegExp(String.raw`(?<![\p{L}])${escapar(nombre)}(?![\p{L}])`, 'iu'));
+    if (m && (!mejor || m.index < mejor.pos)) mejor = { cod, pos: m.index };
+  }
+  return mejor?.cod ?? null;
+}
+
+function buscarMunicipio(texto, prov, municipios) {
+  if (!prov) return null;
+  let mejor = null;
+  for (const [cod, nombre] of municipios) {
+    if (!cod.startsWith(prov)) continue;
+    for (const n of nombre.split('/')) {
+      // El INE escribe "Hospitalet de Llobregat, L'"; los anuncios, "L'Hospitalet de Llobregat".
+      const [base, art] = n.split(', ');
+      const natural = art ? (art.endsWith("'") ? art + base : `${art} ${base}`) : base;
+      if (mejor && natural.length <= mejor.largo) continue;
+      if (new RegExp(String.raw`(?:\bde|\ben|localidad|\()\s*${escapar(natural)}(?![\p{L}])`, 'iu').test(texto)) mejor = { cod, largo: natural.length };
+    }
+  }
+  return mejor?.cod ?? null;
+}
+
+function tipoDe(titulo, texto) {
+  for (const t of [titulo, texto]) {
+    if (/inmueble|finca|vivienda|solar\b|parcela|local comercial/i.test(t)) return 'inmueble';
+    if (/veh[ií]culo|turismo|motocicleta|furgoneta|cami[oó]n|embarcaci[oó]n/i.test(t)) return 'vehiculo';
+  }
+  return 'pertenencia';
+}
+
+const recortar = (s, n) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
+
+/** Regla del proyecto: vehiculos de toda España; lo demas, solo Cataluña. Lo dudoso se conserva. */
+export const interesa = (lote) =>
+  ['vehiculo', 'sin_clasificar'].includes(lote.tipo) || !lote.cod_provincia || PROVINCIAS_CATALUNYA.includes(lote.cod_provincia);
+
+/** Devuelve la subasta lista para guardar, o null si queda fuera del ambito. */
+export function analizar({ id, titulo, departamento, fecha, html }, { provincias, municipios }) {
+  const ps = parrafos(html);
+  const texto = ps.join('\n');
+  const enlaceBoe = `https://www.boe.es/diario_boe/txt.php?id=${id}`;
+  const portal = texto.match(/https:\/\/subastas\.boe\.es\/\S*?[?&]\w+=(SUB-[A-Z]+-\d{4}-\w+)/);
+  const base = { fuente: 'boe_api', publicada: fecha, enlace_boe: enlaceBoe };
+
+  if (portal) {
+    // Estos anuncios solo traen el identificador: ni bien, ni precio, ni fechas.
+    const unidad = titulo.match(/SUBASTAS[\s.]+(?:SEDE\s+)?(.+)$/i)?.[1]?.trim() ?? null;
+    const esAeat = portal[1].startsWith('SUB-AT-');
+    return {
+      ...base, id_oficial: portal[1], enlace: portal[0],
+      organismo: esAeat ? `Agencia Tributaria${unidad ? ` · ${unidad}` : ''}` : departamento,
+      titulo: `Subasta ${portal[1]}`,
+      lotes: [{ tipo: 'sin_clasificar', descripcion: null }],
+    };
+  }
+
+  const provincia = buscarProvincia(titulo, provincias) ?? buscarProvincia(texto, provincias);
+  const tipo = tipoDe(titulo, texto);
+
+  // Un bloque por lote; si no hay lotes numerados, el anuncio entero es uno.
+  const bloques = [];
+  for (const p of ps) {
+    if (/^[-–−\s]*lote\s+(?:n[º.°]*\s*)?\d+/i.test(p)) bloques.push([p]);
+    else if (bloques.length) bloques.at(-1).push(p);
+  }
+  if (!bloques.length) bloques.push(ps);
+
+  const lotes = bloques.map((b) => {
+    const t = b.join('\n');
+    const desc = b.find((p) => p.length > 40 && /finca|urbana|local|vivienda|solar|parcela|veh[ií]culo|lote/i.test(p) && !/autoriz/i.test(p)) ?? titulo;
+    const detalles = {};
+    // Con varias superficies solo vale la que se declara total; una parcial engañaría.
+    const sups = [...t.matchAll(/superficie([^.]{0,40}?)(\d[\d.]*(?:,\d+)?)\s*m[2²]/gi)];
+    const sup = sups.find((m) => /total/i.test(m[1])) ?? (sups.length === 1 ? sups[0] : null);
+    if (tipo === 'inmueble' && sup) detalles.superficie = numero(sup[2]);
+    const ref = t.match(/\b\d{7}[A-Z]{2}\d{4}[A-Z]\d{4}[A-Z]{2}\b/);
+    if (ref) detalles.referencia_catastral = ref[0];
+    const lugar = buscarMunicipio(desc, provincia, municipios) ?? buscarMunicipio(titulo, provincia, municipios);
+    return {
+      tipo, descripcion: recortar(desc, 600), cod_provincia: provincia, cod_municipio: lugar,
+      valor_subasta: importeTras(t, String.raw`tipo\s+(?:m[ií]nimo\s+)?(?:de\s+)?(?:licitaci[oó]n|salida|subasta)`),
+      deposito: importeTras(t, String.raw`(?:garant[ií]a\s+a\s+constituir|dep[oó]sito|fianza)`),
+      detalles,
+    };
+  }).filter(interesa);
+  if (!lotes.length) return null;
+
+  return {
+    ...base, id_oficial: id, enlace: enlaceBoe,
+    organismo: /seguridad social/i.test(titulo) ? 'Tesorería General de la Seguridad Social' : departamento,
+    titulo: recortar(titulo, 300),
+    fin: fechaTras(texto, 'hasta'), celebracion: fechaTras(texto, String.raw`\ba`),
+    lotes,
+  };
+}
