@@ -277,3 +277,37 @@ footer p { margin: 0; }
   #webs-banco .otros li > span { flex: 1 1 0; }
   #webs-banco .otros .boton { flex: none; }
 }
+
+/* Estudio: calculadora, riesgos, fases y comparativa */
+.foto > .urge.nueva { background: var(--tinta); }
+.cuerpo .fase-de { background: var(--gris); }
+.aviso-mal { color: var(--alerta); }
+.bien { color: #0b6b2e; }
+.a-excel { margin-left: auto; }
+.fase { margin-top: 1rem; }
+.calculo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem 2.5rem; align-items: start; }
+.calculo .campos { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+.calculo h3 { margin: 1.5rem 0 .6rem; font-size: 1.05rem; font-weight: 700; }
+.calculo .precio { font-size: 2rem; }
+.calculo p { margin: 0 0 .6rem; }
+.cuentas { margin: .8rem 0 0; }
+.cuentas > div { display: flex; justify-content: space-between; gap: 1rem; padding: .4rem 0; border-bottom: 1px solid var(--linea); }
+.cuentas dd { margin: 0; font-variant-numeric: tabular-nums; }
+.cuentas .suma { font-weight: 700; }
+.tramos { margin: 0 0 .8rem; display: grid; gap: .6rem; }
+.tramos dt { font-weight: 650; font-variant-numeric: tabular-nums; }
+.tramos small { color: var(--suave); font-weight: 400; font-size: 1rem; }
+.tramos dd { margin: 0; color: var(--suave); }
+.riesgos { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--linea); }
+.riesgos li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 2rem; padding: .8rem 0; border-bottom: 1px solid var(--linea); }
+.riesgos li > div { flex: 1 1 320px; }
+.riesgos li > div > span { display: block; color: var(--suave); max-width: 65ch; }
+.riesgos i { font-style: normal; color: var(--tinta); }
+.riesgos .clases { margin: 0; }
+.riesgos input[value="bien"]:checked + span { background: #0b6b2e; border-color: #0b6b2e; }
+.riesgos input[value="mal"]:checked + span { background: var(--alerta); border-color: var(--alerta); }
+.comparativa table { width: auto; }
+.comparativa th[scope="col"], .comparativa tbody td { min-width: 190px; max-width: 240px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.comparativa th[scope="row"], .comparativa thead td { position: sticky; left: 0; min-width: 130px; background: var(--papel); }
+@media (max-width: 900px) { .calculo { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) { .calculo .campos { grid-template-columns: 1fr 1fr; } .comparativa th[scope="col"], .comparativa tbody td { min-width: 150px; } }
