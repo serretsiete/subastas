@@ -23,7 +23,7 @@ No hay que visitar 8.132 webs de ayuntamientos. Muchos organismos publican en po
 | Prioridad | Fuente | Qué aporta | Cómo se obtiene | Situación comprobada |
 |---|---|---|---|---|
 | 1 | Portal de Subastas del BOE | Judiciales, notariales, AEAT y otras administraciones. Es la fuente principal | Alertas oficiales por correo | Alertas creadas, falta el lector del correo. Su `robots.txt` prohíbe los robots en todo el portal |
-| 1 | API de datos abiertos del BOE | Anuncios de Seguridad Social y otros organismos | API oficial, a diario | Funciona. En la semana del 14 al 21 de diciembre había anuncios de este tipo |
+| 1 | API de datos abiertos del BOE | Subastas judiciales de los 49 partidos catalanes, Hacienda, Seguridad Social y otros organismos | API oficial, dos veces al día | Funciona. De las judiciales y las de Hacienda solo da el número, quién la convoca y el enlace: entran en **Por clasificar** |
 | 2 | AEAT, "otras subastas" | Aduanas: vehículos y mercancía intervenida | Lectura de su web, dos veces al día | Conectada. Las fotos y los lotes están en PDF y se enlazan |
 | 2 | Seguridad Social | Inmuebles y vehículos embargados | Lectura de su web, dos veces al día | Conectada. Se guardan vehículos de toda España y el resto solo de Cataluña, sin nombres de deudores |
 | 3 | Agència Tributària de Catalunya | Bienes embargados por la Generalitat | Alta manual, o permiso | `robots.txt` bloquea los robots genéricos |
