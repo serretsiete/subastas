@@ -311,3 +311,24 @@ footer p { margin: 0; }
 .comparativa th[scope="row"], .comparativa thead td { position: sticky; left: 0; min-width: 130px; background: var(--papel); }
 @media (max-width: 900px) { .calculo { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) { .calculo .campos { grid-template-columns: 1fr 1fr; } .comparativa th[scope="col"], .comparativa tbody td { min-width: 150px; } }
+
+/* Panel de control */
+.fila-boton h1 { margin: 0; }
+.cuenta-panel { display: flex; flex-wrap: wrap; gap: .4rem 1.5rem; margin: 1.5rem 0 .9rem; }
+.luz { display: inline-flex; align-items: center; gap: .5rem; font-weight: 650; }
+.luz::before { content: ''; flex: none; width: 14px; height: 14px; border-radius: 50%; background: currentColor; }
+.luz.verde { color: #0b6b2e; }
+.luz.naranja { color: #a34a00; }
+.luz.naranja::before { background: #f08a00; }
+.luz.rojo { color: var(--alerta); }
+.fuentes li > div > .luz { display: flex; color: var(--tinta); }
+.fuentes li > div > .luz.verde { color: #0b6b2e; }
+.fuentes li > div > .luz.naranja { color: #a34a00; }
+.fuentes li > div > .luz.rojo { color: var(--alerta); }
+.fuentes > li > .boton { flex: none; min-width: 130px; }
+.fuentes strong { font-size: 1.08rem; }
+.fuentes summary { width: fit-content; min-height: 32px; padding: .2rem 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.fuentes details p { margin: .2rem 0 .5rem; color: var(--suave); white-space: pre-line; }
+.fuentes details ul { columns: 2 260px; column-gap: 2.5rem; margin: .2rem 0 .5rem; padding: 0; list-style: none; }
+.fuentes details li { gap: 1rem; padding: .3rem 0; flex-wrap: nowrap; break-inside: avoid; }
+@media (max-width: 600px) { .fuentes > li > .boton { width: 100%; } }
