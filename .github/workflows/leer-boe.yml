@@ -12,7 +12,11 @@ on:
         description: Fuente que se lee
         type: choice
         default: todas
-        options: [todas, boe_api, seg_social, cido, decomisos, aduanas, placsp, placsp_autonomicas]
+        options: [todas, boe_api, seg_social, cido, decomisos, aduanas, patrimonio_estado, bizkaia, caceres, base_tarragona, defensa, placsp, placsp_autonomicas]
+      desde_cero:
+        description: Releer también el mes anterior de la Plataforma de Contratación
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -22,7 +26,7 @@ concurrency: leer-${{ inputs.fuente || 'todas' }}
 jobs:
   leer:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     env:
       FUENTE: ${{ inputs.fuente || 'todas' }}
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -47,6 +51,11 @@ jobs:
       - name: Decomisos y Aduanas
         if: ${{ !cancelled() && contains(fromJSON('["todas","decomisos","aduanas"]'), env.FUENTE) }}
         run: node lectores/estado.mjs
+      - name: Patrimonio del Estado, Bizkaia, Cáceres, Tarragona y Defensa
+        if: ${{ !cancelled() && contains(fromJSON('["todas","patrimonio_estado","bizkaia","caceres","base_tarragona","defensa"]'), env.FUENTE) }}
+        run: node lectores/portales.mjs
       - name: Ayuntamientos y organismos de toda España (datos abiertos de contratación)
         if: ${{ !cancelled() && contains(fromJSON('["todas","placsp","placsp_autonomicas"]'), env.FUENTE) }}
         run: node lectores/placsp.mjs
+        env:
+          DESDE_CERO: ${{ inputs.desde_cero || 'false' }}
