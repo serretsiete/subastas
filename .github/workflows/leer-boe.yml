@@ -1,0 +1,30 @@
+name: Leer subastas del BOE
+
+on:
+  schedule:
+    - cron: '23 7,17 * * *' # horas UTC
+  workflow_dispatch:
+    inputs:
+      dias:
+        description: Días hacia atrás que se leen
+        default: '7'
+
+permissions:
+  contents: read
+
+concurrency: leer-boe
+
+jobs:
+  leer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node lectores/boe.mjs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_CLAVE_SECRETA: ${{ secrets.SUPABASE_CLAVE_SECRETA }}
+          DIAS: ${{ inputs.dias || '7' }}
