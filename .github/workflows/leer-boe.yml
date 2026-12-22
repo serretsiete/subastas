@@ -8,17 +8,23 @@ on:
       dias:
         description: Días hacia atrás que se leen del BOE
         default: '7'
+      fuente:
+        description: Fuente que se lee
+        type: choice
+        default: todas
+        options: [todas, boe_api, seg_social, cido, decomisos, aduanas, placsp, placsp_autonomicas]
 
 permissions:
   contents: read
 
-concurrency: leer-subastas
+concurrency: leer-${{ inputs.fuente || 'todas' }}
 
 jobs:
   leer:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
+      FUENTE: ${{ inputs.fuente || 'todas' }}
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_CLAVE_SECRETA: ${{ secrets.SUPABASE_CLAVE_SECRETA }}
     steps:
@@ -28,18 +34,19 @@ jobs:
           node-version: 22
       # Cada fuente va aparte: si una falla, las demás se leen igual.
       - name: BOE
+        if: ${{ contains(fromJSON('["todas","boe_api"]'), env.FUENTE) }}
         run: node lectores/boe.mjs
         env:
           DIAS: ${{ inputs.dias || '7' }}
       - name: Seguridad Social
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && contains(fromJSON('["todas","seg_social"]'), env.FUENTE) }}
         run: node lectores/seg_social.mjs
       - name: Ayuntamientos y organismos catalanes (CIDO)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && contains(fromJSON('["todas","cido"]'), env.FUENTE) }}
         run: node lectores/cido.mjs
       - name: Decomisos y Aduanas
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && contains(fromJSON('["todas","decomisos","aduanas"]'), env.FUENTE) }}
         run: node lectores/estado.mjs
       - name: Ayuntamientos y organismos de toda España (datos abiertos de contratación)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && contains(fromJSON('["todas","placsp","placsp_autonomicas"]'), env.FUENTE) }}
         run: node lectores/placsp.mjs
