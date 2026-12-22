@@ -17,11 +17,47 @@ const PARTIDOS = ['Arenys de Mar', 'Badalona', 'Barcelona', 'Berga', 'Cerdanyola
   'Amposta', 'El Vendrell', 'Falset', 'Gandesa', 'Reus', 'Tarragona', 'Tortosa', 'Valls'];
 /** Sin acentos, articulos ni orden: "BISBAL (LA)" y "La Bisbal" dan lo mismo. */
 const esencia = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z]+/)
-  .filter((x) => x && !['l', 'la', 'el', 'd', 'de', 'del', 'i', 'e'].includes(x)).join(' ');
+  .filter((x) => x && !['l', 'la', 'el', 'las', 'los', 'les', 'els', 'a', 'o', 'as', 'os', 'd', 'de', 'del', 'i', 'y', 'e'].includes(x)).join(' ');
 const PARTIDO = new Map([...PARTIDOS.map((p) => [esencia(p), p]), ['bisbal', "La Bisbal d'Empordà"], ['vielha', 'Vielha e Mijaran']]);
 export const partidoCatalan = (titulo) => PARTIDO.get(esencia(titulo)) ?? null;
 
-/** Anuncios de subasta de un sumario de la API del BOE: seccion V, y seccion IV de los juzgados catalanes. */
+const alDerecho = (n) => { const [b, art] = n.split(', '); return art ? (art.endsWith("'") ? art + b : `${art} ${b}`) : b; };
+// Nombres que se repiten en varias provincias, o que el BOE escribe a su manera.
+const FIJOS = [['Granada', '18'], ['Palma de Mallorca', '07'], ['Arrecife de Lanzarote', '35'], ['Cangas', '36', 'CANGAS-CANGAS'], ['Tenerife', '38', 'S.C. TENERIFE'], ['Santa Cruz de Tenerife', '38']];
+let pueblos, origen;
+/** Municipios por su nombre simplificado: { nombre, prov }, o null si hay varios iguales. */
+function puebloDe(titulo, municipios) {
+  if (origen !== municipios) {
+    origen = municipios;
+    pueblos = new Map();
+    for (const [cod, nombre] of municipios) for (const n of nombre.split('/')) {
+      const k = esencia(n), prov = cod.slice(0, 2);
+      pueblos.set(k, pueblos.has(k) && pueblos.get(k)?.prov !== prov ? null : { nombre: alDerecho(n), prov });
+    }
+    for (const [nombre, prov, comoVa = nombre] of FIJOS) pueblos.set(esencia(comoVa), { nombre, prov });
+  }
+  return String(titulo).split('/').map((t) => pueblos.get(esencia(t))).find(Boolean) ?? null;
+}
+const MINUSCULAS = /^(?:de|del|la|las|los|el|y|i)$/i;
+const enTitulo = (s) => s.toLowerCase().split(' ').map((w, i) => (i && MINUSCULAS.test(w) ? w : w.replace(/\p{L}/u, (c) => c.toUpperCase()))).join(' ');
+
+/** Juzgado que anuncia, con su provincia si se reconoce. El BOE solo pone el nombre del partido. */
+export function juzgadoDe(tal, municipios) {
+  const titulo = tal.replace(/^juzgado.*?\bn\S*\s*\d+\s+de\s+/i, '');
+  const catalan = partidoCatalan(titulo);
+  const x = catalan ? { nombre: catalan, prov: puebloDe(catalan, municipios)?.prov ?? null }
+    : puebloDe(titulo, municipios) ?? { nombre: enTitulo(titulo.replace(/^(.+?)\s*\((\w+)\)$/, '$2 $1')), prov: null };
+  return { ...x, organismo: `Juzgado de ${x.nombre}`.replace(/ de El /, ' del ') };
+}
+
+/** Codigo de provincia a partir del nombre de la provincia o de una ciudad (delegaciones de Hacienda). */
+export function provinciaDe(nombre, provincias, municipios) {
+  if (!nombre) return null;
+  const ks = nombre.split('/').map(esencia).filter(Boolean);
+  return provincias.find((p) => p.nombre.split('/').some((n) => ks.includes(esencia(n))))?.cod ?? puebloDe(nombre, municipios)?.prov ?? null;
+}
+
+/** Anuncios de subasta de un sumario de la API del BOE: seccion V, y seccion IV (juzgados). */
 export function anunciosDeSubasta(sumario) {
   const salida = [];
   for (const diario of lista(sumario?.data?.sumario?.diario)) {
@@ -32,8 +68,7 @@ export function anunciosDeSubasta(sumario) {
         const items = [...lista(dep.item), ...lista(dep.epigrafe).flatMap((e) => lista(e.item))];
         for (const i of items) {
           if (judicial) {
-            const juzgado = partidoCatalan(i.titulo);
-            if (juzgado) salida.push({ id: i.identificador, titulo: i.titulo, departamento: dep.nombre, juzgado });
+            salida.push({ id: i.identificador, titulo: i.titulo, departamento: dep.nombre, juzgado: true });
             continue;
           }
           // Guardia Civil, Policia y otros anuncian a veces la venta sin decir "subasta".
@@ -123,11 +158,7 @@ function tipoDe(titulo, texto) {
 
 const recortar = (s, n) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 
-/** Regla del proyecto: vehiculos de toda España; lo demas, solo Cataluña. Lo dudoso se conserva. */
-export const interesa = (lote) =>
-  ['vehiculo', 'sin_clasificar'].includes(lote.tipo) || !lote.cod_provincia || PROVINCIAS_CATALUNYA.includes(lote.cod_provincia);
-
-/** Devuelve la subasta lista para guardar, o null si queda fuera del ambito. */
+/** Devuelve la subasta lista para guardar, o null si el anuncio no es de una subasta. */
 export function analizar({ id, titulo, departamento, juzgado, fecha, html }, { provincias, municipios }) {
   const ps = parrafos(html);
   const texto = ps.join('\n');
@@ -136,23 +167,25 @@ export function analizar({ id, titulo, departamento, juzgado, fecha, html }, { p
   const base = { fuente: 'boe_api', publicada: fecha, enlace_boe: enlaceBoe };
 
   if (juzgado) {
-    // Tampoco dicen que se vende. El juzgado no es la ubicacion del bien, asi que no se guarda como tal.
+    // Tampoco dicen que se vende. El juzgado no es la ubicacion del bien, asi que su provincia va aparte.
+    const { organismo, prov } = juzgadoDe(titulo, municipios);
     return portal && {
-      ...base, id_oficial: portal[1], enlace: portal[0], organismo: `Juzgado de ${juzgado}`.replace(/ de El /, ' del '),
-      titulo: `Subasta judicial ${portal[1]}`,
-      lotes: [{ tipo: 'sin_clasificar', descripcion: null }],
+      ...base, id_oficial: portal[1], enlace: portal[0], organismo, titulo: `Subasta judicial ${portal[1]}`,
+      lotes: [{ tipo: 'sin_clasificar', descripcion: null, detalles: prov ? { prov_organismo: prov } : {} }],
     };
   }
 
   if (portal) {
     // Estos anuncios solo traen el identificador: ni bien, ni precio, ni fechas.
     const unidad = titulo.match(/SUBASTAS[\s.]+(?:SEDE\s+)?(.+)$/i)?.[1]?.trim() ?? null;
-    const esAeat = portal[1].startsWith('SUB-AT-');
+    const esAeat = portal[1].startsWith('SUB-AT-'), prov = provinciaDe(unidad ?? '', provincias, municipios) ?? buscarProvincia(departamento, provincias);
+    // Hacienda agrupa a veces por comunidades enteras.
+    const ccaa = !prov && unidad ? provincias.find((p) => esencia(p.ccaa) === esencia(unidad))?.ccaa : null;
     return {
       ...base, id_oficial: portal[1], enlace: portal[0],
       organismo: esAeat ? `Agencia Tributaria${unidad ? ` · ${unidad}` : ''}` : departamento,
       titulo: `Subasta ${portal[1]}`,
-      lotes: [{ tipo: 'sin_clasificar', descripcion: null }],
+      lotes: [{ tipo: 'sin_clasificar', descripcion: null, detalles: prov ? { prov_organismo: prov } : ccaa ? { ccaa_organismo: ccaa } : {} }],
     };
   }
 
@@ -184,8 +217,7 @@ export function analizar({ id, titulo, departamento, juzgado, fecha, html }, { p
       deposito: importeTras(t, String.raw`(?:garant[ií]a\s+a\s+constituir|dep[oó]sito|fianza)`),
       detalles,
     };
-  }).filter(interesa);
-  if (!lotes.length) return null;
+  });
 
   return {
     ...base, id_oficial: id, enlace: enlaceBoe,

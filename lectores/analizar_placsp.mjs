@@ -1,4 +1,4 @@
-// Ventas de vehiculos de ayuntamientos, diputaciones y ministerios, a partir de los
+// Ventas de vehiculos, inmuebles y otros bienes de ayuntamientos, diputaciones y ministerios, a partir de los
 // datos abiertos de la Plataforma de Contratacion. Sin red, para poder probarlo aparte.
 import { fechaMadrid, PROVINCIAS_CATALUNYA } from './analizar.mjs';
 import { anioMatricula, limpiar, marcaModelo } from './analizar_seg_social.mjs';
@@ -8,6 +8,9 @@ export const VEHICULO = /veh[ií]cul|\bvehicles?\b|\bturismos\b|motocicl|ciclomo
 const VENTA = /enajenaci|subasta|alienaci|subhasta|\bventa\b|\bvenda\b|alleamento|\bpoxa\b/i;
 const VENTA_AL_INICIO = /^\W*(?:\S+\s+){0,3}?(?:enajenaci|subasta p[uú]blica|subasta de|venta de|alienaci|subhasta)/i;
 const NO_VENTA = /adquisici|arrend|alquil|concesi[oó]n|licencia|aprovechamiento|recarga/i;
+const INMUEBLE = /inmueble|inmoble|immoble|\bfincas?\b|viviendas?\b|habitatge|\bsolar(?:es)?\b|parcel|terreno|\bnaves?\b|\blocal(?:es)?\b|garaje|garatge|aparcam|edificio|trastero|\bpisos?\b|\bcasas?\b|\bsuelo\b|r[uú]stic/i;
+// Lo que se vende y no es un bien que se pueda llevar o escriturar.
+const NO_BIENES = /madera|le[ñn]as?\b|corcho|pastos|\bcaza\b|cinegétic|pi[ñn]as?\b|resina|chatarra|residuo|energ[ií]a|excedente|entradas|publicidad|ganado|reses|usufructo/i;
 const NO_CONTRATO = /suministr|\bservicios? de|\bobras?\b|\bseguros?\b|renting|mantenimiento/i;
 
 // Codigo de zona europeo (NUTS) a provincia.
@@ -93,9 +96,26 @@ export function leerArchivo(xml) {
 
 export const idDe = (numero, agregada) => `PLACSP-${agregada ? 'A' : ''}${numero}`;
 
-/** Una entrada pasa a subasta solo si vende vehiculos y sigue abierta; si no, null. */
+const antes = (a, b, t) => { const x = t.search(a), y = t.search(b); return x >= 0 && (y < 0 || x < y); };
+/** De que es un lote: manda su nombre y, si no dice nada, el titulo del anuncio. */
+const tipoDe = (...textos) => {
+  for (const t of textos) {
+    if (antes(INMUEBLE, VEHICULO, t)) return 'inmueble';
+    if (VEHICULO.test(t)) return 'vehiculo';
+  }
+  return 'pertenencia';
+};
+function inmuebleDeTexto(t) {
+  const d = {}, m2 = [...t.matchAll(/(\d[\d.]*(?:,\d+)?)\s*(?:m2\b|m²|metros cuadrados)/gi)].map((m) => Number(m[1].replace(/\./g, '').replace(',', '.')));
+  if (new Set(m2).size === 1 && m2[0] > 1) d.superficie = m2[0];
+  const ref = t.match(/\b\d{7}[A-Z]{2}\d{4}[A-Z]\d{4}[A-Z]{2}\b/)?.[0];
+  if (ref) d.referencia_catastral = ref;
+  return d;
+}
+
+/** Una entrada pasa a subasta solo si vende bienes y sigue abierta; si no, null. */
 export function analizarPlacsp(entrada, { provincias, municipios }, { agregada = false, ahora = Date.now() } = {}) {
-  if (!VEHICULO.test(entrada) || !VENTA.test(entrada)) return null; // descarte rapido
+  if (!VENTA.test(entrada)) return null; // descarte rapido
   if (texto(entrada, 'ContractFolderStatusCode') !== 'PUB') return null;
   const titulo = limpiar(entrada.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? '');
   const trozos = [...entrada.matchAll(/<cac:ProcurementProjectLot>([\s\S]*?)<\/cac:ProcurementProjectLot>/g)].map((m) => m[1]);
@@ -109,10 +129,12 @@ export function analizarPlacsp(entrada, { provincias, municipios }, { agregada =
   const fin = f ? fechaMadrid(+f[1], +f[2], +f[3], h ? +h[1] : 23, h ? +h[2] : 59) : null;
   if (fin && Date.parse(fin) < ahora) return null;
 
-  const todosSonVehiculos = VEHICULO.test(titulo);
-  const nombres = trozos.map((x) => texto(x, 'Name'));
-  const validos = trozos.map((x, i) => ({ x, nombre: nombres[i] })).filter((l) => todosSonVehiculos || VEHICULO.test(l.nombre));
-  if (!validos.length && !todosSonVehiculos) return null;
+  let validos = trozos.map((x) => ({ x, nombre: texto(x, 'Name') || titulo }));
+  if (!validos.length) validos = [{ x: proyecto, nombre: titulo }];
+  validos = validos.map((l) => ({ ...l, tipo: tipoDe(l.nombre, titulo) }))
+    // Los contratos corrientes solo valen si venden vehiculos: el resto suelen ser servicios.
+    .filter((l) => l.tipo === 'vehiculo' || (patrimonial && !NO_BIENES.test(`${titulo} ${l.nombre}`)));
+  if (!validos.length) return null;
 
   const quien = dentro(entrada, 'LocatedContractingParty');
   const organismo = texto(dentro(quien, 'PartyName'), 'Name') || null;
@@ -125,13 +147,13 @@ export function analizarPlacsp(entrada, { provincias, municipios }, { agregada =
   const cod = prov && pueblo ? municipioExacto(pueblo, municipios, [prov]) : null;
 
   const importe = (x) => { const n = Number(texto(x, 'TaxExclusiveAmount') || texto(x, 'TotalAmount')); return n > 0 ? n : null; };
-  const lote = (x, nombre) => {
+  const lote = ({ x, nombre, tipo }) => {
     const desc = sinBastidor(nombre.replace(/^L\d+\s*-\s*/, ''));
     // Con un solo lote, el importe a veces solo esta en el conjunto.
     const valor = importe(dentro(x, 'BudgetAmount')) ?? (trozos.length < 2 ? importe(dentro(proyecto, 'BudgetAmount')) : null);
-    return { tipo: 'vehiculo', descripcion: recortar(desc, 1500), cod_provincia: prov, cod_municipio: cod, valor_subasta: valor,detalles: vehiculoDeTexto(desc) };
+    return { tipo, descripcion: recortar(desc, 1500), cod_provincia: prov, cod_municipio: cod, valor_subasta: valor, detalles: tipo === 'vehiculo' ? vehiculoDeTexto(desc) : tipo === 'inmueble' ? inmuebleDeTexto(desc) : {} };
   };
-  const lotes = validos.length ? validos.map((l) => lote(l.x, l.nombre || titulo)) : [lote(proyecto, titulo)];
+  const lotes = validos.map(lote);
   for (const l of lotes) l.detalles.expediente = texto(entrada, 'ContractFolderID') || undefined;
   const enlace = entrada.match(/<link href="([^"]+)"/)?.[1].replace(/&amp;/g, '&') ?? null;
   return {

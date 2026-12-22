@@ -1,4 +1,4 @@
-// Ventas de vehiculos de ayuntamientos y otros organismos de toda España. Usa solo los
+// Ventas de bienes de ayuntamientos y otros organismos de toda España. Usa solo los
 // archivos de datos abiertos que Hacienda publica para reutilizar, nunca las paginas de
 // la plataforma. Lo ejecuta GitHub Actions.
 import { execFileSync } from 'node:child_process';
@@ -41,8 +41,10 @@ async function leer({ nombre, ruta, agregada }) {
   let nuevas = 0, hasta = null;
   try {
     let algo = false;
+    // Con DESDE_CERO se relee tambien el mes anterior, por si ha cambiado lo que se guarda.
+    const ultima = process.env.DESDE_CERO === 'true' ? null : await ultimaLectura(nombre);
     // Primero el mes actual: si el anterior falla, lo reciente ya esta leido.
-    for (const mes of mesesPorLeer(await ultimaLectura(nombre)).reverse()) {
+    for (const mes of mesesPorLeer(ultima).reverse()) {
       console.log(`${new Date().toISOString().slice(11, 19)} ${nombre} ${mes}`);
       const carpeta = await mkdtemp(join(tmpdir(), 'subastas-'));
       try {
@@ -64,7 +66,7 @@ async function leer({ nombre, ruta, agregada }) {
     const anuladas = [...r.anuladas].map((n) => idDe(n, agregada));
     if (anuladas.length) console.log(`Anuladas: ${await supabase('rpc/cancelar_subastas', { p_ids: anuladas })}.`);
   } catch (e) { errores.push(e.message); }
-  console.log(`Ventas de vehículos abiertas: ${subastas.length}. Minutos: ${Math.round((Date.now() - inicio) / 6000) / 10}. Dato más reciente: ${r.nueva ? new Date(r.nueva).toISOString() : 'ninguno'}.`);
+  console.log(`Ventas abiertas: ${subastas.length}. Minutos: ${Math.round((Date.now() - inicio) / 6000) / 10}. Dato más reciente: ${r.nueva ? new Date(r.nueva).toISOString() : 'ninguno'}.`);
   await anotar(nombre, r.leidas, nuevas, errores, !errores.length && hasta ? new Date(hasta).toISOString() : null);
 }
 

@@ -1,6 +1,6 @@
 // Convierte las paginas de bienes embargados de la Seguridad Social en subastas.
 // Sin red, para poder probarlo aparte.
-import { fechaMadrid, interesa, PROVINCIAS_CATALUNYA } from './analizar.mjs';
+import { fechaMadrid } from './analizar.mjs';
 import { municipioExacto, municipioTras } from './lugares.mjs';
 
 const ENTIDADES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', euro: '€', ordm: 'º', ordf: 'ª', aacute: 'á', eacute: 'é', iacute: 'í', oacute: 'ó', uacute: 'ú', ntilde: 'ñ', uuml: 'ü', ccedil: 'ç', agrave: 'à', egrave: 'è', ograve: 'ò', middot: '·', ldquo: '“', rdquo: '”', lsquo: '‘', rsquo: '’', ndash: '–', mdash: '—', laquo: '«', raquo: '»', iquest: '¿', iexcl: '¡', hellip: '…' };
@@ -17,12 +17,6 @@ export function leerLista(html) {
   if (total == null) throw new Error('la lista no tiene el formato esperado');
   const filas = [...html.matchAll(/<a href="[^"]*opcion=13&amp;EMB_ID=(\d+)[^"]*"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => ({ id: m[1], titulo: limpiar(m[2]) }));
   return { total: Number(total), filas };
-}
-
-/** La provincia de la lista es la que subasta; la finca puede estar en otra. */
-export function mereceFicha({ titulo }, { municipios }) {
-  const pueblo = titulo.match(/\(([^()]+)\)\s*$/)?.[1];
-  return !pueblo || !!municipioExacto(pueblo, municipios, PROVINCIAS_CATALUNYA);
 }
 
 export function leerFicha(html) {
@@ -122,9 +116,12 @@ function parte(t) {
   return /mitad indivis/.test(t) ? '1/2' : /cuarta parte indivis/.test(t) ? '1/4' : /tercera parte indivis/.test(t) ? '1/3' : null;
 }
 
+/** Clase de inmueble de un texto sin acentos: [clave, nombre]. Gana la que sale antes. */
+export const claseInmueble = (t) => CLASES.map(([k, n, r]) => [k, n, t.search(r)]).filter((x) => x[2] >= 0).sort((a, b) => a[2] - b[2])[0] ?? ['otro', 'Inmueble'];
+
 function inmueble(c, titulo, texto, { municipios }) {
   const breve = plano(c['descripcion general del bien']), t = `${breve} ${plano(texto)}`;
-  const [clase, nombre] = CLASES.map(([k, n, r]) => [k, n, t.search(r)]).filter((x) => x[2] >= 0).sort((a, b) => a[2] - b[2])[0] ?? ['otro', 'Inmueble'];
+  const [clase, nombre] = claseInmueble(t);
   const lugar = c.localizacion?.match(/^(.*?)\s*\((\d{5})?\)\s*(.*)$/);
   const cp = lugar?.[2] ?? null;
   const oficina = c.expediente?.slice(0, 2);
@@ -166,7 +163,7 @@ function identificador(x) {
   return ['TGSS', x.campos.expediente.replace(/\s/g, ''), `L${numeroLote(x.campos)}`, `${a}${m}${d}`, propio.replace(/[^\w]/g, '')].filter(Boolean).join('-');
 }
 
-/** Junta los bienes que se venden en un mismo lote y devuelve las subastas que interesan. */
+/** Junta los bienes que se venden en un mismo lote y devuelve las subastas. */
 export function agrupar(bienes, lugares) {
   const grupos = new Map();
   for (const x of bienes) {
@@ -174,7 +171,7 @@ export function agrupar(bienes, lugares) {
     const id = identificador(x);
     grupos.set(id, [...(grupos.get(id) ?? []), x]);
   }
-  return [...grupos].map(([id, xs]) => subasta(id, xs, lugares)).filter((s) => interesa(s.lotes[0]));
+  return [...grupos].map(([id, xs]) => subasta(id, xs, lugares));
 }
 
 function subasta(id, xs, lugares) {

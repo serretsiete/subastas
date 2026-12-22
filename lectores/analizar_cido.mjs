@@ -1,5 +1,5 @@
 // Convierte un anuncio de CIDO en subasta. Sin red, para poder probarlo aparte.
-import { fechaMadrid, interesa, PROVINCIAS_CATALUNYA } from './analizar.mjs';
+import { fechaMadrid, PROVINCIAS_CATALUNYA } from './analizar.mjs';
 import { municipioExacto } from './lugares.mjs';
 
 const VENTA = /subhast|alienaci|\bvenda\b/i;
@@ -27,7 +27,6 @@ export function analizarCido({ id, attributes: a }, { municipios }, ahora = Date
     tipo, descripcion: titulo, cod_provincia: cod?.slice(0, 2) ?? null, cod_municipio: cod,
     valor_subasta: Number(a.importIvaExclos) > 0 ? Number(a.importIvaExclos) : null, detalles,
   };
-  if (!interesa(lote)) return null;
   const [h = 23, min = 59] = (a.horaFinalitzacio || '').match(/\d+/g)?.map(Number) ?? [];
   const f = a.dataFinalitzacio?.split('-').map(Number);
   return {
