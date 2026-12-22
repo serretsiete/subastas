@@ -18,6 +18,11 @@ on:
         type: boolean
         default: false
 
+      historia:
+        description: Guardar los precios de adjudicación de los doce meses anteriores (solo con placsp)
+        type: boolean
+        default: false
+
 permissions:
   contents: read
 
@@ -58,11 +63,12 @@ jobs:
         if: ${{ !cancelled() && contains(fromJSON('["todas","placsp","placsp_autonomicas"]'), env.FUENTE) }}
         run: node lectores/placsp.mjs
         env:
+          HISTORIA: ${{ inputs.historia || 'false' }}
           DESDE_CERO: ${{ inputs.desde_cero || 'false' }}
       - name: Herramienta para leer PDF
         if: ${{ !cancelled() && contains(fromJSON('["todas","boletines"]'), env.FUENTE) }}
         run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
-      - name: Boletines provinciales
+      - name: Boletines provinciales y autonómicos
         if: ${{ !cancelled() && contains(fromJSON('["todas","boletines"]'), env.FUENTE) }}
         run: node lectores/boletines.mjs
         env:
