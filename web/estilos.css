@@ -370,3 +370,6 @@ footer p { margin: 0; }
 .ventas li > span:last-child { flex: none; text-align: right; font-variant-numeric: tabular-nums; }
 .ventas small { color: var(--suave); font-size: .92rem; }
 form + .bienes { margin-top: 1.25rem; }
+
+.pasos { max-width: 65ch; padding-left: 1.3rem; line-height: 1.7; }
+#entendido { margin-top: 1.5rem; }
