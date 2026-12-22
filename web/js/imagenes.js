@@ -54,6 +54,9 @@ const REF = /^\d{7}[A-Z]{2}\d{4}[A-Z](\d{4}[A-Z]{2})?$/i;
 export const refCatastral = (l) => (l.tipo === 'inmueble' && REF.test(l.detalles?.referencia_catastral ?? '') ? l.detalles.referencia_catastral.toUpperCase() : null);
 export const fachada = (ref) => `https://ovc.catastro.meh.es/OVCServWeb/OVCWcfLibres/OVCFotoFachada.svc/RecuperarFotoFachadaGet?ReferenciaCatastral=${ref.slice(0, 14)}`;
 
+/** Fotos que publica el organismo en su web. Se enlazan, no se copian. */
+export const oficiales = (l) => (Array.isArray(l.detalles?.fotos) ? l.detalles.fotos : []).filter((u) => /^https:\/\//.test(u));
+
 const lugares = new Map();
 /** Punto y direccion que da el Catastro para una referencia, o null. */
 export function situar(ref) {
