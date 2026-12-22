@@ -17,7 +17,7 @@ concurrency: leer-subastas
 jobs:
   leer:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_CLAVE_SECRETA: ${{ secrets.SUPABASE_CLAVE_SECRETA }}
@@ -37,3 +37,9 @@ jobs:
       - name: Ayuntamientos y organismos catalanes (CIDO)
         if: ${{ !cancelled() }}
         run: node lectores/cido.mjs
+      - name: Decomisos y Aduanas
+        if: ${{ !cancelled() }}
+        run: node lectores/estado.mjs
+      - name: Ayuntamientos y organismos de toda España (datos abiertos de contratación)
+        if: ${{ !cancelled() }}
+        run: node lectores/placsp.mjs
