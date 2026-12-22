@@ -22,7 +22,7 @@ No hay que visitar 8.132 webs de ayuntamientos. Muchos organismos publican en po
 
 | Prioridad | Fuente | Qué aporta | Cómo se obtiene | Situación comprobada |
 |---|---|---|---|---|
-| 1 | Portal de Subastas del BOE | Judiciales, notariales, AEAT y otras administraciones. Es la fuente principal | Alertas oficiales por correo | Su `robots.txt` prohíbe los robots en todo el portal |
+| 1 | Portal de Subastas del BOE | Judiciales, notariales, AEAT y otras administraciones. Es la fuente principal | Alertas oficiales por correo | Alertas creadas, falta el lector del correo. Su `robots.txt` prohíbe los robots en todo el portal |
 | 1 | API de datos abiertos del BOE | Anuncios de Seguridad Social y otros organismos | API oficial, a diario | Funciona. En la semana del 14 al 21 de diciembre había anuncios de este tipo |
 | 2 | AEAT, "otras subastas" | Aduanas: vehículos y mercancía intervenida | Lectura de su web, dos veces al día | Conectada. Las fotos y los lotes están en PDF y se enlazan |
 | 2 | Seguridad Social | Inmuebles y vehículos embargados | Lectura de su web, dos veces al día | Conectada. Se guardan vehículos de toda España y el resto solo de Cataluña, sin nombres de deudores |
@@ -113,11 +113,12 @@ El correo original de la alerta también se envía a la papelera de Gmail al cum
 
 1. **Inicio:** nuevas hoy, terminan en 48 horas, favoritas y estado de las fuentes.
 2. **Inmuebles, Vehículos y Pertenencias:** lista con filtros propios de cada tipo.
-3. **Mapa:** por municipio.
+3. **Mapa:** por municipio, con el botón «Ver mapa» de cada sección. Cartografía del IGN.
 4. **Ficha:** datos, cuenta atrás, depósito, documentos, notas y botón al anuncio oficial.
 5. **Favoritos:** con puja máxima personal.
 6. **Alta manual.**
-7. **Fuentes:** última carga y errores.
+7. **Fuentes:** última carga y errores. El inicio avisa si una lleva 48 horas parada.
+8. **Ayuntamientos:** los 8.132, con sus subastas en marcha y una búsqueda en internet para cada uno.
 
 Filtros comunes: provincia, municipio, precio, estado, fecha de fin, organismo. En vehículos se añaden comunidad, marca, año y combustible. Todo adaptado a móvil.
 
@@ -134,7 +135,7 @@ En la ficha se separarán siempre **valor de subasta, tasación, puja mínima y 
 
 [datos/municipios.csv](datos/municipios.csv) contiene los **8.132 municipios** del INE a 1 de enero de 2026, con código, provincia y comunidad. De ellos, 947 son catalanes: Barcelona 311, Girona 221, Lleida 231 y Tarragona 184.
 
-Sirve para los filtros y para ubicar cada bien. El INE no da la web de cada ayuntamiento, así que esas direcciones se añadirán en la fase 5 a los que publiquen subastas propias.
+Sirve para los filtros y para ubicar cada bien. El INE no da la web de cada ayuntamiento, así que la pantalla **Ayuntamientos** abre una búsqueda en internet para cada uno.
 
 ## 10. Fases
 
@@ -149,6 +150,8 @@ Sirve para los filtros y para ubicar cada bien. El INE no da la web de cada ayun
 | 6. Extras | Mapa y avisos | Según lo que eches en falta |
 
 La fase 0 va primero porque decide cuánto detalle tendrán las fichas.
+
+Hecho a 22 de diciembre de 2026: fases 1, 3, 4 y el mapa. Falta el lector de alertas por correo (fases 0 y 2) y las webs propias de ayuntamientos (fase 5).
 
 ## 11. Qué necesito de ti
 
