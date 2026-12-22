@@ -2,7 +2,8 @@
 import { SUPABASE_URL, SUPABASE_CLAVE_PUBLICA } from './config.js';
 import { ejemplos } from './ejemplos.js';
 
-export const MODO_PRUEBA = !SUPABASE_URL || !SUPABASE_CLAVE_PUBLICA;
+// Con ?prueba en la direccion se abre la demostracion, sin tocar los datos reales.
+export const MODO_PRUEBA = !SUPABASE_URL || !SUPABASE_CLAVE_PUBLICA || new URLSearchParams(location.search).has('prueba');
 
 function conSupabase() {
   let sb;
@@ -31,14 +32,26 @@ function conSupabase() {
     },
     async guardar(p, id) { return ok(await sb.rpc('guardar_subasta', { p, p_id: id ?? null })); },
     async seguir(subasta_id, cambios) { ok(await sb.from('seguimiento').upsert({ subasta_id, ...cambios })); },
-    async descartar(id) { ok(await sb.from('subastas').update({ descartada: true }).eq('id', id)); },
+    async descartar(id, descartada = true) { ok(await sb.from('subastas').update({ descartada }).eq('id', id)); },
+    async fotos() {
+      const todo = [];
+      for (let desde = 0; ; desde += 100) {
+        const parte = ok(await sb.from('fotos').select('id, subasta_id, datos').order('id').range(desde, desde + 99));
+        todo.push(...parte);
+        if (parte.length < 100) return todo;
+      }
+    },
+    async anadirFoto(subasta_id, datos) { return ok(await sb.from('fotos').insert({ subasta_id, datos }).select('id, subasta_id, datos').single()); },
+    async quitarFoto(id) { ok(await sb.from('fotos').delete().eq('id', id)); },
+    async ajuste(nombre) { return ok(await sb.from('ajustes').select('valor').eq('nombre', nombre).maybeSingle())?.valor ?? ''; },
+    async guardarAjuste(nombre, valor) { ok(await (valor ? sb.from('ajustes').upsert({ nombre, valor }) : sb.from('ajustes').delete().eq('nombre', nombre))); },
     async ejecuciones() { return ok(await sb.from('ejecuciones').select('*').order('momento', { ascending: false }).limit(30)); },
   };
 }
 
 function conEjemplos() {
   const CLAVE = 'subastas-prueba-v1';
-  let filas;
+  let filas, fotos = [], ultima = 0, ajuste = ''; // las fotos de prueba no se guardan
   const guardarTodo = () => localStorage.setItem(CLAVE, JSON.stringify(filas));
   const buscar = (id) => filas.find((s) => s.id === id);
   return {
@@ -58,7 +71,12 @@ function conEjemplos() {
       return id;
     },
     async seguir(id, cambios) { const s = buscar(id); s.seguimiento = { ...s.seguimiento, ...cambios }; guardarTodo(); },
-    async descartar(id) { buscar(id).descartada = true; guardarTodo(); },
+    async descartar(id, descartada = true) { buscar(id).descartada = descartada; guardarTodo(); },
+    async fotos() { return [...fotos]; },
+    async anadirFoto(subasta_id, datos) { const f = { id: ++ultima, subasta_id, datos }; fotos.push(f); return f; },
+    async quitarFoto(id) { fotos = fotos.filter((f) => f.id !== id); },
+    async ajuste() { return ajuste; },
+    async guardarAjuste(nombre, valor) { ajuste = valor; },
     async ejecuciones() { return []; },
   };
 }
