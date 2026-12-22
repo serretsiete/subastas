@@ -162,8 +162,8 @@ function partesDe(texto) {
   if (!/^Subasta con varios lotes/i.test(texto)) return [[1, texto]];
   const cortes = [];
   // Un "Lote 3:" dentro de una descripcion no cuenta si rompe el orden.
-  for (const m of texto.matchAll(/(?:^|\s)Lote (\d{1,3}): /g)) if (+m[1] > (cortes.at(-1)?.n ?? 0)) cortes.push({ n: +m[1], en: m.index, desde: m.index + m[0].length });
-  return cortes.map((c, i) => [c.n, texto.slice(c.desde, cortes[i + 1]?.en).trim()]);
+  for (const m of texto.matchAll(/(?:^|\s)Lote (\d{1,6}): /g)) if (+m[1] > (cortes.at(-1)?.n ?? 0)) cortes.push({ n: +m[1], en: m.index, desde: m.index + m[0].length });
+  return !cortes.length ? [[1, texto]] : cortes.map((c, i) => [c.n, texto.slice(c.desde, cortes[i + 1]?.en).trim()]);
 }
 
 function leerAlerta(texto, lugares) {
@@ -180,7 +180,7 @@ function leerAlerta(texto, lugares) {
     return {
       id: m[1], alerta: true, estado: estadoDe(cabeza.match(/Estado:([^[]*?)(?=\[|Fecha prevista|$)/)?.[1]), organismo: null,
       fin: fechaDe((cabeza.match(/Fecha prevista de finalizaci[oó]n:([^\]]*)/)?.[1] ?? '').replace(/ a las /, ' ')),
-      lotes: partesDe(desc).map(([numero, x]) => ({ numero, ...loteDeTexto(x, { pista, prov, municipios: lugares.municipios }) })),
+      lotes: partesDe(desc).map(([numero, x]) => ({ numero, ...loteDeTexto(x, { pista, prov: prov ?? provinciaDelTexto(x, null, lugares), municipios: lugares.municipios }) })),
     };
   });
 }
@@ -202,6 +202,9 @@ function provinciaDeSitio(sitio, { provincias, municipios }) {
 function provinciaDelTexto(texto, delOrganismo, { provincias, municipios }) {
   const dichas = new Set([...texto.matchAll(/\(([^()]{3,30})\)|provincia de ([\p{L} ]{3,25})/giu)].map((m) => provinciaDe(m[1] ?? m[2], provincias)).filter(Boolean));
   if (dichas.size) return dichas.size === 1 ? [...dichas][0] : null;
+  // "08718 CABRERA": el codigo postal vale si detras va un municipio de esa provincia.
+  const postal = [...texto.matchAll(/\b(\d\d)\d{3}\b/g)].map((m) => m[1]).find((c) => provincias.some((p) => p.cod === c) && municipioDe(texto, c, municipios));
+  if (postal) return postal;
   return delOrganismo && municipioDe(texto, delOrganismo, municipios) ? delOrganismo : null;
 }
 
