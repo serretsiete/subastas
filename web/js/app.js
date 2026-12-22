@@ -1,9 +1,10 @@
-import { datos, MODO_PRUEBA } from './datos.js?v=7';
-import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir } from './imagenes.js?v=7';
-import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, problemasDeFuentes, salida, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=7';
-import { enCanarias, pintarMapa } from './mapa.js?v=7';
-import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=7';
-import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=7';
+import { datos, MODO_PRUEBA } from './datos.js?v=8';
+import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir } from './imagenes.js?v=8';
+import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, problemasDeFuentes, salida, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=8';
+import { CLASES_BANCO, PROVINCIAS_BANCO, deBanco, enIdealista, portalDe, portales } from './bancos.js?v=8';
+import { enCanarias, pintarMapa } from './mapa.js?v=8';
+import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=8';
+import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=8';
 
 const DIA = 86_400_000;
 const MAX_FOTOS = 8;
@@ -15,6 +16,7 @@ const SECCIONES = {
   inmuebles: { nombre: 'Inmuebles', tipo: 'inmueble', ambito: 'Cataluña', foto: 'Girona' },
   vehiculos: { nombre: 'Vehículos', tipo: 'vehiculo', ambito: 'Toda España', foto: 'Used car' },
   pertenencias: { nombre: 'Pertenencias', tipo: 'pertenencia', ambito: 'Cataluña', foto: 'Flea market' },
+  bancos: { nombre: 'Bancos' },
   favoritas: { nombre: 'Favoritas' },
   clasificar: { nombre: 'Por clasificar', tipo: 'sin_clasificar' },
 };
@@ -34,6 +36,7 @@ let municipios = new Map();
 const filtros = {}; // por seccion
 const mostradas = {}; // cuantas tarjetas se ensenan en cada seccion
 const enMapa = {}; // secciones que se estan viendo en el mapa
+const enBancos = { clase: 'vivienda', prov: ORIGEN.cod.slice(0, 2), muni: '', max: '', m2: '' }; // lo que se busca en Bancos
 const pueblos = { q: '', prov: '', con: '', tope: 60 }; // filtros de la lista de ayuntamientos
 let claveMapas = '';
 let panelAbierto = matchMedia('(min-width: 961px)').matches;
@@ -48,6 +51,8 @@ const diaCorto = (f) => (f ? new Intl.DateTimeFormat('es-ES', { ...zona, day: 'n
 const miles = (n) => Number(n).toLocaleString('es-ES', { useGrouping: 'always' });
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 const provincia = (cod) => provincias.find((p) => p.cod === cod);
+/** Lo que se subasta de verdad, sin los inmuebles de bancos guardados a mano. */
+const deSubasta = () => subastas.filter((s) => !deBanco(s));
 const buscarSubasta = (id) => subastas.find((s) => s.id === Number(id));
 const fotosDe = (id) => fotos.filter((f) => f.subasta_id === id);
 /** El INE escribe "Selva del Camp, La"; aqui, "La Selva del Camp". */
@@ -233,7 +238,7 @@ async function loteMercado(s, l) {
   const enlaces = busquedas(s, l, clase, municipio, prov, m2);
   return `${s.lotes.length > 1 ? `<h3>Lote ${l.numero}</h3>` : ''}
     ${cifra ? `<p class="precio">${cifra}</p>` : ''}
-    ${r == null ? '' : `<p><b>La salida está un ${textoRebaja(r)}</b> (${eur(sal)}${cargas ? ` más ${eur(cargas)} de cargas` : ''}).</p>`}
+    ${r == null ? '' : `<p><b>${deBanco(s) ? 'El precio' : 'La salida'} está un ${textoRebaja(r)}</b> (${eur(sal)}${cargas ? ` más ${eur(cargas)} de cargas` : ''}).</p>`}
     <p class="ambito">${nota}</p>
     <p class="portales"><span>Ver anuncios parecidos:</span> ${enlaces.map(([n, u]) => `<a class="boton suave" href="${urlSegura(u)}" target="_blank" rel="noopener noreferrer">${n}</a>`).join('')}</p>`;
 }
@@ -265,22 +270,24 @@ function tarjeta(s, tipo) {
   const claves = [...clavesDe(l), lotes.length > 1 && `${lotes.length} lotes`].filter(Boolean), no = faltan(l);
   if (!claves.length && !no.length) claves.push(claseDe(s, l));
   const fav = !!s.seguimiento?.favorita, parte = parteDe(l), sinTipo = l.tipo === 'sin_clasificar';
+  const banco = deBanco(s);
+  if (banco && l.detalles?.vendido) claves.push('ya no está a la venta');
   const maximo = s.seguimiento?.puja_maxima, borrar = diasParaBorrar(s);
   const lugar = sinTipo ? s.organismo : [nombreLugar(l), lejos(l)].filter(Boolean).join(', ');
   return `<li class="tarjeta">
     <a href="#/subasta/${s.id}">
       <span class="foto">${portada(s, l)}${p.clase === 'urgente' ? `<span class="urge">${p.resta[0].toUpperCase()}${esc(p.resta.slice(1))}</span>` : ''}</span>
       <span class="cuerpo">
-        <span class="precio">${sal ? `<small>Puja desde</small> ${eur(sal.valor)}` : valor != null ? `<small>Valor</small> ${eur(valor)}` : '<small>Precio de salida sin publicar</small>'}</span>
-        <span class="dinero"><b>Depósito: ${dep ? eur(dep.valor) : SIN}</b>${sal && valor != null && Number(valor) !== sal.valor ? `<span>Valor: ${eur(valor)}</span>` : ''}${!sal && valor != null ? '<span>Puja mínima: sin publicar</span>' : ''}</span>
+        <span class="precio">${banco ? (valor == null ? '<small>Precio sin apuntar</small>' : `<small>Precio</small> ${eur(valor)}`) : sal ? `<small>Puja desde</small> ${eur(sal.valor)}` : valor != null ? `<small>Valor</small> ${eur(valor)}` : '<small>Precio de salida sin publicar</small>'}</span>
+        ${banco ? `<span class="dinero"><span>Banco: ${esc(s.organismo)}</span></span>` : `<span class="dinero"><b>Depósito: ${dep ? eur(dep.valor) : SIN}</b>${sal && valor != null && Number(valor) !== sal.valor ? `<span>Valor: ${eur(valor)}</span>` : ''}${!sal && valor != null ? '<span>Puja mínima: sin publicar</span>' : ''}</span>`}
         ${lineaMercado(s, l)}
         <strong>${esc(s.titulo)}</strong>
         <span class="lugar">${esc(lugar)}</span>
         ${claves.length ? `<span class="claves">${claves.map(esc).join(', ')}</span>` : ''}
-        ${no.length ? `<span class="claves falta">Sin publicar: ${no.join(', ')}</span>` : ''}
+        ${no.length && !banco ? `<span class="claves falta">Sin publicar: ${no.join(', ')}</span>` : ''}
         ${parte ? `<span class="parte">${esc(parte)}</span>` : ''}
-        <span class="cuando ${p.clase}">${esc([p.fecha, p.clase === 'urgente' ? '' : p.resta].filter(Boolean).join(', '))}</span>
-        ${maximo ? `<span class="claves">Tu máximo: ${eur(maximo)}${sal && Number(maximo) < sal.valor ? ', no llega a la salida' : ''}</span>` : ''}
+        <span class="cuando ${p.clase}">${banco ? `Guardado el ${diaCorto(s.creada)}` : esc([p.fecha, p.clase === 'urgente' ? '' : p.resta].filter(Boolean).join(', '))}</span>
+        ${maximo ? `<span class="claves">Tu máximo: ${eur(maximo)}${sal && Number(maximo) < sal.valor ? ', no llega a' + (banco ? 'l precio' : ' la salida') : ''}</span>` : ''}
         ${borrar != null ? `<span class="claves">Se borra ${borrar ? `en ${plural(borrar, 'día', 'días')}` : 'esta noche'}</span>` : ''}
       </span>
     </a>
@@ -303,7 +310,7 @@ function avisoFuentes() {
 }
 
 function inicio() {
-  const vivas = subastas.filter((s) => !terminada(s));
+  const vivas = deSubasta().filter((s) => !terminada(s));
   const de = (t) => vivas.filter((s) => s.lotes.some((l) => l.tipo === t));
   const pendientes = de('sin_clasificar').length;
   const principales = ['inmuebles', 'vehiculos', 'pertenencias'];
@@ -352,7 +359,7 @@ function pasaLote(s, l, f) {
 
 function filtrar(tipo, f) {
   const palabras = sinAcentos(f.q).split(/\s+/).filter(Boolean);
-  const r = subastas.filter((s) => {
+  const r = deSubasta().filter((s) => {
     const e = estado(s);
     if (f.estado === 'en_curso' && terminada(s)) return false;
     if (f.estado === 'terminadas' && !terminada(s)) return false;
@@ -389,7 +396,7 @@ const opciones = (obj, actual) => Object.entries(obj).map(([v, t]) => opcion(v, 
 /** Valores que existen de verdad en los datos: [clave, texto]. */
 function presentes(tipo, leer) {
   const m = new Map();
-  for (const s of subastas) for (const l of s.lotes) {
+  for (const s of deSubasta()) for (const l of s.lotes) {
     if (l.tipo !== tipo) continue;
     const x = leer(l);
     if (x?.[0]) m.set(x[0], x[1]);
@@ -401,7 +408,7 @@ function camposFiltro(tipo, f) {
   const lista = (nombre, titulo, todos, xs) => `<label>${titulo}<select name="${nombre}">${opcion('', todos, f[nombre])}${xs.map(([v, t]) => opcion(v, t, f[nombre])).join('')}</select></label>`;
   const num = (nombre, titulo, extra = 'step="any"') => `<label>${titulo}<input type="number" inputmode="numeric" min="0" ${extra} name="${nombre}" value="${esc(f[nombre])}"></label>`;
   const casilla = (nombre, titulo) => `<label class="marca-si"><input type="checkbox" name="${nombre}" value="1" ${f[nombre] ? 'checked' : ''}>${titulo}</label>`;
-  const organismos = () => lista('unidad', 'Organismo', 'Todos', [...new Set(subastas.filter((s) => s.lotes.some((l) => l.tipo === tipo)).map((s) => s.organismo).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es')).map((o) => [o, o]));
+  const organismos = () => lista('unidad', 'Organismo', 'Todos', [...new Set(deSubasta().filter((s) => s.lotes.some((l) => l.tipo === tipo)).map((s) => s.organismo).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es')).map((o) => [o, o]));
   if (tipo === 'sin_clasificar') return organismos();
   const provs = presentes(tipo, (l) => (!f.ccaa || provincia(l.cod_provincia)?.ccaa === f.ccaa) && [l.cod_provincia, provincia(l.cod_provincia)?.nombre ?? '']);
   const munis = presentes(tipo, (l) => (!f.prov || l.cod_provincia === f.prov) && (!f.ccaa || provincia(l.cod_provincia)?.ccaa === f.ccaa) && [l.cod_municipio, municipios.get(l.cod_municipio) ?? '']);
@@ -449,7 +456,7 @@ function listado(clave) {
   const { nombre, tipo, ambito } = SECCIONES[clave];
   const f = filtroDe(clave);
   const cuenta = {};
-  for (const s of subastas) if (!terminada(s)) for (const k of new Set(s.lotes.filter((l) => l.tipo === tipo).map((l) => subtipo(s, l)))) cuenta[k] = (cuenta[k] ?? 0) + 1;
+  for (const s of deSubasta()) if (!terminada(s)) for (const k of new Set(s.lotes.filter((l) => l.tipo === tipo).map((l) => subtipo(s, l)))) cuenta[k] = (cuenta[k] ?? 0) + 1;
   marco(clave, `
     <h1>${nombre}${ambito ? ` en ${ambito === 'Cataluña' ? 'Cataluña' : 'toda España'}` : ''}</h1>
     ${ambito ? '' : '<p class="ambito">Estos anuncios no dicen qué se subasta. Ábrelos en el portal oficial y elige qué son: pasarán a su sección.</p>'}
@@ -493,7 +500,8 @@ function pintarResultados(clave) {
 }
 
 /** Agrupa por municipio lo que pasa los filtros y lo pinta en el mapa. */
-async function mapaDe(lista, tipo, f) {
+async function mapaDe(lista, tipo, f, banco = false) {
+  const [uno, varios] = banco ? ['inmueble', 'inmuebles'] : ['subasta', 'subastas'];
   const lugares = new Map(), situadas = new Set();
   for (const s of lista) for (const l of s.lotes) {
     const p = l.tipo === tipo && pasaLote(s, l, f) && situacion(l);
@@ -507,13 +515,86 @@ async function mapaDe(lista, tipo, f) {
   // Si en una capital hay de las dos clases, se separan un poco para poder pulsar ambas.
   const puntos = [...lugares.values()].map((g) => ({ ...g, cuantas: g.suyas.size, lon: g.lon + (g.aprox && lugares.has(g.cod) ? 0.06 : 0) }));
   const fuera = lista.length - situadas.size, casa = situacion({ cod_municipio: ORIGEN.cod });
-  document.getElementById('nota-mapa').textContent = [puntos.length && 'Pulsa un punto para ver sus subastas.', puntos.some((x) => x.aprox) && 'Los de borde discontinuo solo publican la provincia: están en la capital.', puntos.some(enCanarias) && !puntos.every(enCanarias) && 'También hay en Canarias: aleja el mapa para verlas.', fuera && `${plural(fuera, 'subasta no publica', 'subastas no publican')} dónde está el bien y no ${fuera === 1 ? 'sale' : 'salen'}.`].filter(Boolean).join(' ');
+  document.getElementById('nota-mapa').textContent = [puntos.length && `Pulsa un punto para ver sus ${varios}.`, puntos.some((x) => x.aprox) && 'Los de borde discontinuo solo publican la provincia: están en la capital.', puntos.some(enCanarias) && !puntos.every(enCanarias) && 'También hay en Canarias: aleja el mapa para verlas.', fuera && `${plural(fuera, `${uno} no indica`, `${varios} no indican`)} dónde está el bien y no ${fuera === 1 ? 'sale' : 'salen'}.`].filter(Boolean).join(' ');
   await pintarMapa(document.getElementById('mapa'), puntos, casa && { ...casa, nombre: ORIGEN.nombre }, (clave) => {
     const g = lugares.get(clave), caja = document.getElementById('del-lugar');
     caja.innerHTML = `<div class="fila"><h2 tabindex="-1">${esc(g.nombre)}</h2></div>${rejilla([...g.suyas].sort(porCierre), tipo)}`;
     caja.querySelector('h2').focus({ preventScroll: true });
     caja.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' });
   });
+}
+
+// ---------------------------------------------------------------- Bancos
+function bancos() {
+  const guardados = subastas.filter(deBanco).sort(porDistancia('inmueble'));
+  marco('bancos', `<h1>Inmuebles de bancos en Cataluña</h1>
+    <p class="ambito">Aquí no se puja: se compra a precio fijo o se hace una oferta. Elige lo que buscas y se abre ya filtrado.</p>
+    <form class="catalogo" data-form="bancos">
+      <fieldset class="clases"><legend class="oculto">Tipo de inmueble</legend>${Object.entries(CLASES_BANCO).map(([k, t]) => `<label><input type="radio" name="clase" value="${k}" ${enBancos.clase === k ? 'checked' : ''}><span>${t}</span></label>`).join('')}</fieldset>
+      <div class="campos busca-bancos">
+        <label>Provincia<select name="prov">${PROVINCIAS_BANCO.map((c) => opcion(c, provincia(c)?.nombre, enBancos.prov)).join('')}</select></label>
+        <label>Municipio<select name="muni">${municipiosDeBanco()}</select></label>
+        <label>Precio hasta (€)<input type="number" name="max" min="0" step="1000" inputmode="numeric" value="${esc(enBancos.max)}"></label>
+        <label id="campo-m2">Desde (m²)<input type="number" name="m2" min="0" inputmode="numeric" value="${esc(enBancos.m2)}"></label>
+      </div></form>
+    <div id="portales-banco"></div>
+    <section class="lote"><div class="fila-boton"><h2>Los que has guardado</h2><span class="acciones">${guardados.length ? `<button type="button" class="boton suave" data-accion="mapa-bancos">${enMapa.bancos ? 'Ver lista' : 'Ver mapa'}</button>` : ''}<a class="boton" href="#/nuevo-banco">Guardar un inmueble</a></span></div>
+      ${enMapa.bancos && guardados.length ? '<div id="mapa" class="lienzo"></div><p class="ambito" id="nota-mapa"></p><div id="del-lugar"></div>'
+      : rejilla(guardados, 'inmueble', 'Todavía ninguno. Cuando veas uno que te guste, copia su enlace y guárdalo: tendrás aquí su precio, la comparación con el mercado, tus notas y tus fotos.')}</section>
+    <div id="webs-banco"></div>`);
+  pintarPortales();
+  if (enMapa.bancos && guardados.length) intentar(() => mapaDe(guardados, 'inmueble', FILTRO_VACIO, true));
+}
+
+const municipiosDeBanco = () => opcion('', 'Toda la provincia', enBancos.muni) + [...municipios].filter(([c]) => c.startsWith(enBancos.prov)).map(([c, n]) => [c, natural(n)]).sort((a, b) => a[1].localeCompare(b[1], 'es')).map(([c, n]) => opcion(c, n, enBancos.muni)).join('');
+
+function pintarPortales() {
+  const prov = provincia(enBancos.prov)?.nombre, muni = natural(municipios.get(enBancos.muni)), que = CLASES_BANCO[enBancos.clase].toLowerCase();
+  const fuera = 'target="_blank" rel="noopener noreferrer"';
+  document.getElementById('campo-m2').hidden = enBancos.clase === 'garaje';
+  document.getElementById('portales-banco').innerHTML = `
+    <div class="banda"><span><b>Todos los bancos a la vez.</b> ${esc(`Idealista los reúne y deja ver solo los ${que === 'viviendas' ? 'pisos y casas' : que} de bancos en ${muni ?? `la provincia de ${prov}`}, del más barato al más caro`)}.</span>
+      <a class="boton" href="${esc(enIdealista(enBancos, muni, prov))}" ${fuera}>Ver ${que} de bancos</a></div>`;
+  document.getElementById('webs-banco').innerHTML = `<section class="lote"><h2>La web de cada banco</h2>
+      <p class="ambito">Sus condiciones no permiten copiar aquí los anuncios. Las que pone «${esc(prov)}» se abren ya en esa provincia; en las demás tendrás que elegirla allí.</p>
+      <ul class="otros">${portales(enBancos, prov).map(([n, quien, url, directa]) => `<li><span><b>${n}</b>. ${esc(quien)}</span><a class="boton suave" href="${esc(url)}" ${fuera}>${directa ? `Ver ${esc(prov)}` : 'Abrir'}<span class="oculto"> en ${n}</span></a></li>`).join('')}</ul></section>`;
+}
+
+function formularioBanco(s = null) {
+  const l = s?.lotes[0] ?? {}, d = l.detalles ?? {}, prov = l.cod_provincia ?? enBancos.prov;
+  const campo = (n, t, v, extra = '') => `<label>${t}<input name="${n}" value="${esc(v)}" ${extra}></label>`;
+  marco('bancos', `<a class="volver" href="${s ? `#/subasta/${s.id}` : '#/bancos'}">← Volver</a>
+    <h1>${s ? 'Corregir' : 'Guardar un inmueble de banco'}</h1>
+    <form data-form="banco" data-id="${s?.id ?? ''}" class="campos">
+      <label class="ancho">Enlace del anuncio<input name="enlace" type="url" pattern="https?://.+" required placeholder="https://…" value="${esc(s?.enlace)}"></label>
+      <label class="ancho">Título<input name="titulo" maxlength="300" required placeholder="Piso en la calle Mayor" value="${esc(s?.titulo)}"></label>
+      <label>Tipo<select name="clase">${clasesDe('inmueble').map(([k, t]) => opcion(k, t, d.subtipo ?? 'vivienda')).join('')}</select></label>
+      ${campo('precio', 'Precio (€)', l.valor_subasta, 'type="number" min="0" step="0.01"')}
+      ${campo('superficie', 'Superficie (m²)', d.superficie, 'type="number" min="0" step="0.01"')}
+      <label>Provincia<select name="cod_provincia">${PROVINCIAS_BANCO.map((c) => opcion(c, provincia(c)?.nombre, prov)).join('')}</select></label>
+      <label>Municipio<select name="cod_municipio">${opcionesMunicipio(prov, l.cod_municipio)}</select></label>
+      ${campo('referencia_catastral', 'Referencia catastral', d.referencia_catastral, 'maxlength="20" placeholder="Si la sabes: trae la foto"')}
+      <label class="ancho">Descripción<textarea name="descripcion" rows="3">${esc(l.descripcion)}</textarea></label>
+      ${s ? `<label class="marca-si ancho"><input type="checkbox" name="vendido" value="1" ${d.vendido ? 'checked' : ''}>Ya no está a la venta</label>` : ''}
+      <button class="boton">Guardar</button>
+    </form>
+    <p class="ambito">Queda en Bancos y en Favoritas. Si lo quitas de favoritas, se borra a los 90 días.</p>`);
+}
+
+async function guardarBanco(form) {
+  const v = Object.fromEntries(new FormData(form)), id = Number(form.dataset.id) || null, previa = id ? buscarSubasta(id) : null;
+  const enlace = v.enlace.trim(), repetido = !id && subastas.find((s) => deBanco(s) && s.enlace === enlace);
+  if (repetido) { avisar('Este inmueble ya estaba guardado.'); location.hash = `#/subasta/${repetido.id}`; return; }
+  const n = (x) => (x === '' ? null : Number(x)), antes = previa?.lotes[0] ?? {};
+  const { superficie, referencia_catastral, vendido, ...resto } = antes.detalles ?? {};
+  const detalles = { ...resto, subtipo: v.clase, ...(v.superficie && { superficie: Number(v.superficie) }), ...(v.referencia_catastral.trim() && { referencia_catastral: v.referencia_catastral.trim().toUpperCase() }), ...(v.vendido && { vendido: true }) };
+  const lote = { tipo: 'inmueble', descripcion: v.descripcion.trim() || null, cod_provincia: v.cod_provincia, cod_municipio: v.cod_municipio || null, valor_subasta: n(v.precio), tasacion: null, puja_minima: null, deposito: null, detalles };
+  const nuevo = await datos.guardar({ id_oficial: previa?.id_oficial ?? `BANCO-${crypto.randomUUID()}`, fuente: 'manual', publicada: previa?.publicada ?? null, enlace_boe: null, celebracion: null,
+    titulo: v.titulo.trim(), organismo: portalDe(enlace), estado: 'activa', enlace, inicio: null, fin: null, lotes: [lote] }, id);
+  if (!id) await datos.seguir(nuevo, { favorita: true }); // las favoritas sin fecha no se borran solas
+  await recargar();
+  avisar('Inmueble guardado.');
+  location.hash = `#/subasta/${nuevo}`;
 }
 
 // ---------------------------------------------------------------- Ayuntamientos
@@ -531,7 +612,7 @@ function ayuntamientos() {
 
 function pintarPueblos() {
   const vivas = new Map(); // municipio -> { tipo: cuantas }
-  for (const s of subastas) {
+  for (const s of deSubasta()) {
     if (terminada(s)) continue;
     for (const k of new Set(s.lotes.filter((l) => l.cod_municipio && l.tipo !== 'sin_clasificar').map((l) => `${l.cod_municipio} ${l.tipo}`))) {
       const [cod, tipo] = k.split(' '), c = vivas.get(cod) ?? {};
@@ -585,7 +666,7 @@ function galeria(s) {
     <figure><div class="grande"><span class="hueco">${esc(claseDe(s, l))}</span><img id="grande" alt="" hidden><span class="punto" hidden></span></div><figcaption id="pie"></figcaption></figure>
     <div class="miniaturas"><span id="minis"></span>
       ${fotosDe(s.id).length < MAX_FOTOS ? `<label class="subir"><input type="file" accept="image/*" multiple data-fotos="${s.id}"><span>Añadir fotos</span></label>` : ''}</div>
-    <p class="ayuda"><button type="button" class="enlace" data-accion="portada" hidden>Usar como portada</button> <button type="button" class="enlace" data-accion="quitar-foto" hidden>Quitar esta foto</button> <span>¿La subasta oficial tiene fotos? Copia una allí (botón derecho, «Copiar imagen») y pégala aquí con Ctrl+V: saldrá la primera.</span></p>
+    <p class="ayuda"><button type="button" class="enlace" data-accion="portada" hidden>Usar como portada</button> <button type="button" class="enlace" data-accion="quitar-foto" hidden>Quitar esta foto</button> <span>¿El anuncio original tiene fotos? Copia una allí (botón derecho, «Copiar imagen») y pégala aquí con Ctrl+V: saldrá la primera.</span></p>
   </section>`;
 }
 
@@ -674,6 +755,7 @@ function refrescarGaleria(id) {
 
 /** Precio de salida, deposito y valor, con la explicacion de cada uno. */
 function resumenDinero(s, l) {
+  if (deBanco(s)) return `<p class="precio">${l.valor_subasta == null ? '<small>Precio sin apuntar</small>' : eur(l.valor_subasta)}</p><p class="ambito">Precio de venta que apuntaste el ${diaCorto(s.creada)}. Puede haber cambiado en su web.</p>`;
   const sal = salida(s, l), dep = deposito(s, l), cargas = l.detalles?.cargas;
   const linea = (k, v, nota) => `<div><dt>${k}</dt><dd>${v == null ? 'Sin publicar' : eur(v)}</dd>${nota ? `<p>${esc(nota)}</p>` : ''}</div>`;
   return `<dl class="dinero">${linea('Puja desde', sal?.valor, sal?.nota ?? 'Mira el importe en el anuncio oficial.')}${linea('Depósito para pujar', dep?.valor, dep?.nota ?? 'Mira el importe en el anuncio oficial.')}${linea('Valor de subasta', l.valor_subasta)}${linea('Cargas anteriores', cargas, cargas > 0 ? 'Las asume quien compra.' : '')}</dl>`;
@@ -686,8 +768,8 @@ function ficha(id) {
   const enlace = urlSegura(s.enlace), boe = urlSegura(s.enlace_boe);
   const lotes = [...s.lotes].sort((a, c) => a.numero - c.numero);
   const precios = lotes.map((l) => precioDe(s, l)).filter((x) => x != null);
-  const [uno] = lotes, solo = lotes.length === 1, parte = solo ? parteDe(uno) : '';
-  marco(Object.keys(SECCIONES).find((k) => SECCIONES[k].tipo === uno.tipo) ?? '', `
+  const banco = deBanco(s), [uno] = lotes, solo = lotes.length === 1, parte = solo ? parteDe(uno) : '';
+  marco(banco ? 'bancos' : Object.keys(SECCIONES).find((k) => SECCIONES[k].tipo === uno.tipo) ?? '', `
     <a class="volver" href="#/inicio" data-accion="volver">← Volver</a>
     <div class="ficha">
       ${galeria(s)}
@@ -696,10 +778,10 @@ function ficha(id) {
         <p class="lugar">${esc([...new Set(lotes.filter((l) => l.tipo !== 'sin_clasificar').map((l) => [l.detalles?.direccion, nombreLugar(l)].filter(Boolean).join('. ')))].join(' · ') || s.organismo)}</p>
         ${solo ? resumenDinero(s, uno) : `<p class="precio">${precios.length ? `<small>Puja desde</small> ${eur(Math.min(...precios))}` : '<small>Precio de salida sin publicar</small>'}</p><p class="ambito">Cada lote tiene su precio y su depósito, más abajo.</p>`}
         ${parte ? `<p class="parte">${esc(parte)}, no la propiedad completa</p>` : ''}
-        <p class="plazo-grande ${p.clase}"><b>${esc(p.fecha)}</b>${p.resta ? `${p.resta[0].toUpperCase()}${esc(p.resta.slice(1))}` : ''}</p>
+        ${banco ? '' : `<p class="plazo-grande ${p.clase}"><b>${esc(p.fecha)}</b>${p.resta ? `${p.resta[0].toUpperCase()}${esc(p.resta.slice(1))}` : ''}</p>`}
         ${b != null ? `<p class="nota-borrado">Se borra ${b === 0 ? 'esta noche' : `en ${plural(b, 'día', 'días')}`}, con sus fotos y notas.</p>` : ''}
         <div class="botonera">
-          ${enlace ? `<a class="boton" href="${enlace}" target="_blank" rel="noopener noreferrer" ${necesitaPasos(s.enlace) ? `data-accion="oficial" data-id="${s.id}"` : ''}>Ir a esta subasta</a>` : ''}
+          ${enlace ? `<a class="boton" href="${enlace}" target="_blank" rel="noopener noreferrer" ${necesitaPasos(s.enlace) ? `data-accion="oficial" data-id="${s.id}"` : ''}>${banco ? 'Ver el anuncio' : 'Ir a esta subasta'}</a>` : ''}
           ${lotes.some((l) => l.tipo !== 'sin_clasificar') ? `<button class="boton mercado-ver" data-accion="mercado" data-id="${s.id}">Ver precio de mercado</button>` : ''}
           <button class="boton suave" data-accion="favorita" data-id="${s.id}" aria-pressed="${!!g.favorita}">${CORAZON}<span>${g.favorita ? 'Guardada' : 'Guardar'}</span></button>
           <a class="boton suave" href="#/editar/${s.id}">Corregir</a>
@@ -714,7 +796,7 @@ function ficha(id) {
       const d = l.detalles ?? {}, ref = refCatastral(l);
       const sal = salida(s, l), dep = deposito(s, l), dist = distancia(l);
       const dato = (k, v) => fila(k, v || 'Sin publicar');
-      const datosLote = `${dato('Puja desde', sal && eur(sal.valor))}${dato('Depósito para pujar', dep && eur(dep.valor))}${dato('Valor de subasta', eur(l.valor_subasta))}${fila('Tasación', eur(l.tasacion))}${dato('Cargas anteriores', d.cargas === 0 ? 'Ninguna' : eur(d.cargas))}
+      const datosLote = `${banco ? dato('Precio', eur(l.valor_subasta)) : `${dato('Puja desde', sal && eur(sal.valor))}${dato('Depósito para pujar', dep && eur(dep.valor))}${dato('Valor de subasta', eur(l.valor_subasta))}${fila('Tasación', eur(l.tasacion))}${dato('Cargas anteriores', d.cargas === 0 ? 'Ninguna' : eur(d.cargas))}`}
         ${fila('Se vende', parteDe(l))}${l.tipo === 'sin_clasificar' ? '' : fila(l.tipo === 'vehiculo' && s.fuente === 'seg_social' ? 'Provincia que lo subasta' : 'Ubicación', nombreLugar(l))}${fila(`Distancia a ${ORIGEN.nombre}`, dist && `${dist.km} km en línea recta${dist.aprox ? ', hasta la capital de la provincia' : ''}`)}
         ${l.tipo === 'inmueble' ? `${dato('Superficie', d.superficie && `${miles(d.superficie)} m²`)}${dato('Referencia catastral', d.referencia_catastral)}` : ''}
         ${l.tipo === 'vehiculo' ? `${dato('Marca', d.marca)}${dato('Modelo', d.modelo)}${dato(d.anio_estimado ? 'Año aproximado, por la matrícula' : 'Año', d.anio)}${dato('Kilómetros', d.kilometros && miles(d.kilometros))}${dato('Combustible', d.combustible)}${dato('Matrícula', d.matricula)}${dato('Llaves', d.llaves)}${dato('Documentación', d.documentacion)}` : ''}`;
@@ -725,17 +807,17 @@ function ficha(id) {
         ${datosLote.trim() ? `<dl class="datos">${datosLote}</dl>` : '<p class="ambito">El anuncio del BOE no da más datos. Están en el anuncio oficial.</p>'}
         ${ref ? `<p class="mapa" data-mapa="${ref}"></p>` : d.direccion ? `<p class="mapa"><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${d.direccion}, ${d.codigo_postal ?? ''} ${nombreLugar(l)}`)}" target="_blank" rel="noopener noreferrer">Buscar la dirección en el mapa</a></p>` : ''}</section>`;
     }).join('')}
-    <section class="lote"><h2>Fechas y origen</h2><dl class="datos">
+    <section class="lote"><h2>${banco ? 'Origen' : 'Fechas y origen'}</h2><dl class="datos">
       ${fila('Apertura', fecha(s.inicio))}${fila('Fin para pujar u ofertar', fecha(s.fin))}${fila('Acto de subasta', fecha(s.celebracion))}${fila('Lugar del acto', uno.detalles?.lugar_acto)}
-      ${fila('Organismo', s.organismo)}${fila('Expediente', uno.detalles?.expediente)}${fila('Identificador', s.id_oficial)}${fila('Fuente', FUENTES[s.fuente])}</dl>
+      ${fila(banco ? 'Banco o portal' : 'Organismo', s.organismo)}${fila('Expediente', uno.detalles?.expediente)}${banco ? fila('Guardado', fecha(s.creada)) : fila('Identificador', s.id_oficial) + fila('Fuente', FUENTES[s.fuente])}</dl>
       ${boe && boe !== enlace ? `<p class="mapa"><a href="${boe}" target="_blank" rel="noopener noreferrer">Ver la publicación en el BOE</a></p>` : ''}</section>
     <section class="lote"><h2>Mis notas</h2>
       <form data-form="notas" data-id="${s.id}" class="campos">
-        <label>Mi puja máxima (€)<input type="number" name="puja_maxima" min="0" step="0.01" value="${esc(g.puja_maxima)}"></label>
+        <label>${banco ? 'Mi oferta máxima' : 'Mi puja máxima'} (€)<input type="number" name="puja_maxima" min="0" step="0.01" value="${esc(g.puja_maxima)}"></label>
         <label class="ancho">Notas<textarea name="nota" rows="3">${esc(g.nota)}</textarea></label>
         <button class="boton">Guardar notas</button>
       </form></section>
-    <p class="legal">Datos orientativos. Antes de pujar, comprueba siempre las cargas, las condiciones y los importes en el anuncio oficial.</p>`);
+    <p class="legal">${banco ? 'Antes de ofertar, pregunta si está ocupado, si se vende la propiedad completa y qué gastos y deudas asumes. «Cesión de remate» significa que todavía viene de una subasta y no se puede visitar ni hipotecar como un piso normal.' : 'Datos orientativos. Antes de pujar, comprueba siempre las cargas, las condiciones y los importes en el anuncio oficial.'}</p>`);
   prepararGaleria(id);
 }
 
@@ -772,6 +854,7 @@ const opcionesMunicipio = (prov, actual) => `<option value="">Sin indicar</optio
 function formulario(id) {
   const s = id ? subastas.find((x) => x.id === id) : { lotes: [{}], estado: 'activa' };
   if (!s) return ficha(id);
+  if (id && deBanco(s)) return formularioBanco(s);
   marco('', `
     <a class="volver" href="${id ? `#/subasta/${id}` : '#/inicio'}">← ${id ? 'Volver a la ficha' : 'Volver'}</a>
     <h1>${id ? 'Completar o corregir' : 'Añadir subasta'}</h1>
@@ -853,7 +936,7 @@ let dentro = false;
 function pintar() {
   if (!dentro) return login();
   const [, seccion = 'inicio', id] = location.hash.split('/');
-  ({ inicio, favoritas, fuentes, ayuntamientos, subasta: () => ficha(+id), nueva: () => formulario(), editar: () => formulario(+id) }[seccion]
+  ({ inicio, favoritas, fuentes, ayuntamientos, bancos, 'nuevo-banco': () => formularioBanco(), subasta: () => ficha(+id), nueva: () => formulario(), editar: () => formulario(+id) }[seccion]
     ?? (SECCIONES[seccion]?.tipo ? () => listado(seccion) : inicio))();
 }
 
@@ -947,6 +1030,7 @@ const acciones = {
     document.getElementById('panel').hidden = !panelAbierto;
     b.setAttribute('aria-expanded', panelAbierto);
   },
+  'mapa-bancos'() { enMapa.bancos = !enMapa.bancos; pintarSinSaltar(); },
   vista(b) {
     const k = b.dataset.seccion;
     enMapa[k] = !enMapa[k];
@@ -1036,7 +1120,8 @@ document.addEventListener('submit', async (e) => {
       await recargar();
       await fuentes();
       avisar(clave ? 'Street View activado.' : 'Clave quitada.');
-    } else if (f.dataset.form === 'subasta') await guardarFormulario(f);
+    } else if (f.dataset.form === 'banco') await guardarBanco(f);
+    else if (f.dataset.form === 'subasta') await guardarFormulario(f);
   });
   if (boton) boton.disabled = false;
 });
@@ -1054,8 +1139,17 @@ document.addEventListener('input', (e) => {
       document.querySelector(`[name="${campo}"]`).focus();
     } else pintarResultados(clave);
   }
+  const b = e.target.closest('[data-form="bancos"]');
+  if (b) {
+    const antes = enBancos.prov;
+    Object.assign(enBancos, Object.fromEntries(new FormData(b)));
+    if (enBancos.prov !== antes) { enBancos.muni = ''; b.elements.muni.innerHTML = municipiosDeBanco(); }
+    pintarPortales();
+  }
   const p = e.target.closest('[data-form="pueblos"]');
   if (p) { Object.assign(pueblos, { con: '', tope: 60 }, Object.fromEntries(new FormData(p))); pintarPueblos(); }
+  const alta = e.target.closest('[data-form="banco"]');
+  if (alta && e.target.name === 'cod_provincia') alta.elements.cod_municipio.innerHTML = opcionesMunicipio(e.target.value);
   const lote = e.target.closest('.lote-form');
   if (lote && e.target.name === 'tipo') {
     lote.dataset.tipo = e.target.value;

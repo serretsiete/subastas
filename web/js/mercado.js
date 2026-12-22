@@ -1,5 +1,5 @@
 // Precio de mercado orientativo y busquedas ya filtradas en los portales de anuncios.
-import { sinAcentos } from './calculos.js?v=7';
+import { sinAcentos } from './calculos.js?v=8';
 
 let precios = null; // euros por m2 de anuncios, por municipio
 let hacienda = null;
@@ -65,7 +65,7 @@ export async function estimarCoche(l) {
 }
 
 const ruta = (t) => sinAcentos(t).replace(/['’·]/g, (c) => (c === '·' ? '' : '-')).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-const IDEALISTA = { vivienda: 'viviendas', garaje: 'garajes', local: 'locales', nave: 'naves', trastero: 'trasteros', terreno: 'terrenos' };
+const IDEALISTA = { vivienda: 'viviendas', garaje: 'garajes', local: 'locales', nave: 'locales', trastero: 'trasteros', terreno: 'terrenos' };
 
 /** Busquedas ya filtradas: [nombre, url]. */
 export function busquedas(s, l, subtipo, municipio, provincia, m2 = l.detalles?.superficie) {
