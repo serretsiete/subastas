@@ -325,7 +325,7 @@ footer p { margin: 0; }
 .fuentes li > div > .luz.verde { color: #0b6b2e; }
 .fuentes li > div > .luz.naranja { color: #a34a00; }
 .fuentes li > div > .luz.rojo { color: var(--alerta); }
-.fuentes > li > .boton { flex: none; min-width: 130px; }
+.fuentes li > div > .fuentes > li > .boton { flex: none; min-width: 142px; }
 .fuentes strong { font-size: 1.08rem; }
 .fuentes summary { width: fit-content; min-height: 32px; padding: .2rem 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .fuentes details p { margin: .2rem 0 .5rem; color: var(--suave); white-space: pre-line; }
