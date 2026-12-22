@@ -361,3 +361,12 @@ footer p { margin: 0; }
 .grande:has(> img:not([hidden])) > .hueco { visibility: hidden; }
 .foto > .hueco, .grande > .hueco { background: #fff4b8; color: var(--tinta); font-weight: 600; }
 @media (max-width: 700px) { .fina > div { padding: 1.25rem 1rem; } .solapa > div { padding-bottom: 3.4rem; } }
+
+.baja { color: #1a7a3c; }
+.sube { color: var(--alerta); }
+.ventas { padding: 0; margin: 0; list-style: none; }
+.ventas li { display: flex; justify-content: space-between; gap: 1.5rem; padding: .6rem 0; border-top: 1px solid var(--linea); }
+.ventas li > span { display: grid; gap: .1rem; align-content: start; min-width: 0; overflow-wrap: anywhere; }
+.ventas li > span:last-child { flex: none; text-align: right; font-variant-numeric: tabular-nums; }
+.ventas small { color: var(--suave); font-size: .92rem; }
+form + .bienes { margin-top: 1.25rem; }
