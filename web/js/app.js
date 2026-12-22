@@ -1,6 +1,7 @@
-import { datos, MODO_PRUEBA } from './datos.js?v=3';
-import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir } from './imagenes.js?v=3';
-import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, salida, sinAcentos, usarCoordenadas } from './calculos.js?v=3';
+import { datos, MODO_PRUEBA } from './datos.js?v=4';
+import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir } from './imagenes.js?v=4';
+import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, salida, sinAcentos, usarCoordenadas } from './calculos.js?v=4';
+import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=4';
 
 const DIA = 86_400_000;
 const MAX_FOTOS = 8;
@@ -115,7 +116,7 @@ function marco(seccion, contenido, antes = '') {
     </div></header>
     ${antes}
     <main>${contenido}</main>
-    <footer><p>Datos del BOE, la Seguridad Social y CIDO (Diputació de Barcelona, CC BY).</p><div class="acciones"><a href="#/fuentes">Fuentes y copia de datos</a><button class="enlace" data-accion="salir">${MODO_PRUEBA ? 'Reiniciar prueba' : 'Cerrar sesión'}</button></div></footer>`;
+    <footer><p>Datos del BOE, la Seguridad Social y CIDO (Diputació de Barcelona, CC BY). Precios por m²: Idealista. Coordenadas: Wikidata.</p><div class="acciones"><a href="#/fuentes">Fuentes y copia de datos</a><button class="enlace" data-accion="salir">${MODO_PRUEBA ? 'Reiniciar prueba' : 'Cerrar sesión'}</button></div></footer>`;
   const nav = app.querySelector('nav'), actual = nav.querySelector('[aria-current]');
   if (actual) nav.scrollLeft = actual.offsetLeft - nav.offsetLeft - 20;
 }
@@ -174,6 +175,78 @@ const SIN = 'sin publicar';
 const lejos = (l) => { const d = distancia(l); return d && (d.aprox ? `a unos ${d.km} km` : d.km ? `a ${d.km} km` : 'en tu pueblo'); };
 const porPrecio = (s) => (a, b) => (precioDe(s, a) ?? Infinity) - (precioDe(s, b) ?? Infinity) || a.numero - b.numero;
 
+// ---------------------------------------------------------------- Precio de mercado
+/** Lo que se sabe sin consultar nada: el precio que apuntaste o la estimacion de la vivienda. */
+function mercadoRapido(s, l) {
+  const mio = s.seguimiento?.precio_mercado;
+  if (mio) return { valor: Number(mio), mio: true };
+  const x = estimarVivienda(l, subtipo(s, l));
+  return x?.local && x.fraccion === 1 ? x : null; // sin dato del municipio o solo una parte, la cifra engaña
+}
+/** Cuanto queda por debajo del mercado saliendo por el precio de salida, sumando las cargas. */
+function rebaja(s, l, valor) {
+  const sal = precioDe(s, l);
+  return sal == null || !valor ? null : Math.round((1 - (sal + Number(l.detalles?.cargas ?? 0)) / valor) * 100);
+}
+const textoRebaja = (r) => (r == null ? '' : r > 0 ? `${r} % por debajo` : r < 0 ? `${-r} % por encima` : 'igual que la salida');
+
+function lineaMercado(s, l) {
+  const m = mercadoRapido(s, l);
+  if (!m) return '';
+  const r = rebaja(s, l, m.valor);
+  return `<span class="mercado">Mercado: ${m.mio ? '' : 'unos '}${eur(m.valor)}${r == null ? '' : ` <b class="${r > 0 ? 'bien' : ''}">${textoRebaja(r)}</b>`}</span>`;
+}
+
+async function loteMercado(s, l) {
+  const clase = subtipo(s, l), d = l.detalles ?? {}, ref = l.tipo === 'inmueble' ? refCatastral(l) : null;
+  const municipio = natural(municipios.get(l.cod_municipio)), prov = provincia(l.cod_provincia)?.nombre;
+  const cat = ref ? await fichaCatastro(ref) : null;
+  const m2 = d.superficie || cat?.m2;
+  let cifra = '', nota = 'Para este tipo de bien no hay una cifra fiable. Compara con anuncios parecidos en los enlaces.', valor = null;
+  if (clase === 'vivienda') {
+    const x = estimarVivienda(l, clase, m2);
+    if (x) {
+      if (x.local && x.fraccion === 1) valor = x.valor;
+      cifra = `Unos ${eur(x.valor)}`;
+      nota = `${miles(x.m2)} m²${d.superficie ? '' : ' según el Catastro'} por ${eur(x.eurM2)}/m², el precio medio de los anuncios en ${x.local ? municipio : `la provincia de ${prov} (Idealista no da el dato de ${municipio ?? 'este municipio'})`} según Idealista, ${mesFoto(x.fecha)}.${x.local ? '' : ' En los pueblos pequeños suele ser bastante menos: tómalo como techo.'}${x.fraccion < 1 ? ` Solo por la parte que se vende (${d.parte}); una parte suelta suele valer bastante menos.` : ''} No tiene en cuenta la calle, el estado ni si está ocupada.`;
+    } else nota = d.derecho ? `Se vende ${d.derecho.toLowerCase()}, no la propiedad completa: una media por m² no sirve.` : !m2 ? 'Falta la superficie. Si la encuentras, ponla en «Corregir» y se calculará sola.' : 'No hay precio por m² para esta zona.';
+  } else if (l.tipo === 'vehiculo' && ['coche', 'furgoneta'].includes(clase)) {
+    const x = await estimarCoche(l);
+    if (x) {
+      // Hacienda queda muy por debajo del mercado: no sirve para calcular rebajas.
+      cifra = `<small>Mínimo de Hacienda</small> ${eur(x.bajo)}${x.bajo === x.alto ? '' : ` a ${eur(x.alto)}`}`;
+      nota = `Tabla de Hacienda de 2026 para un ${esc([d.marca, d.modelo].filter(Boolean).join(' '))} de ${d.anio_estimado ? 'hacia ' : ''}${d.anio}. No es el precio de mercado: en coches con años se queda muy corta. Mira los anuncios parecidos y guarda abajo el precio real.`;
+    } else nota = d.anio ? 'La tabla de Hacienda no trae este modelo. Mira los anuncios parecidos.' : 'Sin el año no se puede calcular. Mira los anuncios parecidos.';
+  }
+  const r = rebaja(s, l, valor), sal = precioDe(s, l), cargas = Number(d.cargas ?? 0);
+  const enlaces = busquedas(s, l, clase, municipio, prov, m2);
+  return `${s.lotes.length > 1 ? `<h3>Lote ${l.numero}</h3>` : ''}
+    ${cifra ? `<p class="precio">${cifra}</p>` : ''}
+    ${r == null ? '' : `<p><b>La salida está un ${textoRebaja(r)}</b> (${eur(sal)}${cargas ? ` más ${eur(cargas)} de cargas` : ''}).</p>`}
+    <p class="ambito">${nota}</p>
+    <p class="portales"><span>Ver anuncios parecidos:</span> ${enlaces.map(([n, u]) => `<a class="boton suave" href="${urlSegura(u)}" target="_blank" rel="noopener noreferrer">${n}</a>`).join('')}</p>`;
+}
+
+async function abrirMercado(id) {
+  const s = buscarSubasta(id), caja = document.getElementById('mercado');
+  caja.hidden = false;
+  caja.innerHTML = '<h2>Precio de mercado</h2><p class="cargando">Calculando…</p>';
+  caja.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const lotes = s.lotes.filter((l) => l.tipo !== 'sin_clasificar').sort((a, b) => a.numero - b.numero).slice(0, 10);
+  let partes;
+  try { partes = await Promise.all(lotes.map((l) => loteMercado(s, l))); } catch (e) {
+    console.error(e);
+    partes = ['<p>No se ha podido calcular ahora. Vuelve a probar en un rato.</p>'];
+  }
+  if (!caja.isConnected) return;
+  const mio = s.seguimiento?.precio_mercado;
+  caja.innerHTML = `<h2>Precio de mercado</h2>${partes.join('') || '<p>Primero elige qué se subasta.</p>'}
+    <form data-form="mercado" data-id="${s.id}" class="campos">
+      <label>Precio que has visto en los anuncios (€)<input type="number" name="precio_mercado" min="1" step="0.01" value="${esc(mio)}"></label>
+      <button class="boton">Guardar precio</button>
+    </form><p class="ambito">El precio que guardes sustituye al estimado en los listados.</p>`;
+}
+
 function tarjeta(s, tipo) {
   const lotes = tipo ? s.lotes.filter((l) => l.tipo === tipo) : s.lotes;
   const l = [...lotes].sort(porPrecio(s))[0] ?? s.lotes[0];
@@ -188,6 +261,7 @@ function tarjeta(s, tipo) {
       <span class="cuerpo">
         <span class="precio">${sal ? `<small>Puja desde</small> ${eur(sal.valor)}` : valor != null ? `<small>Valor</small> ${eur(valor)}` : '<small>Precio de salida sin publicar</small>'}</span>
         <span class="dinero"><b>Depósito: ${dep ? eur(dep.valor) : SIN}</b>${sal && valor != null && Number(valor) !== sal.valor ? `<span>Valor: ${eur(valor)}</span>` : ''}${!sal && valor != null ? '<span>Puja mínima: sin publicar</span>' : ''}</span>
+        ${lineaMercado(s, l)}
         <strong>${esc(s.titulo)}</strong>
         <span class="lugar">${esc(lugar)}</span>
         ${claves.length ? `<span class="claves">${claves.map(esc).join(', ')}</span>` : ''}
@@ -235,7 +309,7 @@ const CASILLAS = { entera: '', llaves: '', docs: '', libre: '', dato: '', foto: 
 const PLAZOS = { 2: '48 horas', 7: '7 días', 30: '30 días' };
 const DISTANCIAS = [10, 25, 50, 100, 150, 200, 300, 500];
 const ESTADOS = { en_curso: 'En curso', abiertas: 'Abiertas a pujas', proximas: 'Próximas', terminadas: 'Terminadas', todas: 'Todas' };
-const ORDENES = { cerca: `Más cerca de ${ORIGEN.nombre}`, cierre: 'Terminan antes', nuevas: 'Más recientes', barato: 'Más baratos primero', caro: 'Más caros primero' };
+const ORDENES = { cerca: `Más cerca de ${ORIGEN.nombre}`, cierre: 'Terminan antes', nuevas: 'Más recientes', barato: 'Más baratos primero', caro: 'Más caros primero', margen: 'Más por debajo del mercado' };
 const ccaaDe = (cod) => provincia(cod)?.ccaa;
 
 /** Lo que no publica un dato se ensena igual, salvo que se pida ocultarlo. */
@@ -266,7 +340,9 @@ function filtrar(tipo, f) {
     });
   });
   const precio = (s) => Math.min(...s.lotes.filter((l) => l.tipo === tipo).map((l) => precioDe(s, l) ?? Infinity));
+  const margen = (s) => Math.max(...s.lotes.filter((l) => l.tipo === tipo).map((l) => rebaja(s, l, mercadoRapido(s, l)?.valor) ?? -1e9));
   const orden = {
+    margen: (a, b) => margen(b) - margen(a) || porDistancia(tipo)(a, b),
     cerca: porDistancia(tipo),
     cierre: porCierre,
     nuevas: (a, b) => new Date(b.creada) - new Date(a.creada) || b.id - a.id,
@@ -522,6 +598,7 @@ function ficha(id) {
         ${b != null ? `<p class="nota-borrado">Se borra ${b === 0 ? 'esta noche' : `en ${plural(b, 'día', 'días')}`}, con sus fotos y notas.</p>` : ''}
         <div class="botonera">
           ${enlace ? `<a class="boton" href="${enlace}" target="_blank" rel="noopener noreferrer">${s.fuente === 'seg_social' ? 'Ir a la web oficial' : 'Ver anuncio oficial'}</a>` : ''}
+          ${lotes.some((l) => l.tipo !== 'sin_clasificar') ? `<button class="boton mercado-ver" data-accion="mercado" data-id="${s.id}">Ver precio de mercado</button>` : ''}
           <button class="boton suave" data-accion="favorita" data-id="${s.id}" aria-pressed="${!!g.favorita}">${CORAZON}<span>${g.favorita ? 'Guardada' : 'Guardar'}</span></button>
           <a class="boton suave" href="#/editar/${s.id}">Corregir</a>
           <button class="enlace" data-accion="descartar" data-id="${s.id}">Descartar</button>
@@ -530,6 +607,7 @@ function ficha(id) {
         ${lotes.some((l) => l.tipo === 'sin_clasificar') ? `<div class="decidir"><span>¿Qué se subasta?</span>${['inmueble', 'vehiculo', 'pertenencia'].map((t) => `<button class="opcion" data-accion="clasificar" data-id="${s.id}" data-tipo="${t}">${TIPOS[t]}</button>`).join('')}</div>` : ''}
       </aside>
     </div>
+    <section class="lote" id="mercado" aria-live="polite" hidden></section>
     ${lotes.map((l) => {
       const d = l.detalles ?? {}, ref = refCatastral(l);
       const sal = salida(s, l), dep = deposito(s, l), dist = distancia(l);
@@ -735,6 +813,7 @@ const acciones = {
     pintarSinSaltar();
     avisar(`Guardada en ${{ inmueble: 'Inmuebles', vehiculo: 'Vehículos', pertenencia: 'Pertenencias' }[b.dataset.tipo]}.`, false, { texto: 'Completar datos', accion: 'completar', id: s.id });
   },
+  mercado(b) { return abrirMercado(b.dataset.id); },
   completar(b) { location.hash = `#/editar/${b.dataset.id}`; },
   'ver-imagen'(b) { mostrarImagen(Number(b.dataset.n)); },
   async portada(b) {
@@ -814,6 +893,12 @@ document.addEventListener('submit', async (e) => {
       const s = subastas.find((x) => x.id === id);
       s.seguimiento = { ...s.seguimiento, ...cambios };
       avisar('Notas guardadas.');
+    } else if (f.dataset.form === 'mercado') {
+      const id = Number(f.dataset.id), v = new FormData(f).get('precio_mercado'), precio_mercado = v === '' ? null : Number(v);
+      await datos.seguir(id, { precio_mercado });
+      const s = buscarSubasta(id);
+      s.seguimiento = { ...s.seguimiento, precio_mercado };
+      avisar(precio_mercado ? 'Precio guardado.' : 'Precio borrado.');
     } else if (f.dataset.form === 'clave') {
       const clave = (new FormData(f).get('clave') ?? '').trim();
       const motivo = clave && await probarClave(clave);
@@ -879,10 +964,11 @@ document.addEventListener('error', (e) => {
 addEventListener('hashchange', () => { pintar(); scrollTo(0, 0); });
 
 try {
-  const [p, m, c] = await Promise.all(['provincias', 'municipios', 'coordenadas'].map((n) => fetch(`datos/${n}.json`).then((r) => { if (!r.ok) throw new Error(`falta ${n}.json`); return r.json(); })));
+  const [p, m, c, precios] = await Promise.all(['provincias', 'municipios', 'coordenadas', 'mercado'].map((n) => fetch(`datos/${n}.json`).then((r) => { if (!r.ok) throw new Error(`falta ${n}.json`); return r.json(); })));
   provincias = p.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   municipios = new Map(m);
   usarCoordenadas(c);
+  usarPrecios(precios);
   if (await datos.iniciar(() => { dentro = false; subastas = []; login(); })) await entrarEnLaWeb();
   else login();
 } catch (e) {
