@@ -1,11 +1,11 @@
-import { datos, MODO_PRUEBA } from './datos.js?v=12';
-import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir, oficiales } from './imagenes.js?v=12';
-import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, problemasDeFuentes, salida, semaforo, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=12';
-import { CLASES_BANCO, PROVINCIAS_BANCO, deBanco, enIdealista, portalDe, portales } from './bancos.js?v=12';
-import { FASES, FASES_BANCO, calendario, coste, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=12';
-import { enCanarias, pintarMapa } from './mapa.js?v=12';
-import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=12';
-import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=12';
+import { datos, MODO_PRUEBA } from './datos.js?v=13';
+import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir, oficiales } from './imagenes.js?v=13';
+import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, problemasDeFuentes, salida, semaforo, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=13';
+import { CLASES_BANCO, PROVINCIAS_BANCO, deBanco, enIdealista, portalDe, portales } from './bancos.js?v=13';
+import { FASES, FASES_BANCO, calendario, coste, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=13';
+import { enCanarias, pintarMapa } from './mapa.js?v=13';
+import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=13';
+import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=13';
 
 const DIA = 86_400_000;
 const MAX_FOTOS = 8;
@@ -35,11 +35,13 @@ const SIN_ACCESO = [
   ['INCASÒL, suelo de la Generalitat', 'https://incasol.gencat.cat/', NO_DEJA],
   ['ORGT, Diputació de Barcelona', 'https://orgt.diba.cat/es/Informacio/Subhastes/subhastes', EN_BOE],
   ['XALOC, Diputació de Girona', 'https://www.xalocgirona.cat/seu-electronica/informacio-publica/seu-electronica-subhastes-xaloc', EN_BOE],
+  ['Hacienda Foral de Bizkaia', 'https://www.bizkaia.eus/es/subastas', 'Pide escribir el código de una imagen para comprobar que eres una persona.'],
   ['Hacienda Foral de Gipuzkoa', 'https://www.gipuzkoa.eus/es/web/ogasuna/subastas', 'Prohíbe expresamente la lectura con IA.'],
   ['Hacienda Foral de Álava', 'https://web.araba.eus/es/hacienda', CORTA],
   ['Hacienda Foral de Navarra', 'https://www.navarra.es/es/tramites/on/-/line/subastas-de-hacienda', EN_BOE],
   ['Suma, Diputación de Alicante', 'https://www.suma.es/procedimiento-subastas', NO_DEJA],
   ['Patronato de Recaudación de Málaga', 'https://www.prpmalaga.es/', BLOQUEA],
+  ['Diputación de Cáceres', 'https://oargt.dip-caceres.es/subastas-y-enajenaciones/', 'Su web corta la conexión desde donde se hace la lectura.'],
   ['Diputación de Jaén', 'https://www.dipujaen.es/conoce-diputacion/areas-organismos-empresas/recaudacion/informacion-contribuyente/subastas.html', EN_BOE],
   ['OPAEF, Diputación de Sevilla', 'https://www.opaef.es/', EN_BOE],
   ['Organismo de Recaudación de Badajoz', 'https://oar.dip-badajoz.es/subastas', 'Su web no responde a programas.'],
@@ -163,6 +165,9 @@ const parteDe = (l) => {
 const claseDe = (s, l) => SUBTIPOS[l.tipo]?.[subtipo(s, l)]?.[0] ?? TIPOS[l.tipo];
 
 // ---------------------------------------------------------------- Marco
+/** Franja amarilla con el titulo. Si ''solapa'', lo primero de la pagina se monta sobre ella. */
+const franja = (titulo, texto = '', { solapa = false, boton = '' } = {}) => `<div class="hero fina${solapa ? ' solapa' : ''}"><div><div><h1>${titulo}</h1>${texto ? `<p>${texto}</p>` : ''}</div>${boton}</div></div>`;
+
 function marco(seccion, contenido, antes = '') {
   const pendientes = subastas.filter((s) => s.lotes.some((l) => l.tipo === 'sin_clasificar') && !terminada(s)).length;
   app.innerHTML = `
@@ -174,7 +179,7 @@ function marco(seccion, contenido, antes = '') {
     </div></header>
     ${antes}
     <main>${contenido}</main>
-    <footer><p>Datos del BOE, la Seguridad Social, la Plataforma de Contratación del Sector Público, la Agencia Tributaria, el Plan Nacional sobre Drogas, Patrimonio del Estado, Defensa, la Hacienda Foral de Bizkaia, la Diputación de Cáceres, BASE (Tarragona) y CIDO (Diputació de Barcelona, CC BY). Precios por m²: Idealista. Coordenadas: Wikidata. Mapa: IGN, CC-BY 4.0 scne.es.</p><div class="acciones"><a href="#/fuentes">Panel de control y copia de datos</a><button class="enlace" data-accion="salir">${MODO_PRUEBA ? 'Reiniciar prueba' : 'Cerrar sesión'}</button></div></footer>`;
+    <footer><p>Datos del BOE, la Seguridad Social, la Plataforma de Contratación del Sector Público, la Agencia Tributaria, el Plan Nacional sobre Drogas, Patrimonio del Estado, Defensa, BASE (Tarragona) y CIDO (Diputació de Barcelona, CC BY). Precios por m²: Idealista. Coordenadas: Wikidata. Mapa: IGN, CC-BY 4.0 scne.es.</p><div class="acciones"><a href="#/fuentes">Panel de control y copia de datos</a><button class="enlace" data-accion="salir">${MODO_PRUEBA ? 'Reiniciar prueba' : 'Cerrar sesión'}</button></div></footer>`;
   const nav = app.querySelector('nav'), actual = nav.querySelector('[aria-current]');
   if (actual) nav.scrollLeft = actual.offsetLeft - nav.offsetLeft - 20;
 }
@@ -215,6 +220,9 @@ async function ponerFoto(img, saltarReal = false) {
   nota.hidden = !!real;
 }
 
+const DIBUJOS = { inmueble: 'M3 11l9-7 9 7M5 9.5V20h14V9.5M10 20v-6h4v6', vehiculo: 'M3 17v-4l2-1 2-5h10l2 5 2 1v4zM6 17v2M18 17v2M5 12h14', pertenencia: 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8', sin_clasificar: 'M6 3h9l4 4v14H6zM9 12h7M9 16h5' };
+const hueco = (s, l) => `<span class="hueco"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${DIBUJOS[l.tipo] ?? DIBUJOS.pertenencia}"/></svg>${esc(claseDe(s, l))}</span>`;
+
 /** Portada: la foto propia elegida o, en su defecto, la que se busque al verla. */
 function portada(s, l) {
   const elegida = s.seguimiento?.portada ?? '';
@@ -222,8 +230,8 @@ function portada(s, l) {
   const propia = propias.find((f) => elegida === `foto:${f.id}`) ?? (['catastro', 'google'].includes(elegida) ? null : propias[0]);
   if (propia) return `<img src="${esc(propia.datos)}" alt="">`;
   const [oficial] = ['catastro', 'google'].includes(elegida) ? [] : oficiales(l);
-  if (oficial) return `<span class="hueco">${esc(claseDe(s, l))}</span><img src="${esc(oficial)}" alt="" referrerpolicy="no-referrer" data-oficial>`;
-  return `<span class="hueco">${esc(claseDe(s, l))}</span>${l.tipo === 'sin_clasificar' ? '' : `<img alt="" hidden data-para="${s.id}" data-lote="${l.numero}"><span class="nota" hidden></span>`}`;
+  if (oficial) return `${hueco(s, l)}<img src="${esc(oficial)}" alt="" referrerpolicy="no-referrer" data-oficial>`;
+  return `${hueco(s, l)}${l.tipo === 'sin_clasificar' ? '' : `<img alt="" hidden data-para="${s.id}" data-lote="${l.numero}"><span class="nota" hidden></span>`}`;
 }
 
 const tieneFoto = (s) => fotosDe(s.id).length > 0 || s.lotes.some((l) => refCatastral(l) || oficiales(l).length);
@@ -509,8 +517,6 @@ function listado(clave) {
   const cuenta = {};
   for (const s of deSubasta()) if (!terminada(s)) for (const k of new Set(s.lotes.filter((l) => l.tipo === tipo).map((l) => subtipo(s, l)))) cuenta[k] = (cuenta[k] ?? 0) + 1;
   marco(clave, `
-    <h1>${nombre}${ambito ? ' en toda España' : ''}</h1>
-    ${ambito ? '' : '<p class="ambito">Estos anuncios no dicen qué se subasta. Ábrelos en el portal oficial y elige qué son: pasarán a su sección.</p>'}
     <form class="catalogo" data-form="filtros" data-seccion="${clave}">
       <div class="barra">
         <label class="buscar"><span class="oculto">Buscar</span><input type="search" name="q" value="${esc(f.q)}" placeholder="${{ inmueble: 'Calle, municipio, organismo…', vehiculo: 'Marca, modelo, provincia…' }[tipo] ?? 'Buscar…'}"></label>
@@ -525,7 +531,8 @@ function listado(clave) {
         <div class="panel" id="panel" ${panelAbierto ? '' : 'hidden'}>${camposFiltro(tipo, f)}</div>
         <div id="resultados"></div>
       </div>
-    </form>${tipo === 'vehiculo' ? otrosPortales() : ''}`);
+    </form>${tipo === 'vehiculo' ? otrosPortales() : ''}`,
+  franja(nombre + (ambito ? ' en toda España' : ''), ambito ? '' : 'Estos anuncios no dicen qué se subasta. Ábrelos en el portal oficial y elige qué son: pasarán a su sección.', { solapa: true }));
   pintarResultados(clave);
 }
 
@@ -579,9 +586,7 @@ async function mapaDe(lista, tipo, f, banco = false) {
 // ---------------------------------------------------------------- Bancos
 function bancos() {
   const guardados = subastas.filter(deBanco).sort(porDistancia('inmueble'));
-  marco('bancos', `<h1>Inmuebles de bancos en Cataluña</h1>
-    <p class="ambito">Aquí no se puja: se compra a precio fijo o se hace una oferta. Elige lo que buscas y se abre ya filtrado.</p>
-    <form class="catalogo" data-form="bancos">
+  marco('bancos', `<form class="catalogo" data-form="bancos">
       <fieldset class="clases"><legend class="oculto">Tipo de inmueble</legend>${Object.entries(CLASES_BANCO).map(([k, t]) => `<label><input type="radio" name="clase" value="${k}" ${enBancos.clase === k ? 'checked' : ''}><span>${t}</span></label>`).join('')}</fieldset>
       <div class="campos busca-bancos">
         <label>Provincia<select name="prov">${PROVINCIAS_BANCO.map((c) => opcion(c, provincia(c)?.nombre, enBancos.prov)).join('')}</select></label>
@@ -593,7 +598,8 @@ function bancos() {
     <section class="lote"><div class="fila-boton"><h2>Los que has guardado</h2><span class="acciones">${guardados.length ? `<button type="button" class="boton suave" data-accion="mapa-bancos">${enMapa.bancos ? 'Ver lista' : 'Ver mapa'}</button>` : ''}<a class="boton" href="#/nuevo-banco">Guardar un inmueble</a></span></div>
       ${enMapa.bancos && guardados.length ? '<div id="mapa" class="lienzo"></div><p class="ambito" id="nota-mapa"></p><div id="del-lugar"></div>'
       : rejilla(guardados, 'inmueble', 'Todavía ninguno. Cuando veas uno que te guste, copia su enlace y guárdalo: tendrás aquí su precio, la comparación con el mercado, tus notas y tus fotos.')}</section>
-    <div id="webs-banco"></div>`);
+    <div id="webs-banco"></div>`,
+  franja('Inmuebles de bancos en Cataluña', 'Aquí no se puja: se compra a precio fijo o se hace una oferta. Elige lo que buscas y se abre ya filtrado.'));
   pintarPortales();
   if (enMapa.bancos && guardados.length) intentar(() => mapaDe(guardados, 'inmueble', FILTRO_VACIO, true));
 }
@@ -652,13 +658,12 @@ async function guardarBanco(form) {
 // ---------------------------------------------------------------- Ayuntamientos
 function ayuntamientos() {
   const provs = provincias.map((p) => opcion(p.cod, p.nombre, pueblos.prov)).join('');
-  marco('ayuntamientos', `<h1>Ayuntamientos de España</h1>
-    <p class="ambito">Los ${miles(municipios.size)} municipios, empezando por los más cercanos a ${ORIGEN.nombre}. Muchos anuncian sus subastas solo en su propia web: con «Buscar en internet» miras si uno tiene alguna.</p>
-    <form class="barra pueblos" data-form="pueblos">
+  marco('ayuntamientos', `<form class="barra pueblos" data-form="pueblos">
       <label><span class="oculto">Ayuntamiento</span><input type="search" name="q" value="${esc(pueblos.q)}" placeholder="Nombre del municipio…"></label>
       <label><span class="oculto">Provincia</span><select name="prov"><option value="">Todas las provincias</option>${provs}</select></label>
       <label class="marca-si"><input type="checkbox" name="con" value="1" ${pueblos.con ? 'checked' : ''}>Con subastas ahora</label>
-    </form><div id="lista-pueblos"></div>`);
+    </form><div id="lista-pueblos"></div>`,
+  franja('Ayuntamientos de España', `Los ${miles(municipios.size)} municipios, empezando por los más cercanos a ${ORIGEN.nombre}. Muchos anuncian sus subastas solo en su propia web: con «Buscar en internet» miras si uno tiene alguna.`, { solapa: true }));
   pintarPueblos();
 }
 
@@ -709,10 +714,9 @@ function favoritas() {
   if (enFavoritas.fase !== 'todas' && !cuantas(enFavoritas.fase)) enFavoritas.fase = 'todas';
   const r = todas.filter(enLaFase);
   const chip = (k, t, c) => `<label><input type="radio" name="fase" value="${k}" ${enFavoritas.fase === k ? 'checked' : ''}><span>${t} <small>${c}</small></span></label>`;
-  marco('favoritas', `<h1>Favoritas</h1>
-    ${todas.length ? `<form class="catalogo" data-form="favoritas"><fieldset class="clases"><legend class="oculto">Fase</legend>${chip('todas', 'Todas', todas.length)}${cuantas('') ? chip('', 'Sin estudiar', cuantas('')) : ''}${Object.entries(FASES).filter(([k]) => cuantas(k)).map(([k, t]) => chip(k, t, cuantas(k))).join('')}</fieldset></form>
+  marco('favoritas', `${todas.length ? `<form class="catalogo" data-form="favoritas"><fieldset class="clases"><legend class="oculto">Fase</legend>${chip('todas', 'Todas', todas.length)}${cuantas('') ? chip('', 'Sin estudiar', cuantas('')) : ''}${Object.entries(FASES).filter(([k]) => cuantas(k)).map(([k, t]) => chip(k, t, cuantas(k))).join('')}</fieldset></form>
     <div class="botonera"><button type="button" class="boton suave" data-accion="comparar">${enFavoritas.tabla ? 'Ver fotos' : 'Comparar en una tabla'}</button><button type="button" class="boton suave" data-accion="excel" data-seccion="favoritas">Descargar para Excel</button></div>` : ''}
-    ${enFavoritas.tabla && r.length ? comparativa(r) : rejilla(r, null, 'Pulsa el corazón de una subasta para guardarla aquí.')}`);
+    ${enFavoritas.tabla && r.length ? comparativa(r) : rejilla(r, null, 'Pulsa el corazón de una subasta para guardarla aquí.')}`, franja('Favoritas'));
 }
 
 /** Los riesgos se miran siempre en el primer lote. */
@@ -831,7 +835,7 @@ let imagenes = []; // las de la ficha abierta: { src, pie, enlace, clave, foto, 
 function galeria(s) {
   const l = [...s.lotes].sort((a, b) => a.numero - b.numero)[0];
   return `<section class="galeria" aria-label="Imágenes" data-id="${s.id}">
-    <figure><div class="grande"><span class="hueco">${esc(claseDe(s, l))}</span><img id="grande" alt="" referrerpolicy="no-referrer" hidden><span class="punto" hidden></span></div><figcaption id="pie"></figcaption></figure>
+    <figure><div class="grande">${hueco(s, l)}<img id="grande" alt="" referrerpolicy="no-referrer" hidden><span class="punto" hidden></span></div><figcaption id="pie"></figcaption></figure>
     <div class="miniaturas"><span id="minis"></span>
       ${fotosDe(s.id).length < MAX_FOTOS ? `<label class="subir"><input type="file" accept="image/*" multiple data-fotos="${s.id}"><span>Añadir fotos</span></label>` : ''}</div>
     <p class="ayuda"><button type="button" class="enlace" data-accion="portada" hidden>Usar como portada</button> <button type="button" class="enlace" data-accion="quitar-foto" hidden>Quitar esta foto</button> <span>¿El anuncio original tiene fotos? Copia una allí (botón derecho, «Copiar imagen») y pégala aquí con Ctrl+V: saldrá la primera.</span></p>
@@ -1087,8 +1091,8 @@ const LEIDAS = {
   boe_api: 'BOE: juzgados de toda España, Hacienda y otros organismos', seg_social: 'Seguridad Social', cido: 'Ayuntamientos y organismos catalanes (CIDO)',
   placsp: 'Ayuntamientos y organismos de España (Plataforma de Contratación)', placsp_autonomicas: 'Organismos con plataforma autonómica',
   decomisos: 'Bienes decomisados (Policía, Guardia Civil y Aduanas)', aduanas: 'Aduanas',
-  patrimonio_estado: 'Patrimonio del Estado (Hacienda)', defensa: 'Ministerio de Defensa (INVIED)', bizkaia: 'Hacienda Foral de Bizkaia',
-  caceres: 'Diputación de Cáceres', base_tarragona: 'BASE, Diputació de Tarragona',
+  patrimonio_estado: 'Patrimonio del Estado (Hacienda)', defensa: 'Ministerio de Defensa (INVIED)',
+  base_tarragona: 'BASE, Diputació de Tarragona',
 };
 const enPanel = { peticiones: [], lista: false, reloj: 0 };
 const estadoFuente = (k) => semaforo(lecturas, k, enPanel.peticiones.find((p) => p.fuente === k)?.momento);
@@ -1110,23 +1114,26 @@ function entidadesDe(k) {
 function listaPanel() {
   const filas = Object.entries(LEIDAS).map(([k, nombre]) => {
     const x = estadoFuente(k), ultima = lecturas.find((e) => e.fuente === k), suyas = entidadesDe(k), total = suyas.reduce((n, [, c]) => n + c, 0);
-    return `<li><div>${luz(x)}<strong>${esc(nombre)}</strong>
-        <span>${ultima ? `Leída el ${fecha(ultima.momento)}. ${plural(ultima.nuevas, 'nueva', 'nuevas')}, ${plural(total, 'en curso', 'en curso')}.` : 'Aún no se ha leído.'}</span>
+    return `<li>${luz(x)}<div><strong>${esc(nombre)}</strong>
+        <span>${ultima ? `${fecha(ultima.momento)}. ${ultima.leidas ? `${miles(ultima.leidas)} ${ultima.leidas === 1 ? 'anuncio revisado' : 'anuncios revisados'}, ` : ''}${plural(ultima.nuevas, 'nuevo', 'nuevos')}.` : 'Aún no se ha leído.'}</span>
         ${ultima?.errores && !x.espera ? `<details><summary>Qué ha fallado</summary><p>${esc(ultima.errores.split('\n').slice(0, 5).join('\n'))}</p></details>` : ''}
-        ${suyas.length ? `<details><summary>${plural(suyas.length, 'entidad', 'entidades')}</summary><ul>${suyas.map(([o, n]) => `<li><span>${esc(o)}</span><span>${n}</span></li>`).join('')}</ul></details>` : ''}</div>
+        ${suyas.length ? `<details><summary>${plural(total, 'subasta', 'subastas')} en curso de ${plural(suyas.length, 'entidad', 'entidades')}</summary><ul>${suyas.map(([o, n]) => `<li><span>${esc(o)}</span><span>${n}</span></li>`).join('')}</ul></details>` : ''}</div>
       <button type="button" class="boton suave" data-accion="sincronizar" data-fuente="${k}" ${x.espera ? 'disabled' : ''} aria-label="Sincronizar ${esc(nombre)}">${x.espera ? 'Leyendo…' : 'Sincronizar'}</button></li>`;
   });
-  const alertas = `<li><div>${luz({ color: 'naranja', texto: 'Pendiente de conectar' })}<strong>Alertas del Portal de Subastas del BOE</strong><span>Te llegan al correo. Se conectarán cuando llegue la primera.</span></div></li>`;
-  const cerrados = SIN_ACCESO.map(([n, url, motivo]) => `<li><div>${luz({ color: 'rojo', texto: 'Sin acceso automático' })}<strong>${n}</strong><span>${motivo}</span></div><a class="boton suave" href="${url}" target="_blank" rel="noopener noreferrer" aria-label="Abrir ${n}">Abrir su web</a></li>`);
-  return `<ul class="pendientes fuentes">${filas.join('')}${alertas}${cerrados.join('')}</ul>`;
+  const alertas = `<li>${luz({ color: 'naranja', texto: 'Pendiente de conectar' })}<div><strong>Alertas del Portal de Subastas del BOE</strong><span>Te llegan al correo. Se conectarán cuando llegue la primera.</span></div></li>`;
+  const cerrados = SIN_ACCESO.map(([n, url, motivo]) => `<li>${luz({ color: 'rojo', texto: 'Sin acceso' })}<div><strong>${n}</strong><span>${motivo}</span></div><a class="boton suave" href="${url}" target="_blank" rel="noopener noreferrer" aria-label="Abrir ${n}">Abrir su web</a></li>`);
+  return `<h2>Se leen solas</h2><ul class="pendientes fuentes">${filas.join('')}${alertas}</ul>
+    <h2>No dejan leer sus datos</h2><p class="ambito">Ábrelas tú y guarda lo que te interese con «Añadir subasta».</p><ul class="pendientes fuentes cerradas">${cerrados.join('')}</ul>`;
 }
+
+const cifra = (color, n, texto) => `<span class="luz ${color}"><b>${n}</b><span>${texto}</span></span>`;
 
 function pintarListaPanel() {
   const caja = document.getElementById('lista-panel');
   if (!caja) return;
   const xs = Object.keys(LEIDAS).map(estadoFuente), n = (c) => xs.filter((x) => x.color === c).length + (c === 'naranja' ? 1 : 0);
   const abiertas = [...caja.querySelectorAll('.fuentes > li')].map((li) => [...li.querySelectorAll('details')].map((d) => d.open));
-  document.getElementById('cuenta-panel').innerHTML = [['verde', 'al día', 'al día'], ['naranja', 'pendiente', 'pendientes'], ['rojo', 'sin funcionar', 'sin funcionar']].map(([c, uno, varios]) => luz({ color: c, texto: plural(n(c), uno, varios) })).join('') + luz({ color: 'rojo', texto: `${SIN_ACCESO.length} sin acceso` });
+  document.getElementById('cuenta-panel').innerHTML = [['verde', 'al día', 'al día'], ['naranja', 'pendiente', 'pendientes'], ['rojo', 'sin funcionar', 'sin funcionar']].map(([c, uno, varios]) => cifra(c, n(c), n(c) === 1 ? uno : varios)).join('') + cifra('rojo', SIN_ACCESO.length, 'sin acceso');
   caja.innerHTML = listaPanel();
   caja.querySelectorAll('.fuentes > li').forEach((li, i) => li.querySelectorAll('details').forEach((d, j) => { d.open = !!abiertas[i]?.[j]; }));
   document.querySelector('[data-fuente="todas"]').disabled = xs.every((x) => x.espera);
@@ -1154,18 +1161,17 @@ const RESPUESTAS = {
 };
 
 async function fuentes() {
-  marco('fuentes', '<h1>Panel de control</h1><p class="cargando">Cargando…</p>');
+  marco('fuentes', '<p class="cargando">Cargando…</p>', franja('Panel de control'));
   if (!(await intentar(async () => { await leerPanel(); return true; })) || location.hash !== '#/fuentes') return;
-  marco('fuentes', `<div class="fila-boton"><h1>Panel de control</h1><button type="button" class="boton" data-accion="sincronizar" data-fuente="todas">Sincronizar todas</button></div>
-    <p class="ambito">Cada fuente se lee sola dos veces al día. Si no quieres esperar, sincronízala tú: tarda entre uno y treinta minutos, según la fuente. Las que no dejan leer sus datos salen en rojo: ábrelas y guarda lo que te interese con «Añadir subasta».</p>
+  marco('fuentes', `<p id="cuenta-panel" class="cuenta-panel encima"></p>
     ${enPanel.lista ? '' : '<p class="banda"><span><b>Los botones aún no están conectados.</b> Falta guardar en Supabase el permiso de GitHub. La lectura automática sigue funcionando.</span></p>'}
-    <p id="cuenta-panel" class="cuenta-panel"></p>
     <div id="lista-panel"></div>
     <h2>Fotos de Google Street View</h2>
     <p class="ambito">${claveMapas ? 'Activadas. En cada inmueble se compara la fecha de la foto del Catastro con la de Google y se pone la más reciente.' : 'Sin activar: los inmuebles usan la foto del Catastro. Para comparar con Google hace falta una clave de Street View Static API.'}</p>
     <form data-form="clave" class="campos">${claveMapas ? '' : '<label>Clave de Google Maps<input name="clave" type="password" autocomplete="off" required maxlength="300"></label>'}<button class="boton suave">${claveMapas ? 'Quitar la clave' : 'Comprobar y guardar'}</button></form>
     <h2>Copia de tus datos</h2><p>Descarga todas las subastas con tus favoritas y notas. El plan gratuito de Supabase no hace copias.</p>
-    <button class="boton suave" data-accion="exportar">Descargar copia</button>`);
+    <button class="boton suave" data-accion="exportar">Descargar copia</button>`,
+  franja('Panel de control', 'Las fuentes se leen solas dos veces al día. Si las sincronizas tú, tardan entre uno y treinta minutos.', { solapa: true, boton: '<button type="button" class="boton" data-accion="sincronizar" data-fuente="todas">Sincronizar todas</button>' }));
   pintarListaPanel();
 }
 
