@@ -25,8 +25,14 @@ async function pagina(consulta, cuerpo) {
   return new TextDecoder('windows-1252').decode(await r.arrayBuffer());
 }
 
+/** A veces una ficha llega rota: se pide otra vez antes de darla por perdida. */
+async function ficha(id) {
+  const consulta = `?opcion=13&EMB_ID=${id}&opcion2=1&tipoOperacion=0`;
+  try { return leerFicha(await pagina(consulta)); } catch { await esperar(2000); return leerFicha(await pagina(consulta)); }
+}
+
 const errores = [], bienes = [];
-let leidas = 0;
+let leidas = 0, fallidas = 0;
 for (const b of BUSQUEDAS) {
   try {
     galletas = new Map(); // cada busqueda vive en su propia sesion
@@ -43,7 +49,12 @@ for (const b of BUSQUEDAS) {
       vistos += lista.filas.length;
       for (const f of lista.filas) {
         leidas++;
-        bienes.push({ ...leerFicha(await pagina(`?opcion=13&EMB_ID=${f.id}&opcion2=1&tipoOperacion=0`)), id: f.id, tipo: b.tipo, subtipo: b.subtipo });
+        try {
+          bienes.push({ ...(await ficha(f.id)), id: f.id, tipo: b.tipo, subtipo: b.subtipo });
+        } catch (e) {
+          errores.push(`${b.tipo} ${f.id}: ${e.message}`);
+          if (++fallidas > 5) throw new Error('fallan demasiadas fichas');
+        }
       }
     }
   } catch (e) {
