@@ -1,0 +1,34 @@
+name: Diagnóstico de conexión
+
+# Temporal: por qué algunos boletines no contestan. Solo prueba la conexión; no usa claves.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/diagnostico.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  probar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Conexión
+        run: |
+          probar() {
+            r=$(curl -sS -4 -o /dev/null --connect-timeout 45 -m 60 -A 'Mozilla/5.0 (compatible; lector-subastas/1.0)' -w '%{http_code} tcp=%{time_connect} tls=%{time_appconnect} total=%{time_total} ip=%{remote_ip} http=%{http_version}' "$2" 2>&1 | tr '\n' ' ')
+            echo "$1 | $r" >> salida.txt
+          }
+          probar Teruel 'https://236ws.dpteruel.es/DPT/bopt.nsf/inicio.xsp' &
+          probar Alicante 'https://sede.diputacionalicante.es/consultas-bop/' &
+          probar Asturias 'https://miprincipado.asturias.es/bopa' &
+          probar Valladolid 'https://bop.sede.diputaciondevalladolid.es/buscarenbop/-/resultado-busqueda/rss/last-bop' &
+          probar Salamanca 'https://sede.diputaciondesalamanca.gob.es/documentacion/bop/2026/20261221/BOP-SA-20261221-000.pdf' &
+          probar Zaragoza 'https://boletin.dpz.es/BOPZ/' &
+          probar Pontevedra 'https://boppo.depo.gal/' &
+          probar Navarra 'https://bon.navarra.es/es/ultimo' &
+          probar Cantabria 'https://boc.cantabria.es/boces/verBoletin.do?dia=21&mes=12&anio=2026' &
+          probar Madrid 'https://www.bocm.es/boletines.rss' &
+          wait
+          echo "::notice::$(tr '\n' ';' < salida.txt)"
