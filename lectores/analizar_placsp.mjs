@@ -7,10 +7,10 @@ import { municipioExacto } from './lugares.mjs';
 export const VEHICULO = /veh[ií]cul|\bvehicles?\b|\bturismos\b|motocicl|ciclomotor|\bmotos?\b|furgon|\bcami[oó]n(?:es)?\b|\btractor(?:es|a|as)?\b|autob[uú]s|autocar|ambulancia|embarcaci|\bbarcos?\b|\bbuques?\b|remolque|todoterreno/i;
 const VENTA = /enajenaci|subasta|alienaci|subhasta|\bventa\b|\bvenda\b|alleamento|\bpoxa\b/i;
 const VENTA_AL_INICIO = /^\W*(?:\S+\s+){0,3}?(?:enajenaci|subasta p[uú]blica|subasta de|venta de|alienaci|subhasta)/i;
-const NO_VENTA = /adquisici|arrend|alquil|concesi[oó]n|licencia|aprovechamiento|recarga/i;
-const INMUEBLE = /inmueble|inmoble|immoble|\bfincas?\b|viviendas?\b|habitatge|\bsolar(?:es)?\b|parcel|terreno|\bnaves?\b|\blocal(?:es)?\b|garaje|garatge|aparcam|edificio|trastero|\bpisos?\b|\bcasas?\b|\bsuelo\b|r[uú]stic|bien(?:es)? patrimonial/i;
+export const NO_VENTA = /adquisici|arrend|alquil|concesi[oó]n|licencia|aprovechamiento|recarga/i;
+export const INMUEBLE = /inmueble|inmoble|immoble|\bfincas?\b|viviendas?\b|habitatge|\bsolar(?:es)?\b|parcel|terreno|\bnaves?\b|\blocal(?:es)?\b|garaje|garatge|aparcam|edificio|trastero|\bpisos?\b|\bcasas?\b|\bsuelo\b|r[uú]stic|bien(?:es)? patrimonial/i;
 // Lo que se vende y no es un bien que se pueda llevar o escriturar.
-const NO_BIENES = /madera|le[ñn]as?\b|corcho|pastos|\bcaza\b|cinegétic|pi[ñn]as?\b|resina|chatarra|residuo|energ[ií]a|excedente|entradas|publicidad|ganado|reses|usufructo/i;
+export const NO_BIENES = /madera|le[ñn]as?\b|corcho|pastos|\bcaza\b|cinegétic|pi[ñn]as?\b|resina|chatarra|residuo|energ[ií]a|excedente|entradas|publicidad|ganado|reses|usufructo/i;
 const NO_CONTRATO = /suministr|\bservicios? de|\bobras?\b|\bseguros?\b|renting|mantenimiento/i;
 
 // Codigo de zona europeo (NUTS) a provincia.
@@ -98,14 +98,14 @@ export const idDe = (numero, agregada) => `PLACSP-${agregada ? 'A' : ''}${numero
 
 const antes = (a, b, t) => { const x = t.search(a), y = t.search(b); return x >= 0 && (y < 0 || x < y); };
 /** De que es un lote: manda su nombre y, si no dice nada, el titulo del anuncio. */
-const tipoDe = (...textos) => {
+export const tipoDe = (...textos) => {
   for (const t of textos) {
     if (antes(INMUEBLE, VEHICULO, t)) return 'inmueble';
     if (VEHICULO.test(t)) return 'vehiculo';
   }
   return 'pertenencia';
 };
-function inmuebleDeTexto(t) {
+export function inmuebleDeTexto(t) {
   const d = {}, m2 = [...t.matchAll(/(\d[\d.]*(?:,\d+)?)\s*(?:m2\b|m²|metros cuadrados)/gi)].map((m) => Number(m[1].replace(/\./g, '').replace(',', '.')));
   if (new Set(m2).size === 1 && m2[0] > 1) d.superficie = m2[0];
   const ref = t.match(/\b\d{7}[A-Z]{2}\d{4}[A-Z]\d{4}[A-Z]{2}\b/)?.[0];
