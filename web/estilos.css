@@ -246,3 +246,21 @@ footer p { margin: 0; }
 .otros { display: grid; gap: .8rem; padding: 0; margin: 0; list-style: none; }
 .otros li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .6rem 1.5rem; }
 .otros span { flex: 1 1 18rem; }
+
+/* Mapa y ayuntamientos */
+.lienzo { height: min(68vh, 620px); border-radius: 12px; background: var(--gris); isolation: isolate; font: inherit; }
+.punto-mapa.leaflet-marker-icon { display: grid; place-items: center; border: 2px solid var(--tinta); border-radius: 50%; background: var(--marca); color: var(--tinta); font: 700 .95rem/1 "Archivo Variable", "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+.punto-mapa.leaflet-marker-icon.aprox { border-style: dashed; background: var(--papel); }
+.punto-mapa.leaflet-marker-icon:hover, .punto-mapa.leaflet-marker-icon.elegido { background: var(--tinta); color: #fff; }
+#nota-mapa { margin-top: .7rem; }
+#del-lugar .fila { margin-top: 1.25rem; }
+#del-lugar h2:focus { outline: none; }
+.barra:has([data-accion="vista"]) { grid-template-columns: 1fr minmax(180px, 250px) auto auto; }
+.barra.pueblos { grid-template-columns: 1fr minmax(180px, 250px) auto; margin: 1.1rem 0; }
+@media (max-width: 700px) {
+  .barra:has([data-accion="vista"]) { grid-template-columns: 1fr 1fr; }
+  .barra .ordenar { grid-column: 1 / -1; }
+  .barra.pueblos { grid-template-columns: 1fr; }
+  .lienzo { height: 60vh; }
+}
+.cabecera .boton { white-space: nowrap; }
