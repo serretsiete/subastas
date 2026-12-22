@@ -59,6 +59,9 @@ jobs:
         run: node lectores/placsp.mjs
         env:
           DESDE_CERO: ${{ inputs.desde_cero || 'false' }}
+      - name: Herramienta para leer PDF
+        if: ${{ !cancelled() && contains(fromJSON('["todas","boletines"]'), env.FUENTE) }}
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
       - name: Boletines provinciales
         if: ${{ !cancelled() && contains(fromJSON('["todas","boletines"]'), env.FUENTE) }}
         run: node lectores/boletines.mjs
