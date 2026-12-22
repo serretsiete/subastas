@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { idDe, leerArchivo, mesesPorLeer, reunir } from './analizar_placsp.mjs';
-import { anotar, esperar, lugares, supabase, ultimaLectura } from './comun.mjs';
+import { anotar, esperar, lugares, pedida, supabase, ultimaLectura } from './comun.mjs';
 
 const BASE = 'https://contrataciondelsectorpublico.gob.es/sindicacion/';
 const FUENTES = [
@@ -68,4 +68,4 @@ async function leer({ nombre, ruta, agregada }) {
   await anotar(nombre, r.leidas, nuevas, errores, !errores.length && hasta ? new Date(hasta).toISOString() : null);
 }
 
-for (const f of FUENTES) await leer(f);
+for (const f of FUENTES) if (pedida(f.nombre)) await leer(f);

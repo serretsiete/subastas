@@ -1,6 +1,6 @@
 // Bienes decomisados al narcotrafico y subastas de Aduanas. Lo ejecuta GitHub Actions.
 import { leerAduana, leerDecomisos, paginasAduanas, paginasDecomisos } from './analizar_estado.mjs';
-import { anotar, esperar, guardarTodas, lugares, pedir } from './comun.mjs';
+import { anotar, esperar, guardarTodas, lugares, pedida, pedir } from './comun.mjs';
 
 const FUENTES = [
   { nombre: 'decomisos', indice: 'https://pnsd.sanidad.gob.es/delegacionGobiernoPNSD/fondoBienesDecomisados/proximas/home.htm', paginas: paginasDecomisos, leer: (html) => leerDecomisos(html, lugares) },
@@ -14,6 +14,7 @@ async function bajar(url) {
 }
 
 for (const { nombre, indice, paginas, leer } of FUENTES) {
+  if (!pedida(nombre)) continue;
   const errores = [], subastas = new Map();
   let leidas = 0;
   try {

@@ -8,6 +8,9 @@ if (!url || !clave) {
   process.exit(1);
 }
 
+/** Desde el panel se puede pedir una sola fuente. */
+export const pedida = (fuente) => ['todas', fuente].includes(process.env.FUENTE || 'todas');
+
 export const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function pedir(direccion, opciones = {}, intentos = 3) {
