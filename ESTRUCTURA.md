@@ -31,7 +31,7 @@ No hay que visitar 8.132 webs de ayuntamientos. Muchos organismos publican en po
 | 2 | Plataforma de Contratación del Sector Público | Ventas de vehículos de ayuntamientos, diputaciones y ministerios de toda España, lote a lote | Archivos de datos abiertos de Hacienda, dos veces al día. Nunca se recorren sus páginas: su `robots.txt` lo prohíbe | Conectada. Se baja el paquete del mes actual y, hasta el día 10, también el del anterior |
 | 2 | Plan Nacional sobre Drogas | Vehículos y barcos decomisados por Policía, Guardia Civil y Aduanas | Lectura de su web, dos veces al día | Conectada. Solo da lugar, fechas y enlace a la subasta |
 | - | Escrapalia e IAG Auction | Donde se puja por decomisos, por el Ayuntamiento de Madrid y por otros | Solo enlace en **Vehículos** | Sus condiciones prohíben reproducir anuncios y fotos |
-| 4 | Ayuntamientos que solo publican en su propia web | Vehículos de depósito municipal | Un lector por web | Pendiente. No existe un registro único que los reúna |
+| 4 | Ayuntamientos que solo publican en su propia web | Vehículos de depósito municipal | Buscador de **Ayuntamientos** | No existe un registro único. Los revisados (Zaragoza, Barcelona, Ponferrada, Jaén, Cuenca) subastan en el portal del BOE, y Benavente en la plataforma del Estado |
 
 Los anuncios de la AEAT en el BOE solo traen el identificador y el enlace: ni bien, ni precio, ni fechas. Entran en la sección **Por clasificar** para completarlos o descartarlos.
 
@@ -119,6 +119,7 @@ El correo original de la alerta también se envía a la papelera de Gmail al cum
 6. **Alta manual.**
 7. **Fuentes:** última carga y errores. El inicio avisa si una lleva 48 horas parada.
 8. **Ayuntamientos:** los 8.132, con sus subastas en marcha y una búsqueda en internet para cada uno.
+9. **Bancos:** inmuebles de bancos en Cataluña, a precio fijo. Las condiciones de sus portales no permiten copiar los anuncios, así que se abre la búsqueda ya filtrada en Idealista (solo bancos) y en la web de cada banco. Los que interesan se guardan a mano, con mapa, comparación con el mercado, notas y fotos. No se mezclan con las subastas.
 
 Filtros comunes: provincia, municipio, precio, estado, fecha de fin, organismo. En vehículos se añaden comunidad, marca, año y combustible. Todo adaptado a móvil.
 
@@ -151,7 +152,7 @@ Sirve para los filtros y para ubicar cada bien. El INE no da la web de cada ayun
 
 La fase 0 va primero porque decide cuánto detalle tendrán las fichas.
 
-Hecho a 22 de diciembre de 2026: fases 1, 3, 4 y el mapa. Falta el lector de alertas por correo (fases 0 y 2) y las webs propias de ayuntamientos (fase 5).
+Hecho a 22 de diciembre de 2026: fases 1, 3, 4, el mapa y la pestaña Bancos. Falta el lector de alertas por correo (fases 0 y 2), que espera al primer aviso real.
 
 ## 11. Qué necesito de ti
 
