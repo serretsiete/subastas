@@ -34,5 +34,8 @@ export function rellenar(igual, { municipios, provincias }) {
   const menu = 'Identificador\tSUB-JA-2026-900001\nLote 1\nLote 2\nLote 3\n';
   igual('rellenar: menú de lotes sin saber cuál', [leerTexto(`${menu}Valor subasta\t5,00 €`, lugares).avisos.length, leerTexto(`${menu}Lote 2\nValor subasta\t5,00 €`, lugares).lista[0].lotes.map((x) => [x.numero, x.valor_subasta])], [1, [[2, 5]]]);
   igual('rellenar: texto que no es', leerTexto('hola, esto no es una subasta', lugares), { lista: [], avisos: [] });
+  const real = (x, prov) => { const l = loteDeTexto(x, { pista: 'inmueble', prov, municipios }); return [l.detalles.subtipo, l.cod_municipio, l.detalles.superficie]; };
+  igual('rellenar: rarezas de anuncios reales', [real('FR:1_CASA adosada situada en Alió. El solar mide veinte metros cuadrados', '43'), real('URBANA.-VIVENDA UNIFAMILIAR sobre un solar', '08'), real("Plaça d'aparcament al terme de Vila-seca, carrer X", '43'), real('finca registral 1 del RP 2 de Rubí.', '08'), real('PISO sito en Lleida. Tiene una superficie útil de ochenta y siete metros, cuarenta y ocho decímetros cuadrados y construida de noventa y nueve metros, sesenta y tres decímetros cuadrados', '25'), real('VIVIENDA con una superficie construida total de ciento cuarenta metros sesenta y seis ,decímetros cuadrados', '08')],
+    [['vivienda', municipioDe('en Alió', '43', municipios), undefined], ['vivienda', null, undefined], ['garaje', municipioDe('en Vila-seca', '43', municipios), undefined], [undefined, null, undefined], ['vivienda', '25120', 99.63], ['vivienda', null, 140.66]]);
   igual('rellenar: descripción vacía', loteDeTexto('Ver detalle en contenido subasta').descripcion, null);
 }
