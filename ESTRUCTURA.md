@@ -93,6 +93,7 @@ Tres condiciones que hay que tener en cuenta:
 | `subastas` | Identificador oficial, fuente, organismo, estado, inicio, fin, enlace, `borrar_el` |
 | `lotes` | Tipo, descripción, municipio, importes y datos propios del inmueble o vehículo |
 | `seguimiento` | Favoritos, notas, puja máxima personal |
+| `adjudicaciones`, `meses_leidos` | Precios de venta de subastas parecidas y qué meses del historial ya se han leído |
 | `ejecuciones` | Resultado de cada carga: fecha, nuevas, cambiadas, errores |
 
 - Una subasta puede tener varios lotes, por eso van separados.
@@ -109,7 +110,7 @@ Tres condiciones que hay que tener en cuenta:
 Casos especiales:
 
 - **Suspendida:** no cuenta como finalizada, porque puede reanudarse.
-- **Sin fecha conocida:** se borra a los 90 días de publicarse, salvo que esté en favoritas.
+- **Sin fecha conocida:** se borra a los 90 días de publicarse, salvo que esté en Guardadas.
 - **Prórroga:** si cambia la fecha de fin, se recalcula el borrado.
 - **Aviso previo:** los favoritos muestran "se borra en X días" durante la última semana.
 
@@ -117,18 +118,15 @@ El correo original de la alerta también se envía a la papelera de Gmail al cum
 
 ## 7. Pantallas
 
-1. **Inicio:** nuevas hoy, terminan en 48 horas, favoritas y estado de las fuentes.
-2. **Inmuebles, Vehículos y Pertenencias:** lista con filtros propios de cada tipo.
-3. **Mapa:** por municipio, con el botón «Ver mapa» de cada sección. Cartografía del IGN.
-4. **Ficha:** datos, cuenta atrás, depósito, documentos, notas y botón al anuncio oficial.
-5. **Favoritos:** con puja máxima personal.
-6. **Alta manual.**
-7. **Fuentes:** última carga y errores. El inicio avisa si una lleva 48 horas parada.
-8. **Ayuntamientos:** los 8.132, con sus subastas en marcha y una búsqueda en internet para cada uno.
-9. **Bancos:** inmuebles de bancos en Cataluña, a precio fijo. Las condiciones de sus portales no permiten copiar los anuncios, así que se abre la búsqueda ya filtrada en Idealista (solo bancos) y en la web de cada banco. Los que interesan se guardan a mano, con mapa, comparación con el mercado, notas y fotos. No se mezclan con las subastas.
+El menú tiene tres opciones: **Buscar, Guardadas y Ajustes**. En el móvil va abajo.
 
-Filtros comunes: provincia, municipio, precio, estado, fecha de fin, organismo. En vehículos se añaden comunidad, marca, año y combustible. Todo adaptado a móvil.
-
+1. **Buscar:** tres preguntas (qué buscas, dónde y hasta cuánto). Debajo, las guardadas que terminan esta semana y las subastas cercanas.
+2. **Listados** de inmuebles, vehículos y otros objetos: tarjetas iguales con foto, qué es, dónde, precio, depósito y días que quedan. Los demás filtros están en «Más filtros», y los anuncios incompletos, al final, en «Con pocos datos». «Ver mapa» usa cartografía del IGN.
+3. **Anuncios sin detalles:** los que solo publican su número. **Rellenar** los completa con el texto copiado del portal del BOE.
+4. **Ficha:** cinco respuestas (qué es, cuánto cuesta, cuándo acaba, qué riesgos tiene y qué hago ahora). Lo demás está plegado debajo.
+5. **Pisos de bancos** en Cataluña, a precio fijo. Las condiciones de sus portales no permiten copiar los anuncios, así que se abre la búsqueda ya filtrada en Idealista (solo bancos) y en la web de cada banco. Los que interesan se guardan a mano. No se mezclan con las subastas.
+6. **Guardadas:** agrupadas por fase, con tu puja máxima y una tabla para compararlas.
+7. **Ajustes:** estado de las fuentes (el **Panel**), pegar alertas, añadir una subasta, los 8.132 ayuntamientos, copia de datos y Street View.
 En la ficha se separarán siempre **valor de subasta, tasación, puja mínima y depósito**, porque confundirlos sale caro. Los datos son orientativos: antes de pujar manda el anuncio oficial.
 
 ## 8. Seguridad
@@ -169,8 +167,8 @@ Se han mirado subastas.ai, MundoSubastas, Cazasubastas, MapaSubastas y SubastasI
 | 1 | Calculadora de puja u oferta máxima, con impuesto, cargas, reforma y margen | Hecha |
 | 2 | Qué pasa en una judicial según lo que ofrezcas, y su depósito del 20 % | Hecha |
 | 3 | Lista de riesgos por revisar en cada ficha | Hecha |
-| 4 | Fases de cada subasta, agrupadas en Favoritas | Hecha |
-| 5 | Comparar las favoritas en una tabla | Hecha |
+| 4 | Fases de cada subasta, agrupadas en Guardadas | Hecha |
+| 5 | Comparar las guardadas en una tabla | Hecha |
 | 6 | Añadir el cierre al calendario, con dos avisos | Hecha |
 | 7 | Etiqueta «Nueva» desde la última visita | Hecha |
 | 8 | Descargar los resultados para Excel | Hecha |
