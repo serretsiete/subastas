@@ -1,11 +1,11 @@
-import { datos, MODO_PRUEBA } from './datos.js?v=9';
-import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir } from './imagenes.js?v=9';
-import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, problemasDeFuentes, salida, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=9';
-import { CLASES_BANCO, PROVINCIAS_BANCO, deBanco, enIdealista, portalDe, portales } from './bancos.js?v=9';
-import { FASES, FASES_BANCO, calendario, coste, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=9';
-import { enCanarias, pintarMapa } from './mapa.js?v=9';
-import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=9';
-import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=9';
+import { datos, MODO_PRUEBA } from './datos.js?v=10';
+import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir } from './imagenes.js?v=10';
+import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, problemasDeFuentes, salida, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=10';
+import { CLASES_BANCO, PROVINCIAS_BANCO, deBanco, enIdealista, portalDe, portales } from './bancos.js?v=10';
+import { FASES, FASES_BANCO, calendario, coste, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=10';
+import { enCanarias, pintarMapa } from './mapa.js?v=10';
+import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=10';
+import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=10';
 
 const DIA = 86_400_000;
 const MAX_FOTOS = 8;
@@ -662,11 +662,13 @@ function pendientesHtml(lista) {
   }).join('')}</ul>`;
 }
 
+const enLaFase = (s) => enFavoritas.fase === 'todas' || faseDe(s) === enFavoritas.fase;
+
 function favoritas() {
   const todas = subastas.filter((s) => s.seguimiento?.favorita).sort(porDistancia());
   const cuantas = (k) => todas.filter((s) => faseDe(s) === k).length;
   if (enFavoritas.fase !== 'todas' && !cuantas(enFavoritas.fase)) enFavoritas.fase = 'todas';
-  const r = todas.filter((s) => enFavoritas.fase === 'todas' || faseDe(s) === enFavoritas.fase);
+  const r = todas.filter(enLaFase);
   const chip = (k, t, c) => `<label><input type="radio" name="fase" value="${k}" ${enFavoritas.fase === k ? 'checked' : ''}><span>${t} <small>${c}</small></span></label>`;
   marco('favoritas', `<h1>Favoritas</h1>
     ${todas.length ? `<form class="catalogo" data-form="favoritas"><fieldset class="clases"><legend class="oculto">Fase</legend>${chip('todas', 'Todas', todas.length)}${cuantas('') ? chip('', 'Sin estudiar', cuantas('')) : ''}${Object.entries(FASES).filter(([k]) => cuantas(k)).map(([k, t]) => chip(k, t, cuantas(k))).join('')}</fieldset></form>
@@ -674,10 +676,13 @@ function favoritas() {
     ${enFavoritas.tabla && r.length ? comparativa(r) : rejilla(r, null, 'Pulsa el corazón de una subasta para guardarla aquí.')}`);
 }
 
-/** Lo que se compara de cada subasta, en la tabla y en Excel. */
-function resumenDe(s) {
-  const l = [...s.lotes].sort(porPrecio(s))[0], banco = deBanco(s), sal = salida(s, l), m = mercadoRapido(s, l), p = datosPlan(s, l);
-  const mirados = riesgos(l, s.seguimiento?.plan?.riesgos, banco);
+/** Los riesgos se miran siempre en el primer lote. */
+const revisados = (s) => riesgos([...s.lotes].sort((a, b) => a.numero - b.numero)[0], s.seguimiento?.plan?.riesgos, deBanco(s));
+
+/** Lo que se compara de cada subasta, en la tabla y en Excel. Con `tipo`, solo cuentan sus lotes. */
+function resumenDe(s, tipo) {
+  const l = s.lotes.filter((x) => !tipo || x.tipo === tipo).sort(porPrecio(s))[0], banco = deBanco(s), sal = salida(s, l), m = mercadoRapido(s, l), p = datosPlan(s, l);
+  const mirados = revisados(s);
   return { l, precio: banco ? l.valor_subasta : sal?.valor ?? null, deposito: banco ? null : deposito(s, l)?.valor ?? null, valor: l.valor_subasta, mercado: m?.valor ?? null, rebaja: rebaja(s, l, m?.valor), calculada: s.lotes.length > 1 ? null : pujaMaxima(p, l.tipo === 'inmueble'),
     maximo: s.seguimiento?.puja_maxima ?? null, km: distancia(l)?.km ?? null, hechos: mirados.filter((x) => x.estado).length, problemas: mirados.filter((x) => x.estado === 'mal').length, total: mirados.length };
 }
@@ -705,16 +710,23 @@ function bajar(nombre, tipo, contenido) {
 // ---------------------------------------------------------------- Estudio: numeros, riesgos y fase
 const faseDe = (s) => s.seguimiento?.plan?.fase ?? '';
 const nombreFase = (s) => (deBanco(s) ? FASES_BANCO : FASES)[faseDe(s)] ?? '';
-/** Lo apuntado en la calculadora, y lo que ya se sabe del anuncio donde no se ha escrito nada. */
+/** Lo apuntado en la calculadora, y lo que ya se sabe del anuncio donde no se ha tocado nada. Un null es un campo vaciado a mano. */
 const datosPlan = (s, l) => {
   const p = s.seguimiento?.plan ?? {};
-  return { ...p, venta: s.seguimiento?.precio_mercado ?? mercadoRapido(s, l)?.valor ?? '', cargas: p.cargas ?? l.detalles?.cargas ?? '', margen: p.margen ?? 15 };
+  return { ...p, venta: s.seguimiento?.precio_mercado ?? mercadoRapido(s, l)?.valor ?? '', cargas: (p.cargas === undefined ? l.detalles?.cargas : p.cargas) ?? '', margen: (p.margen === undefined ? 15 : p.margen) ?? '' };
 };
 
-async function guardarPlan(id, cambios, otros = {}) {
-  const s = buscarSubasta(id), plan = { ...s.seguimiento?.plan, ...cambios };
-  await datos.seguir(Number(id), { plan, ...otros });
-  s.seguimiento = { ...s.seguimiento, plan, ...otros };
+let guardando = Promise.resolve();
+/** El plan se guarda entero: de uno en uno, para que dos cambios seguidos no se pisen. `cambios(plan)` da lo que cambia. */
+function guardarPlan(id, cambios, otros = {}) {
+  const tarea = guardando.then(async () => {
+    const antes = buscarSubasta(id)?.seguimiento?.plan, plan = { ...antes, ...cambios(antes ?? {}) };
+    await datos.seguir(Number(id), { plan, ...otros });
+    const s = buscarSubasta(id);
+    if (s) s.seguimiento = { ...s.seguimiento, plan, ...otros };
+  });
+  guardando = tarea.catch(() => {});
+  return tarea;
 }
 
 /** El valor de mercado que has puesto tu. Si es el estimado por la web, null: asi se sigue actualizando. */
@@ -723,10 +735,13 @@ function ventaPropia(f) {
   return venta > 0 && (e?.mio || venta !== e?.valor) ? venta : null;
 }
 
-/** Solo lo escrito a mano; el valor de mercado se guarda aparte. */
-function planDelFormulario() {
-  const { venta, prueba, ...v } = Object.fromEntries(new FormData(document.querySelector('[data-form="calculo"]')));
-  return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x === '' ? undefined : Number(x)]));
+/** Solo lo escrito a mano; el valor de mercado se guarda aparte. Las cargas del anuncio no se copian: asi se siguen actualizando. */
+function planDelFormulario(f) {
+  const { venta, prueba, ...v } = Object.fromEntries(new FormData(f));
+  const plan = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x === '' ? null : Number(x)]));
+  const publicadas = buscarSubasta(f.dataset.id).lotes[0].detalles?.cargas ?? null;
+  if (plan.cargas === (publicadas == null ? null : Number(publicadas))) plan.cargas = undefined;
+  return plan;
 }
 
 function calculadora(s, l) {
@@ -1193,20 +1208,21 @@ const acciones = {
   exportar() { bajar(`subastas-${new Date().toISOString().slice(0, 10)}.json`, 'application/json', JSON.stringify(subastas.map((s) => ({ ...s, fotos: fotosDe(s.id).map((f) => f.datos) })), null, 2)); },
   comparar() { enFavoritas.tabla = !enFavoritas.tabla; pintarSinSaltar(); },
   excel(b) {
-    const k = b.dataset.seccion, lista = k === 'favoritas' ? subastas.filter((s) => s.seguimiento?.favorita) : filtrar(SECCIONES[k].tipo, filtros[k]);
+    const k = b.dataset.seccion, { tipo } = SECCIONES[k];
+    const lista = k === 'favoritas' ? subastas.filter((s) => s.seguimiento?.favorita && enLaFase(s)).sort(porDistancia()) : filtrar(tipo, filtros[k]);
     const num = (v) => (v == null ? '' : Number(v)), dia = (v) => (v ? aCampo(v).replace('T', ' ') : '');
     bajar(`${k}-${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv', tablaExcel([['Título', 'Lugar', 'Km', 'Organismo', 'Precio o salida', 'Valor de subasta', 'Depósito', 'Mercado', 'Mi máximo', 'Fase', 'Termina', 'Enlace'],
-      ...lista.map((s) => { const r = resumenDe(s); return [s.titulo, nombreLugar(r.l), num(r.km), s.organismo, num(r.precio), num(r.valor), num(r.deposito), num(r.mercado), num(r.maximo), nombreFase(s), dia(s.fin ?? s.celebracion), s.enlace]; })]));
+      ...lista.map((s) => { const r = resumenDe(s, tipo); return [s.titulo, nombreLugar(r.l), num(r.km), s.organismo, num(r.precio), num(r.valor), num(r.deposito), num(r.mercado), num(r.maximo), nombreFase(s), dia(s.fin ?? s.celebracion), s.enlace]; })]));
   },
   calendario(b) {
     const s = buscarSubasta(b.dataset.id);
-    bajar('subasta.ics', 'text/calendar', calendario({ id: s.id, titulo: s.titulo, fin: s.fin ?? s.celebracion, enlace: s.enlace }));
+    bajar('subasta.ics', 'text/calendar', calendario(s));
     avisar('Abre el archivo descargado para guardarla con dos avisos.');
   },
   async 'usar-maximo'(b) {
-    const puja_maxima = Number(b.dataset.valor);
-    await guardarPlan(b.dataset.id, planDelFormulario(), { puja_maxima, precio_mercado: ventaPropia(b.form) });
-    document.querySelector('[data-form="notas"] [name="puja_maxima"]').value = puja_maxima;
+    const f = b.form, puja_maxima = Number(b.dataset.valor), plan = planDelFormulario(f);
+    await guardarPlan(f.dataset.id, () => plan, { puja_maxima, precio_mercado: ventaPropia(f) });
+    if (f.isConnected) document.querySelector('[data-form="notas"] [name="puja_maxima"]').value = puja_maxima;
     avisar(`Tu máximo es ${eur(puja_maxima)}.`);
   },
 };
@@ -1237,7 +1253,8 @@ document.addEventListener('submit', async (e) => {
       s.seguimiento = { ...s.seguimiento, ...cambios };
       avisar('Notas guardadas.');
     } else if (f.dataset.form === 'calculo') {
-      await guardarPlan(f.dataset.id, planDelFormulario(), { precio_mercado: ventaPropia(f) });
+      const plan = planDelFormulario(f);
+      await guardarPlan(f.dataset.id, () => plan, { precio_mercado: ventaPropia(f) });
       avisar('Cálculo guardado.');
     } else if (f.dataset.form === 'mercado') {
       const id = Number(f.dataset.id), v = new FormData(f).get('precio_mercado'), precio_mercado = v === '' ? null : Number(v);
@@ -1298,16 +1315,27 @@ document.addEventListener('change', (e) => {
   const c = e.target;
   if (c.dataset.fase) intentar(async () => {
     // Lo que se empieza a seguir pasa a Favoritas, donde se agrupa por fase.
-    await guardarPlan(c.dataset.fase, { fase: c.value }, c.value ? { favorita: true } : {});
-    const b = document.querySelector('.resumen [data-accion="favorita"]');
-    if (c.value) { b.setAttribute('aria-pressed', true); b.querySelector('span').textContent = 'Guardada'; }
-    avisar(c.value ? 'Fase guardada. La tienes en Favoritas.' : 'Fase quitada.');
+    const id = c.dataset.fase, fase = c.value;
+    try { await guardarPlan(id, () => ({ fase }), fase ? { favorita: true } : {}); } catch (error) {
+      if (c.value === fase) c.value = faseDe(buscarSubasta(id)); // no se ha guardado: vuelve a lo que habia
+      throw error;
+    }
+    if (fase && c.isConnected) {
+      const b = document.querySelector('.resumen [data-accion="favorita"]');
+      b.setAttribute('aria-pressed', true);
+      b.querySelector('span').textContent = 'Guardada';
+    }
+    avisar(fase ? 'Fase guardada. La tienes en Favoritas.' : 'Fase quitada.');
   });
   const rev = c.closest('[data-form="riesgos"]');
   if (rev) intentar(async () => {
-    const s = buscarSubasta(rev.dataset.id);
-    await guardarPlan(s.id, { riesgos: { ...s.seguimiento?.plan?.riesgos, [c.name]: c.value } });
-    document.getElementById('revisado').innerHTML = textoRevision(riesgos(s.lotes.find((l) => l.numero === 1) ?? s.lotes[0], s.seguimiento.plan.riesgos, deBanco(s)));
+    const { id } = rev.dataset, { name, value } = c;
+    try { await guardarPlan(id, (plan) => ({ riesgos: { ...plan.riesgos, [name]: value } })); } catch (error) {
+      const { estado: antes } = revisados(buscarSubasta(id)).find((x) => x.k === name);
+      if (c.checked) for (const r of rev.elements[name]) r.checked = r.value === antes;
+      throw error;
+    }
+    if (rev.isConnected) document.getElementById('revisado').innerHTML = textoRevision(revisados(buscarSubasta(id)));
   });
   if (c.closest('[data-form="favoritas"]')) { enFavoritas.fase = c.value; pintarSinSaltar(); document.querySelector('[data-form="favoritas"] input:checked').focus(); }
   if (c.dataset.fotos) intentar(() => subirFotos(Number(c.dataset.fotos), c.files));

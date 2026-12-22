@@ -94,13 +94,14 @@ export function riesgos(l, marcados = {}, banco = false) {
   });
 }
 
-/** Archivo de calendario con dos avisos: un dia antes y dos horas antes. */
-export function calendario({ id, titulo, fin, enlace }, ahora = new Date()) {
+/** Archivo de calendario con dos avisos: un dia antes y dos horas antes. Con `fin`, la ultima media hora; si solo hay acto, su primera hora. */
+export function calendario({ id, titulo, fin, celebracion, enlace }, ahora = new Date()) {
+  const [desde, hasta, que] = fin ? [new Date(fin) - 1_800_000, fin, 'Termina'] : [celebracion, +new Date(celebracion) + 3_600_000, 'Acto de subasta'];
   const f = (x) => new Date(x).toISOString().replace(/[-:]|\.\d{3}/g, '');
   const t = (x) => String(x ?? '').replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, '\\n');
   const aviso = (cuando) => ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${t(titulo)}`, `TRIGGER:-${cuando}`, 'END:VALARM'];
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Subastas//ES', 'BEGIN:VEVENT', `UID:subasta-${id}@subastas`, `DTSTAMP:${f(ahora)}`,
-    `DTSTART:${f(new Date(fin) - 1_800_000)}`, `DTEND:${f(fin)}`, `SUMMARY:${t(`Termina: ${titulo}`)}`, `DESCRIPTION:${t(enlace)}`,
+    `DTSTART:${f(desde)}`, `DTEND:${f(hasta)}`, `SUMMARY:${t(`${que}: ${titulo}`)}`, `DESCRIPTION:${t(enlace)}`,
     ...aviso('P1D'), ...aviso('PT2H'), 'END:VEVENT', 'END:VCALENDAR', '']
     // El formato pide cortar las lineas a 75 bytes; con 35 letras caben aunque todas lleven acento.
     .map((x) => x.replace(/(.{35})(?=.)/gu, '$1\r\n ')).join('\r\n');

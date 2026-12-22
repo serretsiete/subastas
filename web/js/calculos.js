@@ -64,6 +64,7 @@ export function deposito(s, l) {
   if (s.fuente === 'seg_social') return { valor: centimos(tipo * 0.25), calculado: true, nota: `Es el 25 % del tipo de subasta, con cheque conformado y sobre cerrado antes del acto. Si lo pones en el mismo acto es el 30 %: ${centimos(tipo * 0.3).toLocaleString('es-ES', { useGrouping: 'always' })} €.` };
   // Judiciales: articulos 647 y 669 de la Ley de Enjuiciamiento Civil, desde el 3 de abril de 2025.
   if (/^SUB-JA/.test(s.id_oficial)) {
+    if (l.tipo === 'sin_clasificar') return null; // sin saber si es un inmueble no se sabe el porcentaje
     const pct = l.tipo === 'inmueble' ? 20 : 10;
     return { valor: centimos(Math.max(1000, tipo * pct / 100)), calculado: true, nota: `Calculado: el ${pct} % del valor de subasta, con un mínimo de 1.000 €. El juzgado puede cambiarlo y los procedimientos antiguos pedían el 5 %. Confírmalo en el anuncio.` };
   }
