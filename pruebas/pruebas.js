@@ -6,6 +6,7 @@ import { agrupar, anioMatricula, leerFicha, leerLista, mereceFicha } from '../le
 import { analizarCido } from '../lectores/analizar_cido.mjs';
 import { analizarPlacsp, leerArchivo, mesesPorLeer, reunir, vehiculoDeTexto } from '../lectores/analizar_placsp.mjs';
 import { leerAduana, leerDecomisos, paginasAduanas, paginasDecomisos } from '../lectores/analizar_estado.mjs';
+import { deBanco, enIdealista, portalDe, portales } from '../web/js/bancos.js';
 import { necesitaPasos } from '../web/js/oficial.js';
 import * as muestras from './muestras.mjs';
 import { FILTRO_VACIO, cumple, deposito, distancia, problemasDeFuentes, salida, situacion, usarCoordenadas } from '../web/js/calculos.js';
@@ -257,7 +258,15 @@ async function avisos() {
   igual('Mapa: municipio exacto, capital o nada', [situacion({ cod_municipio: '25053', cod_provincia: '25' }), situacion({ cod_provincia: '25' }), situacion({})], [{ cod: '25053', lat: 41.7, lon: 0.6, aprox: false }, { cod: '25120', lat: 41.6, lon: 0.6, aprox: true }, null]);
 }
 
-for (const [nombre, fn] of [['Lector del BOE', lector], ['Seguridad Social y CIDO', seguridadSocial], ['Vehículos de toda España', todaEspana], ['Distancia, precios y filtros', calculos], ['Precio de mercado', mercado], ['Mapa y avisos', avisos], ['Base de datos', base]]) {
+async function bancos() {
+  igual('Idealista solo bancos, con precio y metros', enIdealista({ clase: 'vivienda', max: '150000', m2: '60' }, 'Balaguer', 'Lleida'), 'https://www.idealista.com/venta-viviendas/balaguer-lleida/con-precio-hasta_150000,metros-cuadrados-mas-de_60,de-bancos/?ordenado-por=precios-asc');
+  igual('Provincia entera y garajes sin metros', enIdealista({ clase: 'garaje', max: '', m2: '60' }, undefined, 'Lleida'), 'https://www.idealista.com/venta-garajes/lleida-provincia/con-de-bancos/?ordenado-por=precios-asc');
+  igual('Solvia y Anticipa, solo a su portada', portales({ clase: 'vivienda' }, 'Lleida').filter(([n]) => ['Solvia', 'Anticipa'].includes(n)).map((x) => new URL(x[2]).pathname), ['/', '/']);
+  igual('Reconoce el portal por el enlace', ['https://www.solvia.es/es/x', 'https://digloservicer.com/a', 'https://www.otro.es/1', 'nada'].map(portalDe), ['Solvia', 'Diglo (Santander)', 'otro.es', null]);
+  igual('Distingue los guardados de banco', ['BANCO-1', 'SUB-AT-1', undefined].map((id_oficial) => deBanco({ id_oficial })), [true, false, false]);
+}
+
+for (const [nombre, fn] of [['Inmuebles de bancos', bancos], ['Lector del BOE', lector], ['Seguridad Social y CIDO', seguridadSocial], ['Vehículos de toda España', todaEspana], ['Distancia, precios y filtros', calculos], ['Precio de mercado', mercado], ['Mapa y avisos', avisos], ['Base de datos', base]]) {
   pantalla.textContent += `\n${nombre}\n`;
   try { await fn(); } catch (e) { fallos++; pantalla.textContent += `ERROR ${e.message}\n${e.stack}\n`; }
 }
