@@ -7,6 +7,7 @@ import { analizarCido } from '../lectores/analizar_cido.mjs';
 import { analizarPlacsp, leerArchivo, mesesPorLeer, reunir, vehiculoDeTexto } from '../lectores/analizar_placsp.mjs';
 import { leerAduana, leerDecomisos, paginasAduanas, paginasDecomisos } from '../lectores/analizar_estado.mjs';
 import { deBanco, enIdealista, portalDe, portales } from '../web/js/bancos.js';
+import { calendario, coste, impuesto, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from '../web/js/estudio.js';
 import { necesitaPasos } from '../web/js/oficial.js';
 import * as muestras from './muestras.mjs';
 import { FILTRO_VACIO, cumple, deposito, distancia, problemasDeFuentes, salida, situacion, usarCoordenadas } from '../web/js/calculos.js';
@@ -108,7 +109,7 @@ async function calculos() {
   igual('Seguridad Social: salida 75 % y depósito 25 %', [salida(ss, l()).valor, deposito(ss, l()).valor], [750, 250]);
   igual('Manda lo que diga el anuncio', [salida(ss, l({ puja_minima: 900 })).valor, deposito(ss, l({ deposito: 60 })).valor], [900, 60]);
   igual('BOE: sale por el tipo y no se inventa el depósito', [salida(boe, l()).valor, deposito(boe, l())], [1000, null]);
-  igual('Portal: depósito 5 % y sin puja mínima', [salida(portal, l()), deposito(portal, l()).valor], [null, 50]);
+  igual('Portal: depósito 5 % y sin puja mínima', [salida(portal, l()), deposito({ ...portal, id_oficial: 'SUB-AT-2026-1' }, l()).valor], [null, 50]);
   igual('Sin precio publicado', [salida(ss, l({ valor_subasta: null })), deposito(ss, l({ valor_subasta: null }))], [null, null]);
   const pasa = (f, detalles, extra) => cumple(ss, l(extra, detalles), { ...FILTRO_VACIO, ...f }, () => 'Cataluña');
   igual('Filtro: cumple, no cumple y falta el dato', [{ kilometros: 90000 }, { kilometros: 200000 }, {}].map((d) => pasa({ km: '100000' }, d)), [true, false, null]);
@@ -168,6 +169,8 @@ async function base() {
   await db.exec(await texto('../supabase/05_mas_fuentes.sql'));
   await db.exec(await texto('../supabase/06_mercado.sql'));
   await db.exec(await texto('../supabase/07_vehiculos_espana.sql'));
+  await db.exec(await texto('../supabase/08_estudio.sql'));
+  await falla('El estudio solo admite un objeto', () => db.exec(`insert into public.seguimiento (subasta_id, plan) select id, '[]'::jsonb from public.subastas limit 1; select 1 / count(*) from public.subastas`));
   await db.exec(`insert into public.usuarios_permitidos values ('00000000-0000-0000-0000-000000000001')`);
   const como = (rol, uid = '') => db.exec(`reset role; set test.uid = '${uid}'; set role ${rol};`);
   const uno = async (q, p) => Object.values((await db.query(q, p)).rows[0] ?? {})[0];
@@ -266,7 +269,24 @@ async function bancos() {
   igual('Distingue los guardados de banco', ['BANCO-1', 'SUB-AT-1', undefined].map((id_oficial) => deBanco({ id_oficial })), [true, false, false]);
 }
 
-for (const [nombre, fn] of [['Inmuebles de bancos', bancos], ['Lector del BOE', lector], ['Seguridad Social y CIDO', seguridadSocial], ['Vehículos de toda España', todaEspana], ['Distancia, precios y filtros', calculos], ['Precio de mercado', mercado], ['Mapa y avisos', avisos], ['Base de datos', base]]) {
+async function estudio() {
+  igual('Impuesto de Cataluña por tramos', [100_000, 700_000, 1_000_000].map((x) => Math.round(impuesto(x, true))), [10_000, 71_000, 105_000]);
+  igual('Impuesto de vehículos y tipo a mano', [impuesto(10_000, false), impuesto(100_000, true, 5)], [500, 5000]);
+  igual('Coste total, con valor de referencia mayor', coste(50_000, { vr: 80_000, reforma: 10_000, otros: 1000 }, true).total, 69_000);
+  const p = { venta: 120_000, margen: 20, reforma: 12_000 };
+  igual('Puja máxima: deja justo el margen', [pujaMaxima(p, true), coste(pujaMaxima(p, true), p, true).total <= 100_000], [80_000, true]);
+  igual('Puja máxima sin valor o sin salida', [pujaMaxima({ margen: 20 }, true), pujaMaxima({ venta: 10_000, reforma: 50_000 }, true)], [null, 0]);
+  const ja = { id_oficial: 'SUB-JA-2026-1' }, piso = { tipo: 'inmueble', valor_subasta: 100_000 };
+  igual('Tramos solo en judiciales de inmuebles', [tramosJudiciales(ja, piso).map((x) => Math.round(x[1])), tramosJudiciales({ id_oficial: 'SUB-AT-1' }, piso)], [[70_000, 50_000, 40_000], null]);
+  igual('Depósito judicial: 20 %, 10 % y mínimo', [deposito(ja, piso).valor, deposito(ja, { ...piso, tipo: 'vehiculo' }).valor, deposito(ja, { ...piso, valor_subasta: 2000 }).valor], [20_000, 10_000, 1000]);
+  const r = (l, m, b) => Object.fromEntries(riesgos(l, m, b).map((x) => [x.k, x.estado]));
+  igual('Riesgos ya sabidos por el anuncio', [r({ tipo: 'inmueble', detalles: { cargas: 0, parte: '1/2' } }).cargas, r({ tipo: 'inmueble', detalles: { parte: '1/2' } }).completa, r({ tipo: 'inmueble', detalles: { cargas: 0 } }, { cargas: 'mal' }).cargas, 'cesion' in r({ tipo: 'inmueble' }, {}, true)], ['bien', 'mal', 'mal', true]);
+  const ics = calendario({ id: 1, titulo: 'Piso, en Lleida', fin: '2027-01-10T17:00:00Z', enlace: 'https://x.es' }, new Date('2026-12-22T00:00:00Z'));
+  igual('Calendario', [ics.includes('DTEND:20270110T170000Z'), ics.includes('Piso\\, en Lleida'), ics.split('\r\n').every((x) => new TextEncoder().encode(x).length <= 75)], [true, true, true]);
+  igual('Excel: decimales con coma y sin fórmulas', tablaExcel([['=1+1', 2.5, 'a"b']]), '\uFEFF"\'=1+1";2,5;"a""b"');
+}
+
+for (const [nombre, fn] of [['Números y riesgos', estudio], ['Inmuebles de bancos', bancos], ['Lector del BOE', lector], ['Seguridad Social y CIDO', seguridadSocial], ['Vehículos de toda España', todaEspana], ['Distancia, precios y filtros', calculos], ['Precio de mercado', mercado], ['Mapa y avisos', avisos], ['Base de datos', base]]) {
   pantalla.textContent += `\n${nombre}\n`;
   try { await fn(); } catch (e) { fallos++; pantalla.textContent += `ERROR ${e.message}\n${e.stack}\n`; }
 }
