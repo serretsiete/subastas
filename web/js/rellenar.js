@@ -185,6 +185,47 @@ function leerAlerta(texto, lugares) {
   });
 }
 
+// ---------------------------------------------------------------- Resultados de una busqueda del portal
+const organismoDe = (id, linea) => {
+  if (!linea || /^SUB-AT/.test(id)) return null;
+  const i = linea.lastIndexOf(' - '), quien = i < 0 ? linea : linea.slice(0, i), sitio = i < 0 ? '' : linea.slice(i + 3).trim();
+  return recortar(/^juzgado|^tribunal|^seccion|^servicio|^s\.?c\.?/.test(plano(quien)) && sitio ? `Juzgado de ${capital(sitio)}` : quien.trim(), 200);
+};
+/** Provincia de "REUS", "Lleida" o "Palma de Mallorca", si no hay duda. */
+function provinciaDeSitio(sitio, { provincias, municipios }) {
+  const directa = provinciaDe(sitio, provincias);
+  if (directa || !sitio) return directa;
+  const provs = new Set(pueblos(municipios).filter((x) => x.f === suelto(sitio)).map((x) => x.cod.slice(0, 2)));
+  return provs.size === 1 ? [...provs][0] : null;
+}
+/** Provincia de un inmueble: la que dice el texto, o la del organismo si nombra uno de sus municipios. */
+function provinciaDelTexto(texto, delOrganismo, { provincias, municipios }) {
+  const dichas = new Set([...texto.matchAll(/\(([^()]{3,30})\)|provincia de ([\p{L} ]{3,25})/giu)].map((m) => provinciaDe(m[1] ?? m[2], provincias)).filter(Boolean));
+  if (dichas.size) return dichas.size === 1 ? [...dichas][0] : null;
+  return delOrganismo && municipioDe(texto, delOrganismo, municipios) ? delOrganismo : null;
+}
+
+/** Hasta 500 subastas de una vez. `busqueda` es lo que se eligio en el portal: { pista, prov }. */
+function leerResultados(texto, lugares, { pista = null, prov = null } = {}) {
+  const cabezas = [...texto.matchAll(/^[ \t]*SUBASTA[ \t]+(SUB-[A-Z]{2}-\d{4}-\w+)([^\n]*)$/gim)];
+  return cabezas.flatMap((m, i) => {
+    const trozo = texto.slice(m.index + m[0].length, cabezas[i + 1]?.index);
+    const e = trozo.match(/Estado:\s*([^[\n]*)(?:\[([^\]]*)\])?/);
+    if (!e) return [];
+    const id = m[1].toUpperCase(), linea = trozo.slice(0, e.index).split('\n').map((x) => x.trim()).find((x) => x && !/^expediente/i.test(x)) ?? '';
+    const desc = trozo.slice(e.index + e[0].length).split(/\n?\s*M[aá]s\s*(?:\.{3}|…)|\(Referencia SUB-/)[0].replace(/\s+/g, ' ').trim();
+    const suya = provinciaDeSitio(linea.includes(' - ') ? linea.slice(linea.lastIndexOf(' - ') + 3) : '', lugares);
+    return [{
+      id, alerta: true, estado: estadoDe(e[1]), organismo: organismoDe(id, linea), fin: /conclusi/i.test(e[2] ?? '') ? fechaDe(e[2].replace(/ a las /, ' ')) : null,
+      lotes: partesDe(desc).map(([numero, x]) => {
+        const l = loteDeTexto(x, { pista, prov: prov ?? provinciaDelTexto(x, suya, lugares), municipios: lugares.municipios });
+        if (suya && !l.cod_provincia) l.detalles.prov_organismo = suya;
+        return { numero, ...l };
+      }),
+    }];
+  });
+}
+
 /** La misma subasta en dos alertas: se queda lo que sepa cualquiera de las dos. */
 function juntarAlertas(a, b) {
   const completar = (x, y) => ({ ...y, ...Object.fromEntries(Object.entries(x).filter(([, v]) => !vacio(v))) });
@@ -295,8 +336,8 @@ function leerFicha(id, texto, { provincias, municipios }) {
 }
 
 /** Lo que se entiende de un texto pegado: { lista, avisos }. */
-export function leerTexto(texto, lugares) {
-  const alertas = leerAlerta(texto, lugares);
+export function leerTexto(texto, lugares, busqueda) {
+  const alertas = [...leerAlerta(texto, lugares), ...leerResultados(texto.replace(/\r/g, ''), lugares, busqueda)];
   if (alertas.length) {
     const m = new Map();
     for (const s of alertas) m.set(s.id, m.has(s.id) ? juntarAlertas(m.get(s.id), s) : s);

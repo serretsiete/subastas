@@ -1,12 +1,12 @@
-import { datos, MODO_PRUEBA } from './datos.js?v=21';
-import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir, oficiales } from './imagenes.js?v=21';
-import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, boletinesCaidos, problemasDeFuentes, salida, semaforo, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=21';
-import { CLASES_BANCO, DIAS_REVISION, PROVINCIAS_BANCO, conPrecio, deBanco, enIdealista, porRevisar, portalDe, portales, preciosDe, revisadoEl, ultimoCambio } from './bancos.js?v=21';
-import { FASES, FASES_BANCO, calendario, coste, parecidas, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=21';
-import { enCanarias, pintarMapa } from './mapa.js?v=21';
-import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=21';
-import { combinar, esDelPortal, leerTexto } from './rellenar.js?v=21';
-import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=21';
+import { datos, MODO_PRUEBA } from './datos.js?v=22';
+import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir, oficiales } from './imagenes.js?v=22';
+import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, boletinesCaidos, problemasDeFuentes, salida, semaforo, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=22';
+import { CLASES_BANCO, DIAS_REVISION, PROVINCIAS_BANCO, conPrecio, deBanco, enIdealista, porRevisar, portalDe, portales, preciosDe, revisadoEl, ultimoCambio } from './bancos.js?v=22';
+import { FASES, FASES_BANCO, calendario, coste, parecidas, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=22';
+import { enCanarias, pintarMapa } from './mapa.js?v=22';
+import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=22';
+import { combinar, esDelPortal, leerTexto } from './rellenar.js?v=22';
+import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=22';
 
 const DIA = 86_400_000;
 const MAX_FOTOS = 8;
@@ -1187,8 +1187,14 @@ function pintarRellenar(id) {
     <ol class="pasos"><li>${enlace ? `<a href="${enlace}" target="_blank" rel="noopener noreferrer">Abre esta subasta en el portal</a>` : 'Abre esta subasta en el portal'}.</li>
       <li>Selecciona toda la página (Ctrl+A), cópiala (Ctrl+C) y pégala aquí (Ctrl+V).</li>
       <li>Haz lo mismo con las pestañas «Bienes» o «Lotes» y «Autoridad gestora», una debajo de otra.</li></ol>`
-    : '<p>Abre un correo de alerta del Portal de Subastas, selecciónalo entero, cópialo y pégalo aquí. Puedes pegar varios seguidos.</p>'}
+    : `<p>Con una sola copia se completan hasta 500 subastas:</p>
+    <ol class="pasos"><li><a href="https://subastas.boe.es/subastas_ava.php" target="_blank" rel="noopener noreferrer">Abre el buscador del Portal de Subastas</a>.</li>
+      <li>Elige <b>Celebrándose</b>, el tipo de bien (por ejemplo, <b>Inmuebles</b>) y, en «Resultados por página», <b>500</b>. Pulsa Buscar.</li>
+      <li>Selecciona toda la página (Ctrl+A), cópiala (Ctrl+C) y pégala aquí (Ctrl+V). Si hay más páginas, repítelo con cada una.</li></ol>
+    <p class="ambito">También puedes pegar un correo de alerta entero, o varios seguidos.</p>`}
     <form data-form="rellenar" data-id="${id || ''}">
+      ${s ? '' : `<div class="campos"><label>¿Qué tipo de bien has elegido?<select name="pista">${opcion('', 'No lo sé', '')}${opcion('inmueble', 'Inmuebles', '')}${opcion('vehiculo', 'Vehículos', '')}${opcion('pertenencia', 'Otros bienes muebles', '')}</select></label>
+      <label>¿Qué provincia has elegido?<select name="prov">${opcion('', 'Ninguna o varias', '')}${provincias.map((p) => opcion(p.cod, p.nombre, '')).join('')}</select></label></div>`}
       <label>Texto copiado<textarea name="pegado" rows="9" spellcheck="false"></textarea></label>
       <div id="entendido" aria-live="polite"></div>
       <div class="botonera"><button class="boton" disabled>Guardar datos</button></div>
@@ -1199,7 +1205,7 @@ function pintarRellenar(id) {
 function entender(form) {
   const texto = form.elements.pegado.value, s = Number(form.dataset.id) ? buscarSubasta(form.dataset.id) : null;
   if (!texto.trim()) return { cambios: [] };
-  const { lista, avisos } = leerTexto(texto, { municipios: [...municipios], provincias });
+  const { lista, avisos } = leerTexto(texto, { municipios: [...municipios], provincias }, { pista: form.elements.pista?.value || null, prov: form.elements.prov?.value || null });
   if (avisos.length) return { cambios: [], motivo: avisos[0] };
   if (!lista.length) return { cambios: [], motivo: 'No encuentro datos de una subasta en este texto. Copia la página entera del portal o el correo de alerta completo.' };
   const suya = (x) => (x.id ?? s?.id_oficial) === s?.id_oficial;
@@ -1219,10 +1225,10 @@ function verPegado(form) {
   form.querySelector('button').disabled = !cambios.length;
   document.getElementById('entendido').innerHTML = motivo ? `<p class="ambito"><strong>${esc(motivo)}</strong></p>` : !cambios.length ? '' : `
     <h2>Se va a guardar</h2>${nota ? `<p class="ambito">${esc(nota)}</p>` : ''}${cambios.length > 1 ? `<p class="ambito">${plural(cambios.length - nuevas, 'subasta completada', 'subastas completadas')} y ${plural(nuevas, 'nueva', 'nuevas')}.</p>` : ''}
-    <ul class="pendientes">${cambios.map(({ p }) => {
+    <ul class="pendientes">${cambios.slice(0, 20).map(({ p }) => {
       const [l] = p.lotes, d = l.detalles, datos = [TIPOS[l.tipo], l.cod_provincia && nombreLugar(l), ...clavesDe(l), l.valor_subasta != null && `Valor ${eur(l.valor_subasta)}`, l.deposito != null && `Depósito ${eur(l.deposito)}`, d.cargas != null && `Cargas ${d.cargas_minimo ? 'de al menos ' : ''}${eur(d.cargas)}`, p.fin && `Hasta el ${fecha(p.fin)}`, p.estado !== 'activa' && `Estado: ${p.estado}`];
       return `<li><div><strong>${esc(p.titulo)}</strong><span>${esc(datos.filter(Boolean).join(' · '))}</span></div></li>`;
-    }).join('')}</ul>`;
+    }).join('')}</ul>${cambios.length > 20 ? `<p class="ambito">Y ${cambios.length - 20} más.</p>` : ''}`;
 }
 
 async function guardarRellenado(form) {
@@ -1230,9 +1236,14 @@ async function guardarRellenado(form) {
   if (!cambios.length) return avisar(motivo ?? 'Pega primero el texto.', true);
   const fallos = [];
   let ultima;
-  for (const { previa, p } of cambios) {
-    try { ultima = await datos.guardar(p, previa?.id); } catch (e) { console.error(e); fallos.push(p.id_oficial); }
-  }
+  const cola = [...cambios], total = cola.length, boton = form.querySelector('button');
+  await Promise.all(Array.from({ length: 5 }, async () => {
+    for (let x; (x = cola.shift());) {
+      try { ultima = await datos.guardar(x.p, x.previa?.id); } catch (e) { console.error(e); fallos.push(x.p.id_oficial); }
+      if (total > 20) boton.textContent = `Guardando, faltan ${cola.length}`;
+    }
+  }));
+  boton.textContent = 'Guardar datos';
   await recargar();
   if (fallos.length) return avisar(`No se han podido guardar ${fallos.length}: ${fallos.slice(0, 3).join(', ')}.`, true);
   avisar(cambios.length === 1 ? 'Datos guardados.' : `${cambios.length} subastas guardadas.`);
@@ -1595,7 +1606,7 @@ document.addEventListener('submit', async (e) => {
 });
 
 document.addEventListener('input', (e) => {
-  if (e.target.name === 'pegado') return verPegado(e.target.form);
+  if (e.target.closest('[data-form="rellenar"]')) return verPegado(e.target.form);
   const f = e.target.closest('[data-form="filtros"]');
   if (f) {
     const clave = f.dataset.seccion, campo = e.target.name, { que, donde, ...v } = Object.fromEntries(new FormData(f));
