@@ -30,8 +30,8 @@ No hay que visitar 8.132 webs de ayuntamientos. Muchos organismos publican en po
 | 2 | Plataforma de Contratación del Sector Público | Ventas de inmuebles, vehículos y otros bienes de ayuntamientos, diputaciones y ministerios de toda España, lote a lote | Archivos de datos abiertos de Hacienda, dos veces al día. Nunca se recorren sus páginas: su `robots.txt` lo prohíbe | Conectada. Se baja el paquete del mes actual y, hasta el día 10, también el del anterior |
 | 2 | Plan Nacional sobre Drogas | Vehículos y barcos decomisados por Policía, Guardia Civil y Aduanas | Lectura de su web, dos veces al día | Conectada. Solo da lugar, fechas y enlace a la subasta |
 | 2 | Patrimonio del Estado | Subastas y ventas directas de inmuebles y otros bienes de las delegaciones de Hacienda | Sus canales RSS y la ficha de cada anuncio | Conectada (`portales.mjs`) |
-| 2 | Hacienda Foral de Bizkaia | Bienes embargados, con fotos, depósito y fechas | Lectura de su web | Conectada. Las fotos se enlazan, no se copian |
-| 2 | Diputación de Cáceres (OARGT) | Inmuebles embargados, con fotos e importes | API de su web | Conectada. No se guardan deudas ni nombres de vecinos. No publica la fecha de cierre |
+| 2 | Hacienda Foral de Bizkaia | Bienes embargados, con fotos, depósito y fechas | Solo enlace, en rojo en el **Panel** | Pide un código para comprobar que eres una persona. No se lee |
+| 2 | Diputación de Cáceres (OARGT) | Inmuebles embargados, con fotos e importes | Solo enlace, en rojo en el **Panel** | Su web corta la conexión desde GitHub. No se lee |
 | 2 | BASE, Diputació de Tarragona | Inmuebles embargados | Lectura de su web | Conectada. Solo da el municipio y el enlace al portal del BOE |
 | 2 | Ministerio de Defensa (INVIED) | Subastas de viviendas, locales y suelo | Lectura de su web | Conectada. Avisa cuando hay una y enlaza los pliegos |
 | - | Gipuzkoa, Suma, INCASÒL, Adif, Navarra y otros | Bienes embargados o patrimoniales | Solo enlace, en el **Panel** | En rojo, cada uno con su motivo. La lista está en `SIN_ACCESO`, en `web/js/app.js` |

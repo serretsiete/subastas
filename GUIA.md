@@ -28,7 +28,7 @@ La clave **secreta** (`secret` o `service_role`) no va nunca en ese archivo ni e
 4. En **Settings > Pages > Source**, elige **GitHub Actions**.
 5. En **Actions**, ejecuta a mano **Publicar la web** y después **Leer subastas**. En la primera lectura pon 30 días.
 
-A partir de ahí se leen dos veces al día el BOE, la Seguridad Social, CIDO (ayuntamientos y organismos catalanes), las ventas de la Plataforma de Contratación, los decomisos, Aduanas, Patrimonio del Estado, Defensa, Bizkaia, Cáceres y Tarragona. Todo es de toda España. Lo que corrijas a mano no se sobrescribe.
+A partir de ahí se leen dos veces al día el BOE, la Seguridad Social, CIDO (ayuntamientos y organismos catalanes), las ventas de la Plataforma de Contratación, los decomisos, Aduanas, Patrimonio del Estado, Defensa y Tarragona. Todo es de toda España. Lo que corrijas a mano no se sobrescribe.
 
 ### Botones de sincronizar del Panel
 
