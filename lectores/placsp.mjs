@@ -1,55 +1,68 @@
 // Ventas de vehiculos de ayuntamientos y otros organismos de toda España. Usa solo los
 // archivos de datos abiertos que Hacienda publica para reutilizar, nunca las paginas de
 // la plataforma. Lo ejecuta GitHub Actions.
-import { analizarPlacsp, idDe, leerArchivo } from './analizar_placsp.mjs';
-import { anotar, esperar, lugares, pedir, supabase, ultimaLectura } from './comun.mjs';
+import { execFileSync } from 'node:child_process';
+import { createWriteStream } from 'node:fs';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { idDe, leerArchivo, mesesPorLeer, reunir } from './analizar_placsp.mjs';
+import { anotar, esperar, lugares, supabase, ultimaLectura } from './comun.mjs';
 
 const BASE = 'https://contrataciondelsectorpublico.gob.es/sindicacion/';
-const DIAS_PRIMERA_VEZ = 40;
-const LIMITE = 14 * 60_000; // por archivo raiz
 const FUENTES = [
-  { nombre: 'placsp', ruta: 'sindicacion_643/licitacionesPerfilesContratanteCompleto3.atom', agregada: false },
-  { nombre: 'placsp_autonomicas', ruta: 'sindicacion_1044/PlataformasAgregadasSinMenores.atom', agregada: true },
+  { nombre: 'placsp', ruta: 'sindicacion_643/licitacionesPerfilesContratanteCompleto3_', agregada: false },
+  { nombre: 'placsp_autonomicas', ruta: 'sindicacion_1044/PlataformasAgregadasSinMenores_', agregada: true },
 ];
 
-for (const { nombre, ruta, agregada } of FUENTES) {
-  const errores = [], vistas = new Set(), subastas = [], anuladas = new Set(), inicio = Date.now();
-  let leidas = 0, nuevas = 0, hasta = null;
-  try {
-    // Se lee de lo mas nuevo a lo mas viejo, hasta donde se llego la ultima vez.
-    const desde = (await ultimaLectura(nombre)) ?? Date.now() - DIAS_PRIMERA_VEZ * 86_400_000;
-    for (let url = BASE + ruta; url;) {
-      const r = await pedir(url, {}, 4);
+/** Baja un paquete mensual y lo descomprime. Falso si ese mes aun no existe. */
+async function bajar(url, carpeta) {
+  const zip = join(carpeta, 'mes.zip');
+  for (let i = 1; ; i++) {
+    try {
+      const r = await fetch(url, { signal: AbortSignal.timeout(12 * 60_000) });
+      if (r.status === 404) return false;
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const a = leerArchivo(await r.text());
-      hasta ??= a.nueva;
-      a.anuladas.forEach((n) => anuladas.add(n));
-      for (const e of a.entradas) {
-        leidas++;
-        const id = e.match(/<id>([^<]+)/)?.[1];
-        if (vistas.has(id)) continue; // ya se ha visto una version mas nueva
-        vistas.add(id);
-        if (/StatusCode[^>]*>ANUL</.test(e)) anuladas.add(id.match(/(\d+)$/)?.[1]);
-        const s = analizarPlacsp(e, lugares, { agregada });
-        if (s) subastas.push(s);
-      }
-      if (a.vieja != null && a.vieja <= desde) break;
-      if (Date.now() - inicio > LIMITE) { console.log(`Tiempo agotado en ${new Date(a.vieja).toISOString()}.`); break; }
-      const s = a.siguiente && new URL(a.siguiente);
-      url = s && s.pathname.startsWith('/sindicacion/') ? BASE + s.pathname.slice('/sindicacion/'.length) : null;
-      await esperar(300);
+      await pipeline(Readable.fromWeb(r.body), createWriteStream(zip));
+      execFileSync('unzip', ['-q', '-o', '-j', zip, '-d', carpeta]);
+      return true;
+    } catch (e) {
+      if (i === 3) throw e;
+      await esperar(5000 * i);
     }
-  } catch (e) {
-    errores.push(e.message);
-    hasta = null; // la proxima vez se vuelve a empezar desde el mismo punto
   }
+}
+
+async function leer({ nombre, ruta, agregada }) {
+  const errores = [], inicio = Date.now(), r = reunir(lugares, { agregada });
+  let nuevas = 0, hasta = null;
+  try {
+    let algo = false;
+    for (const mes of mesesPorLeer(await ultimaLectura(nombre))) {
+      const carpeta = await mkdtemp(join(tmpdir(), 'subastas-'));
+      try {
+        if (!(await bajar(`${BASE}${ruta}${mes}.zip`, carpeta))) continue;
+        for (const f of await readdir(carpeta)) {
+          if (f.endsWith('.atom')) { r.sumar(leerArchivo(await readFile(join(carpeta, f), 'utf8'))); algo = true; }
+        }
+      } finally { await rm(carpeta, { recursive: true, force: true }); }
+    }
+    if (!algo) throw new Error('no se ha encontrado ningún paquete mensual');
+    hasta = r.nueva;
+  } catch (e) { errores.push(e.message); }
+
+  const subastas = r.abiertas();
   for (const s of subastas) {
-    if (anuladas.has(s.id_oficial.match(/(\d+)$/)[1])) continue;
     try { if (await supabase('rpc/importar_subasta', { p: s })) nuevas++; } catch (e) { errores.push(`${s.id_oficial}: ${e.message}`); }
   }
   try {
-    if (anuladas.size) console.log(`Anuladas: ${await supabase('rpc/cancelar_subastas', { p_ids: [...anuladas].map((n) => idDe(n, agregada)) })}.`);
+    const anuladas = [...r.anuladas].map((n) => idDe(n, agregada));
+    if (anuladas.length) console.log(`Anuladas: ${await supabase('rpc/cancelar_subastas', { p_ids: anuladas })}.`);
   } catch (e) { errores.push(e.message); }
-  console.log(`Ventas de vehículos abiertas: ${subastas.length}. Minutos: ${Math.round((Date.now() - inicio) / 6000) / 10}.`);
-  await anotar(nombre, leidas, nuevas, errores, hasta && new Date(hasta).toISOString());
+  console.log(`Ventas de vehículos abiertas: ${subastas.length}. Minutos: ${Math.round((Date.now() - inicio) / 6000) / 10}. Dato más reciente: ${r.nueva ? new Date(r.nueva).toISOString() : 'ninguno'}.`);
+  await anotar(nombre, r.leidas, nuevas, errores, !errores.length && hasta ? new Date(hasta).toISOString() : null);
 }
+
+for (const f of FUENTES) await leer(f);

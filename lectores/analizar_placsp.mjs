@@ -44,7 +44,35 @@ export function vehiculoDeTexto(t) {
 
 const numeroDe = (id) => id.match(/(\d+)\s*$/)?.[1] ?? null;
 
-/** Lo que trae un archivo: { entradas, anuladas, siguiente, nueva, vieja }. */
+/** Meses (AAAAMM) que hay que leer: el actual, y el anterior si aun no se habia terminado. */
+export function mesesPorLeer(ultima, ahora = Date.now()) {
+  const d = new Date(ahora), inicio = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1);
+  const mes = (t) => new Date(t).toISOString().slice(0, 7).replace('-', '');
+  // Los ultimos anuncios de un mes pueden llegar a su paquete con dias de retraso.
+  return ultima != null && ultima >= inicio && d.getUTCDate() > 10 ? [mes(ahora)] : [mes(inicio - 86_400_000), mes(ahora)];
+}
+
+/** Junta varios archivos quedandose con la version mas nueva de cada anuncio. */
+export function reunir(lugares, { agregada = false, ahora = Date.now() } = {}) {
+  const ultimas = new Map(), anuladas = new Set();
+  return {
+    leidas: 0, nueva: null, anuladas,
+    sumar(a) {
+      this.leidas += a.entradas.length;
+      if (a.nueva != null) this.nueva = Math.max(this.nueva ?? 0, a.nueva);
+      a.anuladas.forEach((n) => anuladas.add(n));
+      for (const e of a.entradas) {
+        const n = numeroDe(e.match(/<id>([^<]+)/)?.[1] ?? ''), t = Date.parse(e.match(/<updated>([^<]+)/)?.[1]) || 0;
+        if (!n || (ultimas.get(n)?.t ?? -1) >= t) continue;
+        ultimas.set(n, { t, s: analizarPlacsp(e, lugares, { agregada, ahora }) });
+        if (/StatusCode[^>]*>ANUL</.test(e)) anuladas.add(n);
+      }
+    },
+    abiertas: () => [...ultimas].filter(([n, x]) => x.s && !anuladas.has(n)).map(([, x]) => x.s),
+  };
+}
+
+/** Lo que trae un archivo: { entradas, anuladas, nueva }. */
 export function leerArchivo(xml) {
   if (!/<feed[\s>]/.test(xml)) throw new Error('el archivo no tiene el formato esperado');
   const entradas = [];
@@ -54,12 +82,10 @@ export function leerArchivo(xml) {
     entradas.push(xml.slice(i, f));
   }
   const fechas = entradas.map((e) => Date.parse(e.match(/<updated>([^<]+)/)?.[1])).filter(Number.isFinite);
-  const cabecera = xml.slice(0, xml.indexOf('<entry>') + 1 || undefined);
-  const siguiente = cabecera.match(/<link href="([^"]+)" rel="next"/)?.[1].replace(/&amp;/g, '&') ?? null;
   return {
-    entradas, siguiente,
+    entradas,
     anuladas: [...xml.matchAll(/<at:deleted-entry ref="([^"]+)"/g)].map((m) => numeroDe(m[1])).filter(Boolean),
-    nueva: fechas.length ? Math.max(...fechas) : null, vieja: fechas.length ? Math.min(...fechas) : null,
+    nueva: fechas.length ? Math.max(...fechas) : null,
   };
 }
 
