@@ -52,6 +52,7 @@ async function base() {
     grant usage on schema auth, public to anon, authenticated, service_role;
     insert into auth.users values ('00000000-0000-0000-0000-000000000001', 'yo@x.es'), ('00000000-0000-0000-0000-000000000002', 'otro@x.es');`);
   await db.exec(await texto('../supabase/01_esquema.sql'));
+  await db.exec(await texto('../supabase/04_fotos.sql'));
   await db.exec(`insert into public.usuarios_permitidos values ('00000000-0000-0000-0000-000000000001')`);
   const como = (rol, uid = '') => db.exec(`reset role; set test.uid = '${uid}'; set role ${rol};`);
   const uno = async (q, p) => Object.values((await db.query(q, p)).rows[0] ?? {})[0];
@@ -81,10 +82,13 @@ async function base() {
   await db.query('select public.guardar_subasta($1, $2)', [alta('futura', { titulo: 'Cambiada', fin: en(5), lotes: [{ tipo: 'vehiculo', valor_subasta: 100 }] }), idFutura]);
   igual('Editar cambia título y lotes', (await db.query('select titulo, (select count(*)::int from public.lotes where subasta_id = s.id) n from public.subastas s where id = $1', [idFutura])).rows[0], { titulo: 'Cambiada', n: 1 });
   igual('El propietario ve las cargas', +(await uno('select count(*) from public.ejecuciones')), 1);
+  await db.exec(`insert into public.fotos (subasta_id, datos) select id, 'data:image/jpeg;base64,AAAA' from public.subastas where id_oficial in ('vieja', 'futura')`);
+  await falla('Una foto que no es imagen se rechaza', () => db.exec(`insert into public.fotos (subasta_id, datos) select id, 'https://x.es/a.jpg' from public.subastas limit 1`));
   await falla('La web no puede ejecutar la limpieza', () => db.query('select public.mantenimiento()'));
 
   await como('authenticated', OTRO);
   igual('Otro usuario no ve nada', +(await uno('select count(*) from public.subastas')), 0);
+  igual('Otro usuario no ve las fotos', +(await uno('select count(*) from public.fotos')), 0);
   await falla('Otro usuario no puede guardar', () => db.query('select public.guardar_subasta($1)', [alta('intruso')]));
   await falla('Otro usuario no puede darse acceso', () => db.exec(`insert into public.usuarios_permitidos values ('${OTRO}')`));
   await como('anon');
@@ -94,6 +98,7 @@ async function base() {
   igual('La limpieza borra 2', await uno('select public.mantenimiento()'), 2);
   igual('Quedan las que tocan', (await db.query('select id_oficial from public.subastas order by 1')).rows.map((r) => r.id_oficial).sort(), ['acto posterior', 'cancelada', 'futura', 'reciente', 'sin fecha favorita', 'suspendida']);
   igual('No quedan lotes ni notas sueltos', [+(await uno('select count(*) from public.lotes')), +(await uno('select count(*) from public.seguimiento'))], [11, 1]);
+  igual('Las fotos se borran con su subasta', +(await uno('select count(*) from public.fotos')), 1);
   igual('La reciente pasa a finalizada', await uno(`select estado from public.subastas where id_oficial = 'reciente'`), 'finalizada');
 }
 
