@@ -34,7 +34,7 @@ No hay que visitar 8.132 webs de ayuntamientos. Muchos organismos publican en po
 | 2 | Diputación de Cáceres (OARGT) | Inmuebles embargados, con fotos e importes | Solo enlace, en rojo en el **Panel** | Su web corta la conexión desde GitHub. No se lee |
 | 2 | BASE, Diputació de Tarragona | Inmuebles embargados | Lectura de su web | Conectada. Solo da el municipio y el enlace al portal del BOE |
 | 2 | Ministerio de Defensa (INVIED) | Subastas de viviendas, locales y suelo | Lectura de su web | Conectada. Avisa cuando hay una y enlaza los pliegos |
-| 2 | Boletines provinciales | Ventas de ayuntamientos pequeños que no salen en otro sitio | Sumario del día de 31 boletines (`boletines.mjs`) | Conectada. Da el título, el ayuntamiento y el enlace: el precio y el plazo están en el anuncio. Los demás boletines van en rojo en el **Panel** |
+| 2 | Boletines provinciales y autonómicos | Ventas de ayuntamientos pequeños y de comunidades que no salen en otro sitio | Sumario del día de 30 boletines provinciales y 6 autonómicos (`boletines.mjs`) | Conectada. Da el título, el ayuntamiento y el enlace: el precio y el plazo están en el anuncio. Los demás boletines van en rojo en el **Panel** |
 | - | Gipuzkoa, Suma, INCASÒL, Adif, Navarra y otros | Bienes embargados o patrimoniales | Solo enlace, en el **Panel** | En rojo, cada uno con su motivo. La lista está en `SIN_ACCESO`, en `web/js/app.js` |
 | - | Escrapalia e IAG Auction | Donde se puja por decomisos, por el Ayuntamiento de Madrid y por otros | Solo enlace en **Vehículos** | Sus condiciones prohíben reproducir anuncios y fotos |
 | 4 | Ayuntamientos que solo publican en su propia web | Vehículos de depósito municipal | Buscador de **Ayuntamientos** | No existe un registro único. Los revisados (Zaragoza, Barcelona, Ponferrada, Jaén, Cuenca) subastan en el portal del BOE, y Benavente en la plataforma del Estado |
@@ -175,10 +175,10 @@ Se han mirado subastas.ai, MundoSubastas, Cazasubastas, MapaSubastas y SubastasI
 | 7 | Etiqueta «Nueva» desde la última visita | Hecha |
 | 8 | Descargar los resultados para Excel | Hecha |
 | 9 | Búsquedas guardadas, con aviso de cuántas nuevas hay | Pendiente |
-| 10 | Cambios de precio de los inmuebles de bancos guardados | Pendiente |
+| 10 | Cambios de precio de los inmuebles de bancos guardados | Hecha. El precio de hoy se apunta a mano, porque sus portales no dejan copiarlo |
 | 11 | Guía corta con las palabras de las subastas | Pendiente |
 | 12 | Leer en la web las alertas del BOE | Espera al primer correo real |
-| 13 | Precios a los que se adjudicaron subastas parecidas | Falta una fuente que se pueda usar |
+| 13 | Precios a los que se adjudicaron subastas parecidas | Hecha, con las ventas de ayuntamientos y organismos de la Plataforma de Contratación. Sin el nombre de quien compra; se borran a los dos años |
 
 Los cálculos y riesgos están en `web/js/estudio.js`, y lo que apuntas se guarda en la columna `plan` de `seguimiento`. Los tipos salen de la [Agencia Tributaria de Cataluña](https://atc.gencat.cat/es/tributs/itpajd/tpo/tarifes-tipus/) y las reglas judiciales, de la [Ley de Enjuiciamiento Civil](https://www.boe.es/buscar/act.php?id=BOE-A-2000-323#a670). Si cambian, hay que actualizarlos ahí.
 
