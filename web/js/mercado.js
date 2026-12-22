@@ -1,5 +1,5 @@
 // Precio de mercado orientativo y busquedas ya filtradas en los portales de anuncios.
-import { sinAcentos } from './calculos.js?v=18';
+import { sinAcentos } from './calculos.js?v=19';
 
 let precios = null; // euros por m2 de anuncios, por municipio
 let hacienda = null;

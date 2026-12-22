@@ -1,12 +1,12 @@
-import { datos, MODO_PRUEBA } from './datos.js?v=18';
-import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir, oficiales } from './imagenes.js?v=18';
-import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, boletinesCaidos, problemasDeFuentes, salida, semaforo, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=18';
-import { CLASES_BANCO, DIAS_REVISION, PROVINCIAS_BANCO, conPrecio, deBanco, enIdealista, porRevisar, portalDe, portales, preciosDe, revisadoEl, ultimoCambio } from './bancos.js?v=18';
-import { FASES, FASES_BANCO, calendario, coste, parecidas, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=18';
-import { enCanarias, pintarMapa } from './mapa.js?v=18';
-import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=18';
-import { combinar, esDelPortal, leerTexto } from './rellenar.js?v=18';
-import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=18';
+import { datos, MODO_PRUEBA } from './datos.js?v=19';
+import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir, oficiales } from './imagenes.js?v=19';
+import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, boletinesCaidos, problemasDeFuentes, salida, semaforo, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=19';
+import { CLASES_BANCO, DIAS_REVISION, PROVINCIAS_BANCO, conPrecio, deBanco, enIdealista, porRevisar, portalDe, portales, preciosDe, revisadoEl, ultimoCambio } from './bancos.js?v=19';
+import { FASES, FASES_BANCO, calendario, coste, parecidas, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=19';
+import { enCanarias, pintarMapa } from './mapa.js?v=19';
+import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=19';
+import { combinar, esDelPortal, leerTexto } from './rellenar.js?v=19';
+import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=19';
 
 const DIA = 86_400_000;
 const MAX_FOTOS = 8;

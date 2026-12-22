@@ -39,12 +39,12 @@ export function cantidad(t) {
 /** Superficie, solo si no hay duda: la construida; si no, la util. Nunca la del solar en una vivienda. */
 export function superficieDe(texto, clase) {
   const t = plano(texto), vistas = [];
-  const r = new RegExp(`(superficie|\\bmide\\b|\\bextension\\b)([^.;,]{0,60}?)\\b${NUMERO}\\s*(?:m2\\b|m²|metros?)(?:\\s*,?\\s*(?:y\\s+|con\\s+)?${NUMERO}\\s*decimetros)?`, 'g');
+  const r = new RegExp(`(superficie|\\bmide\\b|\\bextension\\b|\\by construida\\b)([^.;,]{0,60}?)\\b${NUMERO}\\s*(?:m2\\b|m²|metros?)(?:\\s*,?\\s*(?:y\\s+|con\\s+)?${NUMERO}[\\s,]*decimetros)?`, 'g');
   for (const m of t.matchAll(r)) {
     const antes = t.slice(Math.max(0, m.index - 30), m.index), valor = cantidad(m[3]) + (m[4] ? cantidad(m[4]) / 100 : 0);
     const suelo = /solar|parcela|terreno|terraza|jardin|garaje/.test(antes + m[2]);
     if (/\blarg|\banch/.test(m[2]) || valor < 2 || (suelo && clase !== 'terreno')) continue;
-    vistas.push({ valor, tipo: /construid/.test(m[2]) ? 'construida' : /util/.test(m[2]) ? 'util' : '', total: /total/.test(m[2]) });
+    vistas.push({ valor, tipo: /construid/.test(m[1] + m[2]) ? 'construida' : /util/.test(m[2]) ? 'util' : '', total: /total/.test(m[2]) });
   }
   const unica = (xs) => (new Set(xs.map((x) => x.valor)).size === 1 ? xs[0].valor : null);
   const construidas = vistas.filter((x) => x.tipo === 'construida');
@@ -67,7 +67,7 @@ function pueblos(municipios) {
   }
   return indice;
 }
-const TRAS = [/\d{5} /g, / (?:termino(?: municipal)?|municipio) (?:de|del) /g, / (?:sit[oa]s?|situad[oa]s?|ubicad[oa]s?|radicad[oa]s?) (?:en|a) (?:el municipio de )?/g, / en (?:termino de )?/g];
+const TRAS = [/\d{5} /g, / (?:termino(?: municipal)?|terme(?: municipal)?|municipio) (?:de|del) /g, / (?:sit[oa]s?|situad[oa]s?|ubicad[oa]s?|radicad[oa]s?) (?:en|a) (?:el municipio de )?/g, / en (?:termino de )?/g];
 export function municipioDe(texto, prov, municipios) {
   const t = suelto(texto), lista = pueblos(municipios).filter((x) => x.cod.startsWith(prov));
   for (const r of TRAS) for (const m of t.matchAll(r)) {
@@ -77,7 +77,7 @@ export function municipioDe(texto, prov, municipios) {
     if (x) return x.cod;
   }
   // "08718 PUEBLO (BARCELONA)" acaba en la provincia, no en el municipio.
-  return / \d{5} /.test(t) ? null : lista.find((x) => x.f.length > 5 && t.endsWith(x.f))?.cod ?? null;
+  return / \d{5} | rp | registro /.test(t) ? null : lista.find((x) => x.f.length > 5 && t.endsWith(x.f))?.cod ?? null;
 }
 const provinciaDe = (nombre, provincias) => {
   const n = suelto(nombre);
@@ -85,7 +85,7 @@ const provinciaDe = (nombre, provincias) => {
 };
 
 // ---------------------------------------------------------------- Bienes
-const CLASES = [['garaje', 'Plaza de aparcamiento', /garaje|aparcament|aparcamiento|park[il]ng/], ['trastero', 'Trastero', /trastero/], ['nave', 'Nave', /\bnave\b/], ['vivienda', 'Vivienda', /viviend?a|habitatge|\bpiso\b(?! con )|\bcasa\b|chalet|apartamento|\bduplex|\batico\b/], ['local', 'Local', /\blocal\b|oficina/], ['terreno', 'Terreno', /\bsolar(?:es)?\b|terreno|\brustica\b|pieza de tierra|parcela/]];
+const CLASES = [['garaje', 'Plaza de aparcamiento', /garaje|aparcament|aparcamiento|park[il]ng/], ['trastero', 'Trastero', /trastero/], ['nave', 'Nave', /\bnave\b/], ['vivienda', 'Vivienda', /vivi?enda|habitatge|\bpiso\b(?! con )|\bcasa\b|chalet|apartamento|\bduplex|\batico\b/], ['local', 'Local', /\blocal\b|oficina/], ['terreno', 'Terreno', /\bsolar(?:es)?\b|terreno|\brustica\b|pieza de tierra|parcela/]];
 const claseDe = (t) => CLASES.map(([k, n, r]) => [k, n, t.search(r)]).filter((x) => x[2] >= 0).sort((a, b) => a[2] - b[2])[0] ?? null;
 const ES_VEHICULO = /vehiculo|turismo|motocicl|ciclomotor|furgoneta|\bcamion\b|embarcacion|remolque|\bmatricula\b|bastidor/;
 const ES_INMUEBLE = /\bfinca\b|\burbana\b|\brustica\b|inmueble|registral|pleno dominio/;
@@ -129,7 +129,8 @@ const limpiarDescripcion = (s) => s.replace(/^(?:DESCRIPCI[OÓ]N(?: COMPLETA DEL
 const VACIA = /^(?:ver detalle en|seg[uú]n consta|vehiculo$|inmueble$|vehículo$)/i;
 
 /** Un lote a partir de su descripcion. `pista` es el tipo que ya se sabe. */
-export function loteDeTexto(texto, { pista = null, prov = null, municipios = [] } = {}) {
+export function loteDeTexto(crudo, { pista = null, prov = null, municipios = [] } = {}) {
+  const texto = crudo.replace(/_/g, ' '); // "FR 1270_CASA"
   const t = plano(texto), clase = claseDe(t), detalles = {};
   const tipo = /^inmueble$/.test(t.trim()) ? 'inmueble' : ES_VEHICULO.test(t) && !ES_INMUEBLE.test(t) ? 'vehiculo' : ES_INMUEBLE.test(t) || (clase && pista !== 'vehiculo') ? 'inmueble' : pista ?? 'sin_clasificar';
   const lote = { tipo, descripcion: VACIA.test(texto.trim()) ? null : recortar(limpiarDescripcion(texto), 1500), detalles };
