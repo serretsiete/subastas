@@ -64,6 +64,7 @@ async function todaEspana() {
   const ahora = Date.parse('2026-12-22'), leer = (x, op = {}) => analizarPlacsp(muestras.entradaPlacsp(x), lugares, { ahora, ...op });
   const a = leerArchivo(muestras.archivoPlacsp);
   igual('Archivo: entradas y anuladas', [a.entradas.length, a.anuladas], [1, ['99']]);
+  igual('Marcas pegadas al modelo', ['vehículo MercedesBenz 5980BWY', 'vehículo Toyota_LandCruiser 9440-DCN'].map((t) => { const d = vehiculoDeTexto(t); return [d.marca, d.modelo, d.matricula]; }), [['Mercedes Benz', undefined, '5980BWY'], ['Toyota', 'Land Cruiser', '9440DCN']]);
   igual('Meses: al empezar, los dos', mesesPorLeer(null, Date.parse('2027-01-20')), ['202612', '202701']);
   igual('Meses: ya al día, solo el actual', mesesPorLeer(Date.parse('2027-01-19'), Date.parse('2027-01-20')), ['202701']);
   const v = (dia, estado) => `<id>x/7</id><updated>2026-12-${dia}T10:00:00Z</updated><x:ContractFolderStatusCode>${estado}</x:ContractFolderStatusCode><title>Enajenación de un vehículo</title>`;
