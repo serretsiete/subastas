@@ -264,3 +264,16 @@ footer p { margin: 0; }
   .lienzo { height: 60vh; }
 }
 .cabecera .boton { white-space: nowrap; }
+
+/* Bancos */
+.busca-bancos { margin-top: 1rem; }
+.fila-boton { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.5rem; margin-bottom: 1rem; }
+.fila-boton h2 { margin: 0; }
+.banda .boton { flex: none; }
+.banda > span { flex: 1 1 20rem; }
+@media (max-width: 600px) {
+  .busca-bancos { grid-template-columns: 1fr 1fr; }
+  #webs-banco .otros li { flex-wrap: nowrap; gap: 1rem; }
+  #webs-banco .otros li > span { flex: 1 1 0; }
+  #webs-banco .otros .boton { flex: none; }
+}
