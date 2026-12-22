@@ -8,7 +8,7 @@ export const VEHICULO = /veh[ií]cul|\bvehicles?\b|\bturismos\b|motocicl|ciclomo
 const VENTA = /enajenaci|subasta|alienaci|subhasta|\bventa\b|\bvenda\b|alleamento|\bpoxa\b/i;
 const VENTA_AL_INICIO = /^\W*(?:\S+\s+){0,3}?(?:enajenaci|subasta p[uú]blica|subasta de|venta de|alienaci|subhasta)/i;
 const NO_VENTA = /adquisici|arrend|alquil|concesi[oó]n|licencia|aprovechamiento|recarga/i;
-const INMUEBLE = /inmueble|inmoble|immoble|\bfincas?\b|viviendas?\b|habitatge|\bsolar(?:es)?\b|parcel|terreno|\bnaves?\b|\blocal(?:es)?\b|garaje|garatge|aparcam|edificio|trastero|\bpisos?\b|\bcasas?\b|\bsuelo\b|r[uú]stic/i;
+const INMUEBLE = /inmueble|inmoble|immoble|\bfincas?\b|viviendas?\b|habitatge|\bsolar(?:es)?\b|parcel|terreno|\bnaves?\b|\blocal(?:es)?\b|garaje|garatge|aparcam|edificio|trastero|\bpisos?\b|\bcasas?\b|\bsuelo\b|r[uú]stic|bien(?:es)? patrimonial/i;
 // Lo que se vende y no es un bien que se pueda llevar o escriturar.
 const NO_BIENES = /madera|le[ñn]as?\b|corcho|pastos|\bcaza\b|cinegétic|pi[ñn]as?\b|resina|chatarra|residuo|energ[ií]a|excedente|entradas|publicidad|ganado|reses|usufructo/i;
 const NO_CONTRATO = /suministr|\bservicios? de|\bobras?\b|\bseguros?\b|renting|mantenimiento/i;
@@ -120,9 +120,10 @@ export function analizarPlacsp(entrada, { provincias, municipios }, { agregada =
   const titulo = limpiar(entrada.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? '');
   const trozos = [...entrada.matchAll(/<cac:ProcurementProjectLot>([\s\S]*?)<\/cac:ProcurementProjectLot>/g)].map((m) => m[1]);
   const proyecto = dentro(entrada.replace(/<cac:ProcurementProjectLot>[\s\S]*?<\/cac:ProcurementProjectLot>/g, ''), 'ProcurementProject');
-  const patrimonial = ['50', '7'].includes(texto(proyecto, 'TypeCode'));
+  const clase = texto(proyecto, 'TypeCode'), patrimonial = ['50', '7', '8'].includes(clase);
   if (!VENTA.test(titulo) || NO_VENTA.test(titulo)) return null;
-  if (!patrimonial && (!VENTA_AL_INICIO.test(titulo) || NO_CONTRATO.test(titulo))) return null;
+  if (!patrimonial && !VENTA_AL_INICIO.test(titulo)) return null;
+  if (!['50', '7'].includes(clase) && NO_CONTRATO.test(titulo)) return null;
 
   const plazo = dentro(entrada, 'TenderSubmissionDeadlinePeriod');
   const f = texto(plazo, 'EndDate').match(/^(\d{4})-(\d\d)-(\d\d)/), h = texto(plazo, 'EndTime').match(/^(\d\d):(\d\d)/);
@@ -138,6 +139,8 @@ export function analizarPlacsp(entrada, { provincias, municipios }, { agregada =
 
   const quien = dentro(entrada, 'LocatedContractingParty');
   const organismo = texto(dentro(quien, 'PartyName'), 'Name') || null;
+  // La Seguridad Social ya se lee en su propia web, con mas datos.
+  if (/^TGSS|tesorer[ií]a general de la seguridad social/i.test(organismo ?? '')) return null;
   const cp = texto(quien, 'PostalZone').match(/^\d{5}$/)?.[0];
   const zona = texto(dentro(proyecto, 'RealizedLocation'), 'CountrySubentityCode').replace(/^ES/, '');
   const prov = ZONAS[zona] ?? (provincias.some((p) => p.cod === cp?.slice(0, 2)) ? cp.slice(0, 2) : null);
