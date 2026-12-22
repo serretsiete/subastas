@@ -122,7 +122,7 @@ El menú tiene tres opciones: **Buscar, Guardadas y Ajustes**. En el móvil va a
 
 1. **Buscar:** tres preguntas (qué buscas, dónde y hasta cuánto). Debajo, las guardadas que terminan esta semana y las subastas cercanas.
 2. **Listados** de inmuebles, vehículos y otros objetos: tarjetas iguales con foto, qué es, dónde, precio, depósito y días que quedan. Los demás filtros están en «Más filtros», y los anuncios incompletos, al final, en «Con pocos datos». «Ver mapa» usa cartografía del IGN.
-3. **Anuncios sin detalles:** los que solo publican su número. **Rellenar** los completa con el texto copiado del portal del BOE.
+3. **Anuncios sin detalles:** los que solo publican su número. **Rellenar** los completa con el texto que tú copias del portal del BOE: una ficha, un correo de alerta o una página de resultados con hasta 500 subastas.
 4. **Ficha:** cinco respuestas (qué es, cuánto cuesta, cuándo acaba, qué riesgos tiene y qué hago ahora). Lo demás está plegado debajo.
 5. **Pisos de bancos** en Cataluña, a precio fijo. Las condiciones de sus portales no permiten copiar los anuncios, así que se abre la búsqueda ya filtrada en Idealista (solo bancos) y en la web de cada banco. Los que interesan se guardan a mano. No se mezclan con las subastas.
 6. **Guardadas:** agrupadas por fase, con tu puja máxima y una tabla para compararlas.
