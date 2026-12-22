@@ -69,7 +69,7 @@ export const BOLETINES = {
     }),
   },
   Navarra: {
-    prov: '31', indice: 'https://bon.navarra.es/es/ultimo',
+    cerrado: true, prov: '31', indice: 'https://bon.navarra.es/es/ultimo',
     // Los numeros son seguidos: del ultimo se va hacia atras.
     numeros: (h, cuantos) => {
       const m = h.match(/BOLET[IÍ]N N[ºo°]\s*(\d+)\s*-\s*\d+ de \p{L}+ de (\d{4})/iu);
@@ -96,11 +96,11 @@ export const BOLETINES = {
     })),
   },
   Alicante: {
-    prov: '03', dia: (f) => `https://sede.diputacionalicante.es/wp-content/themes/Desarrollo-Diputacion/webservices/wseConsultaAjax.php?nemo=BOP_CON&usuario=-&param=${encodeURIComponent(`<raiz><entrada><registro><fechaPub>${dos(f.d)}/${dos(f.m)}/${f.a}</fechaPub><tipoorganismo>4</tipoorganismo></registro></entrada></raiz>`)}`,
+    cerrado: true, prov: '03', dia: (f) => `https://sede.diputacionalicante.es/wp-content/themes/Desarrollo-Diputacion/webservices/wseConsultaAjax.php?nemo=BOP_CON&usuario=-&param=${encodeURIComponent(`<raiz><entrada><registro><fechaPub>${dos(f.d)}/${dos(f.m)}/${f.a}</fechaPub><tipoorganismo>4</tipoorganismo></registro></entrada></raiz>`)}`,
     leer: (t) => (JSON.parse(t).boletin?.bop ?? []).flatMap((b) => b.registro ?? []).map((x) => ({ quien: x.denominacion?.[0] ?? null, titulo: limpiar(x.extracto?.[0] ?? ''), url: absoluta(x.ubicacion?.[0] ?? '', 'https://sede.diputacionalicante.es/consultas-bop/') })),
   },
   Asturias: {
-    prov: '33', dia: (f) => `https://miprincipado.asturias.es/bopa-sumario?p_p_id=pa_sede_bopa_web_portlet_SedeBopaSummaryWeb&p_p_lifecycle=0&p_p_state=normal&p_p_mode=view&p_r_p_summaryDate=${dos(f.d)}%2F${dos(f.m)}%2F${f.a}&p_r_p_summaryIsSearch=false`,
+    cerrado: true, prov: '33', dia: (f) => `https://miprincipado.asturias.es/bopa-sumario?p_p_id=pa_sede_bopa_web_portlet_SedeBopaSummaryWeb&p_p_lifecycle=0&p_p_state=normal&p_p_mode=view&p_r_p_summaryDate=${dos(f.d)}%2F${dos(f.m)}%2F${f.a}&p_r_p_summaryIsSearch=false`,
     fecha: (h) => fechaLarga(h.match(/Bolet[ií]n N[ºo°][^<]*/i)?.[0]), // sin boletin ese dia, ensena el ultimo
     leer: (h) => h.split('<h5>').slice(1).flatMap((x) => {
       const clase = { AYUNTAMIENTOS: 'Ayuntamiento ', MANCOMUNIDADES: 'Mancomunidad ', 'PARROQUIAS RURALES': 'Parroquia rural ' }[limpiar(x.split('</h5>')[0])] ?? '';
@@ -108,9 +108,16 @@ export const BOLETINES = {
         .map((a) => ({ ...a, quien: a.quien && clase + a.quien.replace(/^(DEL?) /, (_, d) => `${d.toLowerCase()} `) }));
     }),
   },
+  // Cantabria: la web del boletin no contesta al servidor de lecturas; el Gobierno publica los ultimos anuncios tambien en la suya.
   Cantabria: {
-    prov: '39', dia: (f) => `https://boc.cantabria.es/boces/verBoletin.do?dia=${f.d}&mes=${f.m}&anio=${f.a}`,
-    leer: (h) => porCabeceras(h, /<span class="spanH4">(?<quien>[\s\S]*?)<\/span>/, /<p>(?<t>[^<]*)<\/p>\s*<div class="enlacesDoc">[\s\S]*?href="(?<u>verAnuncioAction[^"]+)"/, (g) => ({ titulo: limpiar(g.t), url: absoluta(g.u, 'https://boc.cantabria.es/boces/') })),
+    prov: '39', paginas: ['https://www.cantabria.es/web/boc'],
+    leer: (h) => h.split('class="anuncio-boc"').slice(1).map((x) => {
+      const f = x.match(/fecha-completa">\s*(\d\d)\/(\d\d)\/(\d{4})/);
+      return {
+        quien: limpiar(x.match(/categoria emisor">\s*<a[^>]*>([\s\S]*?)<\/a>/)?.[1] ?? '') || null, titulo: limpiar(x.match(/class="titulo">([\s\S]*?)<\/strong>/)?.[1] ?? ''),
+        fecha: f && `${f[3]}-${f[2]}-${f[1]}`, url: absoluta(x.match(/href="([^"]*verAnuncioAction[^"]*)"/)?.[1] ?? '', 'https://www.cantabria.es'),
+      };
+    }),
   },
   Zamora: {
     prov: '49', indice: 'https://www.diputaciondezamora.es/opencms/servicios/BOP/',
@@ -143,7 +150,7 @@ export const BOLETINES = {
   },
   // Estos tres solo publican PDF: el lector los pasa antes a texto.
   Salamanca: {
-    prov: '37', pdf: true, dia: (f) => `https://sede.diputaciondesalamanca.gob.es/documentacion/bop/${f.a}/${f.a}${dos(f.m)}${dos(f.d)}/BOP-SA-${f.a}${dos(f.m)}${dos(f.d)}-000.pdf`,
+    cerrado: true, prov: '37', pdf: true, dia: (f) => `https://sede.diputaciondesalamanca.gob.es/documentacion/bop/${f.a}/${f.a}${dos(f.m)}${dos(f.d)}/BOP-SA-${f.a}${dos(f.m)}${dos(f.d)}-000.pdf`,
     // Cada anuncio: entidad acabada en punto, titulo y su CVE debajo.
     leer: (t) => [...t.matchAll(/([^\n]+)\.[ \t]*\n((?:(?!CVE:)[^\n]*\n)+?)\s*CVE:\s*BOP-SA-(\d{8})-(\d{3})/g)].map((m) => ({
       quien: limpiar(m[1]), titulo: limpiar(m[2]), url: `https://sede.diputaciondesalamanca.gob.es/documentacion/bop/${m[3].slice(0, 4)}/${m[3]}/BOP-SA-${m[3]}-${m[4]}.pdf`,
@@ -173,7 +180,7 @@ export const BOLETINES = {
   // Los siguientes solo ensenan el ultimo numero.
   // Pontevedra y A Coruña vetan las fichas y los PDF: se lee solo la portada con el sumario.
   Pontevedra: {
-    prov: '36', ultimo: 'https://boppo.depo.gal/',
+    cerrado: true, prov: '36', ultimo: 'https://boppo.depo.gal/',
     leer: (h) => porCabeceras(h, /<span class="pub">(?<quien>[\s\S]*?)<\/span>/, /<p class="sumario"><a href="(?<u>[^"]+)">(?<t>[\s\S]*?)<\/a>/, (g) => ({ titulo: limpiar(g.t), url: absoluta(g.u, 'https://boppo.depo.gal') })),
   },
   'A Coruña': {
@@ -199,7 +206,7 @@ export const BOLETINES = {
     },
   },
   Teruel: {
-    prov: '44', ultimo: 'https://236ws.dpteruel.es/DPT/bopt.nsf/inicio.xsp',
+    cerrado: true, prov: '44', ultimo: 'https://236ws.dpteruel.es/DPT/bopt.nsf/inicio.xsp',
     leer: (h) => [...h.matchAll(/<a href="(0\/[^"]+)"[^>]*class="link_anuncio">([\s\S]*?)<\/a>[\s\S]*?campo_seccion"><span[^>]*>([\s\S]*?)<\/span>/g)]
       .map((m) => ({ quien: limpiar(m[3]).replace(/^Ayto\.?\s/i, 'Ayuntamiento '), titulo: limpiar(m[2]), url: absoluta(m[1], 'https://236ws.dpteruel.es/DPT/bopt.nsf/') })),
   },
@@ -224,11 +231,11 @@ export const BOLETINES = {
     leer: (h) => porCabeceras(h, /class="[^"]*\bentidad entidad-[^"]*"[^>]*><div [^>]*>(?<quien>[^<]*)<\/div>/, /aria-label="Anunci en PDF"[^>]*>(?<t>[^<]+)<\/a>/, (g) => ({ titulo: limpiar(g.t), url: 'https://bop.dival.es/bop/' })),
   },
   Valladolid: {
-    prov: '47', ultimo: 'https://bop.sede.diputaciondevalladolid.es/buscarenbop/-/resultado-busqueda/rss/last-bop',
+    cerrado: true, prov: '47', ultimo: 'https://bop.sede.diputaciondevalladolid.es/buscarenbop/-/resultado-busqueda/rss/last-bop',
     leer: (x) => [...x.matchAll(/<item>([\s\S]*?)<\/item>/g)].map(([, i]) => ({ quien: null, titulo: limpiar(limpiar(i.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? '')), url: absoluta(i.match(/<link>([^<]+)/)?.[1] ?? '', 'https://bop.sede.diputaciondevalladolid.es') })),
   },
   Zaragoza: {
-    prov: '50', ultimo: 'https://boletin.dpz.es/BOPZ/',
+    cerrado: true, prov: '50', ultimo: 'https://boletin.dpz.es/BOPZ/',
     leer: (h) => {
       const valor = (n) => h.match(new RegExp(`<input[^>]*name="${n}"[^>]*value="([^"]+)"`))?.[1] ?? '';
       const cola = `&numBop=${valor('numBop')}&fechaPub=${encodeURIComponent(valor('fechaPub'))}`;
