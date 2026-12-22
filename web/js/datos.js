@@ -46,6 +46,12 @@ function conSupabase() {
     async ajuste(nombre) { return ok(await sb.from('ajustes').select('valor').eq('nombre', nombre).maybeSingle())?.valor ?? ''; },
     async guardarAjuste(nombre, valor) { ok(await (valor ? sb.from('ajustes').upsert({ nombre, valor }) : sb.from('ajustes').delete().eq('nombre', nombre))); },
     async ejecuciones() { return ok(await sb.from('ejecuciones').select('*').order('momento', { ascending: false }).limit(200)); },
+    /** Las mas recientes de toda España y todas las de la provincia. */
+    async adjudicaciones(tipo, prov) {
+      const base = () => sb.from('adjudicaciones').select('*').eq('tipo', tipo).order('fecha', { ascending: false }).limit(1000);
+      const partes = await Promise.all([base(), ...(prov ? [base().eq('cod_provincia', prov)] : [])]);
+      return [...new Map(partes.flatMap(ok).map((x) => [x.id, { ...x, salida: Number(x.salida), importe: x.importe == null ? null : Number(x.importe) }])).values()];
+    },
     async peticiones() { return ok(await sb.from('peticiones').select('*')); },
     async sincronizacionLista() { return ok(await sb.rpc('sincronizacion_lista')); },
     async sincronizar(p_fuente) { return ok(await sb.rpc('sincronizar', { p_fuente })); },
@@ -84,6 +90,10 @@ function conEjemplos() {
     async ajuste() { return ajuste; },
     async guardarAjuste(nombre, valor) { ajuste = valor; },
     async ejecuciones() { return [...cargas]; },
+    async adjudicaciones(tipo) {
+      const xs = { inmueble: [['Parcela industrial', 60000, 60100, 1], ['Vivienda en la calle Mayor', 105000, 150000, 3], ['Piso segundo, calle Nueva 10', 62385, 77495, 15], ['Vivienda unifamiliar', 48000, 51000, 2], ['Casa en la plaza', 39000, 39100, 1], ['Piso primero', 71000, 88000, 6], ['Vivienda en ruina', 15000, null, 0], ['Plaza de garaje', 11810, 12400, 4]], vehiculo: [['Vehículo Renault Kangoo', 600, 1250, 7], ['Turismo Ford Focus', 900, 1500, 5]] }[tipo] ?? [];
+      return xs.map(([descripcion, salida, importe, ofertas], i) => ({ id: `demo-${i}`, estado: importe ? 'vendida' : 'desierta', tipo, descripcion, organismo: 'Ayuntamiento de ejemplo', cod_provincia: '25', cod_municipio: null, superficie: null, salida, importe, ofertas, fecha: hace(24 * 20 * (i + 1)).slice(0, 10) }));
+    },
     async peticiones() { return [...pedidas]; },
     async sincronizacionLista() { return true; },
     async sincronizar(cual) {

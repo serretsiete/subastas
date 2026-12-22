@@ -1,18 +1,18 @@
-import { datos, MODO_PRUEBA } from './datos.js?v=15';
-import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir, oficiales } from './imagenes.js?v=15';
-import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, boletinesCaidos, problemasDeFuentes, salida, semaforo, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=15';
-import { CLASES_BANCO, PROVINCIAS_BANCO, deBanco, enIdealista, portalDe, portales } from './bancos.js?v=15';
-import { FASES, FASES_BANCO, calendario, coste, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=15';
-import { enCanarias, pintarMapa } from './mapa.js?v=15';
-import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=15';
-import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=15';
+import { datos, MODO_PRUEBA } from './datos.js?v=16';
+import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir, oficiales } from './imagenes.js?v=16';
+import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, boletinesCaidos, problemasDeFuentes, salida, semaforo, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=16';
+import { CLASES_BANCO, DIAS_REVISION, PROVINCIAS_BANCO, conPrecio, deBanco, enIdealista, porRevisar, portalDe, portales, preciosDe, revisadoEl, ultimoCambio } from './bancos.js?v=16';
+import { FASES, FASES_BANCO, calendario, coste, parecidas, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=16';
+import { enCanarias, pintarMapa } from './mapa.js?v=16';
+import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=16';
+import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=16';
 
 const DIA = 86_400_000;
 const MAX_FOTOS = 8;
 const POR_PAGINA = 48;
 const app = document.getElementById('app');
 const TIPOS = { inmueble: 'Inmueble', vehiculo: 'Vehículo', pertenencia: 'Pertenencia', sin_clasificar: 'Por clasificar' };
-const FUENTES = { boe_api: 'Anuncios del BOE', boe_alertas: 'Alertas del Portal de Subastas', aeat: 'Agencia Tributaria', seg_social: 'Seguridad Social', atc: 'Agència Tributària de Catalunya', cido: 'Ayuntamientos y organismos catalanes (CIDO)', placsp: 'Ayuntamientos y organismos de España (Plataforma de Contratación)', placsp_autonomicas: 'Organismos con plataforma autonómica', decomisos: 'Fondo de Bienes Decomisados', aduanas: 'Aduanas', patrimonio_estado: 'Patrimonio del Estado (Hacienda)', bizkaia: 'Hacienda Foral de Bizkaia', caceres: 'Diputación de Cáceres', base_tarragona: 'BASE, Diputació de Tarragona', defensa: 'Ministerio de Defensa (INVIED)', boletines: 'Boletines provinciales', manual: 'Alta manual' };
+const FUENTES = { boe_api: 'Anuncios del BOE', boe_alertas: 'Alertas del Portal de Subastas', aeat: 'Agencia Tributaria', seg_social: 'Seguridad Social', atc: 'Agència Tributària de Catalunya', cido: 'Ayuntamientos y organismos catalanes (CIDO)', placsp: 'Ayuntamientos y organismos de España (Plataforma de Contratación)', placsp_autonomicas: 'Organismos con plataforma autonómica', decomisos: 'Fondo de Bienes Decomisados', aduanas: 'Aduanas', patrimonio_estado: 'Patrimonio del Estado (Hacienda)', bizkaia: 'Hacienda Foral de Bizkaia', caceres: 'Diputación de Cáceres', base_tarragona: 'BASE, Diputació de Tarragona', defensa: 'Ministerio de Defensa (INVIED)', boletines: 'Boletines provinciales y autonómicos', manual: 'Alta manual' };
 const SECCIONES = {
   inmuebles: { nombre: 'Inmuebles', tipo: 'inmueble', ambito: 'toda España', foto: 'Girona' },
   vehiculos: { nombre: 'Vehículos', tipo: 'vehiculo', ambito: 'toda España', foto: 'Used car' },
@@ -28,7 +28,7 @@ const OTROS_PORTALES = [
   ['Portal de Subastas del BOE', 'https://subastas.boe.es/subastas_ava.php', 'Juzgados, Hacienda y muchos ayuntamientos. Tus alertas de este portal llegan al correo.'],
 ];
 // Organismos que no dejan leer sus subastas: en el panel van en rojo, con el motivo y su enlace.
-const NO_DEJA = 'Prohíbe la lectura automática.', BLOQUEA = 'Bloquea la lectura automática.', CORTA = 'Su web corta la conexión con programas.', EN_BOE = 'Subasta en el portal del BOE y en su web no da la lista de bienes.', SIN_LISTA = 'No he encontrado una lista de subastas en su web.',
+const NO_DEJA = 'Prohíbe la lectura automática.', CON_IA = 'Prohíbe expresamente la lectura con IA.', BLOQUEA = 'Bloquea la lectura automática.', CORTA = 'Su web corta la conexión con programas.', EN_BOE = 'Subasta en el portal del BOE y en su web no da la lista de bienes.', SIN_LISTA = 'No he encontrado una lista de subastas en su web.',
   EN_CIDO = ' Las ventas de sus ayuntamientos llegan por CIDO.', PERSONA = 'Comprueba que quien entra es una persona.';
 const SIN_ACCESO = [
   ['Portal de Subastas del BOE', 'https://subastas.boe.es/subastas_ava.php', 'Prohíbe la lectura automática y pide registro para pujar. Los números de sus subastas sí llegan por el BOE.'],
@@ -37,7 +37,7 @@ const SIN_ACCESO = [
   ['ORGT, Diputació de Barcelona', 'https://orgt.diba.cat/es/Informacio/Subhastes/subhastes', EN_BOE],
   ['XALOC, Diputació de Girona', 'https://www.xalocgirona.cat/seu-electronica/informacio-publica/seu-electronica-subhastes-xaloc', EN_BOE],
   ['Hacienda Foral de Bizkaia', 'https://www.bizkaia.eus/es/subastas', 'Pide escribir el código de una imagen para comprobar que eres una persona.'],
-  ['Hacienda Foral de Gipuzkoa', 'https://www.gipuzkoa.eus/es/web/ogasuna/subastas', 'Prohíbe expresamente la lectura con IA.'],
+  ['Hacienda Foral de Gipuzkoa', 'https://www.gipuzkoa.eus/es/web/ogasuna/subastas', CON_IA],
   ['Hacienda Foral de Álava', 'https://web.araba.eus/es/hacienda', SIN_LISTA],
   ['Hacienda Foral de Navarra', 'https://www.navarra.es/es/tramites/on/-/line/subastas-de-hacienda', EN_BOE],
   ['Suma, Diputación de Alicante', 'https://www.suma.es/procedimiento-subastas', NO_DEJA],
@@ -48,26 +48,24 @@ const SIN_ACCESO = [
   ['Organismo de Recaudación de Badajoz', 'https://oar.dip-badajoz.es/subastas', 'Su web no responde a programas.'],
   ['REGTSA, Diputación de Salamanca', 'https://www.regtsa.es/', SIN_LISTA],
   ['Agència Tributària de les Illes Balears', 'https://sede.atib.es/cva/tramites/contenido/Subastas', 'La página solo carga en un navegador: un programa la recibe vacía.'],
-  ['Agència Tributària Valenciana', 'https://atv.gva.es/', SIN_LISTA],
+  ['Agència Tributària Valenciana', 'https://atv.gva.es/', CON_IA],
   ['Agencia Tributaria Canaria', 'https://www3.gobiernodecanarias.org/tributos/atc/', SIN_LISTA],
-  ['Comunidad de Madrid', 'https://www.comunidad.madrid/', SIN_LISTA],
-  ['Junta de Andalucía', 'https://www.juntadeandalucia.es/', SIN_LISTA],
   ['Junta de Extremadura', 'https://www.juntaex.es/w/5113', 'Explica el trámite, pero no da la lista de lo que vende.'],
   ['Junta de Castilla-La Mancha', 'https://www.castillalamancha.es/print/69606', CORTA],
   ['Adif, inmuebles ferroviarios', 'https://www.adif.es/', BLOQUEA],
-  ['SEPES, suelo del Estado', 'https://www.sepes.es/', CORTA],
-  ['SEGIPSA, inmuebles del Estado', 'https://www.segipsa.es/', SIN_LISTA],
-  ['Puertos del Estado', 'https://www.puertos.es/', SIN_LISTA],
+  ['SEPES, suelo del Estado', 'https://www.sepes.es/', 'El certificado de seguridad de su web no es válido para un programa.'],
+  ['SEGIPSA, inmuebles del Estado', 'https://www.segipsa.es/', CON_IA + ' Las subastas de Patrimonio del Estado sí llegan, por Hacienda.'],
   ['Escrapalia, donde se puja por los decomisos', 'https://www.escrapalia.com/es/categoria/vehiculos', 'Prohíbe copiar sus anuncios y pide registro para pujar.'],
   ['IAG Auction, vehículos del Ayuntamiento de Madrid', 'https://iagauction.com/es/lotes/vehiculos', 'Prohíbe copiar sus anuncios y pide registro para pujar.'],
-  // Boletines provinciales: ahi anuncian sus ventas los ayuntamientos pequenos.
+  // Boletines provinciales y autonomicos: ahi anuncian sus ventas los ayuntamientos pequenos.
   ...[
     ['Badajoz', 'https://www.dip-badajoz.es/bop/', NO_DEJA], ['Girona', 'https://ssl4.ddgi.cat/bopV1/', NO_DEJA + EN_CIDO], ['Lleida', 'https://bop.diputaciolleida.cat/', NO_DEJA + EN_CIDO], ['Tarragona', 'https://www.dipta.cat/ebop/', NO_DEJA + EN_CIDO],
     ['Málaga', 'https://www.bopmalaga.es/', NO_DEJA], ['Toledo', 'https://bop.diputoledo.es/', NO_DEJA], ['Segovia', 'https://www.dipsegovia.es/bop', NO_DEJA], ['Las Palmas', 'https://www.boplaspalmas.net/', NO_DEJA],
     ['Illes Balears', 'https://www.caib.es/eboibfront/es/', NO_DEJA],
     ['Almería', 'https://www.dipalme.org/bop', PERSONA], ['Bizkaia', 'https://www.bizkaia.eus/es/bob', PERSONA],
-    ['Jaén', 'https://bop.dipujaen.es/', 'Rechaza la conexión del servidor que hace las lecturas.'], ['La Rioja', 'https://web.larioja.org/bor-portada', 'Rechaza la conexión del servidor que hace las lecturas.'], ['Ciudad Real', 'https://bop.dipucr.es/', 'El certificado de seguridad de su web está incompleto.'], ['Burgos', 'https://bopbur.diputaciondeburgos.es/', CORTA], ['Albacete', 'https://bop.dipualba.es/', NO_DEJA],
-    ['Gipuzkoa', 'https://egoitza.gipuzkoa.eus/', 'Prohíbe expresamente la lectura con IA.'],
+    ['Jaén', 'https://bop.dipujaen.es/', 'Rechaza la conexión del servidor que hace las lecturas.'], ['La Rioja', 'https://web.larioja.org/bor-portada', 'Rechaza la conexión del servidor que hace las lecturas.'], ['Cuenca', 'https://www.dipucuenca.es/boletin', 'Rechaza la conexión del servidor que hace las lecturas.'], ['Ciudad Real', 'https://bop.dipucr.es/', 'El certificado de seguridad de su web está incompleto.'], ['Burgos', 'https://bopbur.diputaciondeburgos.es/', CORTA], ['Albacete', 'https://bop.dipualba.es/', NO_DEJA],
+    ['Extremadura', 'https://doe.juntaex.es/', CON_IA], ['Castilla-La Mancha', 'https://docm.jccm.es/', NO_DEJA], ['la Generalitat Valenciana', 'https://dogv.gva.es/es/alertas-del-diari-oficial', NO_DEJA + ' Ofrece avisos por correo si te apuntas en su web.'],
+    ['Gipuzkoa', 'https://egoitza.gipuzkoa.eus/', CON_IA],
     ['Palencia', 'https://www.diputaciondepalencia.es/servicios/boletin-oficial-provincia', 'Solo publica el boletín en PDF y prohíbe que lo lea un programa.'],
   ].map(([n, ...resto]) => [`Boletín de ${n}`, ...resto]),
 ];
@@ -326,6 +324,12 @@ async function abrirMercado(id) {
     </form><p class="ambito">El precio que guardes sustituye al estimado en los listados.</p>`;
 }
 
+/** "Bajó 5.000 € (4 %)" en los inmuebles de bancos. */
+function cambioDePrecio(s) {
+  const c = ultimoCambio(s);
+  return c ? `<b class="${c.euros < 0 ? 'baja' : 'sube'}">${c.euros < 0 ? 'Bajó' : 'Subió'} ${eur(Math.abs(c.euros))} (${Math.abs(c.por).toLocaleString('es-ES')} %)</b>` : '';
+}
+
 function tarjeta(s, tipo) {
   const lotes = tipo ? s.lotes.filter((l) => l.tipo === tipo) : s.lotes;
   const l = [...lotes].sort(porPrecio(s))[0] ?? s.lotes[0];
@@ -342,14 +346,14 @@ function tarjeta(s, tipo) {
       <span class="foto">${portada(s, l)}${p.clase === 'urgente' ? `<span class="urge">${p.resta[0].toUpperCase()}${esc(p.resta.slice(1))}</span>` : visita && !banco && new Date(s.creada) > visita ? '<span class="urge nueva">Nueva</span>' : ''}</span>
       <span class="cuerpo">
         <span class="precio">${banco ? (valor == null ? '<small>Precio sin apuntar</small>' : `<small>Precio</small> ${eur(valor)}`) : sal ? `<small>Puja desde</small> ${eur(sal.valor)}` : valor != null ? `<small>Valor</small> ${eur(valor)}` : '<small>Precio de salida sin publicar</small>'}</span>
-        ${banco ? `<span class="dinero"><span>Banco: ${esc(s.organismo)}</span></span>` : `<span class="dinero"><b>Depósito: ${dep ? eur(dep.valor) : SIN}</b>${sal && valor != null && Number(valor) !== sal.valor ? `<span>Valor: ${eur(valor)}</span>` : ''}${!sal && valor != null ? '<span>Puja mínima: sin publicar</span>' : ''}</span>`}
+        ${banco ? `<span class="dinero">${cambioDePrecio(s)}<span>Banco: ${esc(s.organismo)}</span></span>` : `<span class="dinero"><b>Depósito: ${dep ? eur(dep.valor) : SIN}</b>${sal && valor != null && Number(valor) !== sal.valor ? `<span>Valor: ${eur(valor)}</span>` : ''}${!sal && valor != null ? '<span>Puja mínima: sin publicar</span>' : ''}</span>`}
         ${lineaMercado(s, l)}
         <strong>${esc(s.titulo)}</strong>
         <span class="lugar">${esc(lugar)}</span>
         ${claves.length ? `<span class="claves">${claves.map(esc).join(', ')}</span>` : ''}
         ${no.length && !banco ? `<span class="claves falta">Sin publicar: ${no.join(', ')}</span>` : ''}
         ${parte ? `<span class="parte">${esc(parte)}</span>` : ''}
-        <span class="cuando ${p.clase}">${banco ? `Guardado el ${diaCorto(s.creada)}` : esc([p.fecha, p.clase === 'urgente' ? '' : p.resta].filter(Boolean).join(', '))}</span>
+        <span class="cuando ${p.clase}">${banco ? (porRevisar(s) ? `Sin revisar desde el ${diaCorto(revisadoEl(s))}` : `Precio visto el ${diaCorto(revisadoEl(s))}`) : esc([p.fecha, p.clase === 'urgente' ? '' : p.resta].filter(Boolean).join(', '))}</span>
         ${nombreFase(s) ? `<span class="parte fase-de">${nombreFase(s)}</span>` : ''}
         ${maximo ? `<span class="claves">Tu máximo: ${eur(maximo)}${sal && Number(maximo) < sal.valor ? ', no llega a' + (banco ? 'l precio' : ' la salida') : ''}</span>` : ''}
         ${borrar != null ? `<span class="claves">Se borra ${borrar ? `en ${plural(borrar, 'día', 'días')}` : 'esta noche'}</span>` : ''}
@@ -596,7 +600,7 @@ async function mapaDe(lista, tipo, f, banco = false) {
 
 // ---------------------------------------------------------------- Bancos
 function bancos() {
-  const guardados = subastas.filter(deBanco).sort(porDistancia('inmueble'));
+  const guardados = subastas.filter(deBanco).sort(porDistancia('inmueble')), viejos = guardados.filter((s) => porRevisar(s));
   marco('bancos', `<form class="catalogo" data-form="bancos">
       <fieldset class="clases"><legend class="oculto">Tipo de inmueble</legend>${Object.entries(CLASES_BANCO).map(([k, t]) => `<label><input type="radio" name="clase" value="${k}" ${enBancos.clase === k ? 'checked' : ''}><span>${t}</span></label>`).join('')}</fieldset>
       <div class="campos busca-bancos">
@@ -607,6 +611,7 @@ function bancos() {
       </div></form>
     <div id="portales-banco"></div>
     <section class="lote"><div class="fila-boton"><h2>Los que has guardado</h2><span class="acciones">${guardados.length ? `<button type="button" class="boton suave" data-accion="mapa-bancos">${enMapa.bancos ? 'Ver lista' : 'Ver mapa'}</button>` : ''}<a class="boton" href="#/nuevo-banco">Guardar un inmueble</a></span></div>
+      ${viejos.length ? `<p class="ambito">${viejos.length === 1 ? 'Hay uno' : `Hay ${viejos.length}`} sin revisar desde hace más de ${DIAS_REVISION} días. Abre su ficha, mira el anuncio y apunta el precio de hoy: si ha bajado, lo verás aquí.</p>` : ''}
       ${enMapa.bancos && guardados.length ? '<div id="mapa" class="lienzo"></div><p class="ambito" id="nota-mapa"></p><div id="del-lugar"></div>'
       : rejilla(guardados, 'inmueble', 'Todavía ninguno. Cuando veas uno que te guste, copia su enlace y guárdalo: tendrás aquí su precio, la comparación con el mercado, tus notas y tus fotos.')}</section>
     <div id="webs-banco"></div>`,
@@ -656,7 +661,8 @@ async function guardarBanco(form) {
   if (repetido) { avisar('Este inmueble ya estaba guardado.'); location.hash = `#/subasta/${repetido.id}`; return; }
   const n = (x) => (x === '' ? null : Number(x)), antes = previa?.lotes[0] ?? {};
   const { superficie, referencia_catastral, vendido, ...resto } = antes.detalles ?? {};
-  const detalles = { ...resto, subtipo: v.clase, ...(v.superficie && { superficie: Number(v.superficie) }), ...(v.referencia_catastral.trim() && { referencia_catastral: v.referencia_catastral.trim().toUpperCase() }), ...(v.vendido && { vendido: true }) };
+  const precios = conPrecio(previa ? preciosDe(previa) : [], n(v.precio)), mirado = n(v.precio) !== (antes.valor_subasta == null ? null : Number(antes.valor_subasta));
+  const detalles = { ...resto, precios, ...(mirado && { revisado: hoyCorto() }), subtipo: v.clase, ...(v.superficie && { superficie: Number(v.superficie) }), ...(v.referencia_catastral.trim() && { referencia_catastral: v.referencia_catastral.trim().toUpperCase() }), ...(v.vendido && { vendido: true }) };
   const lote = { tipo: 'inmueble', descripcion: v.descripcion.trim() || null, cod_provincia: v.cod_provincia, cod_municipio: v.cod_municipio || null, valor_subasta: n(v.precio), tasacion: null, puja_minima: null, deposito: null, detalles };
   const nuevo = await datos.guardar({ id_oficial: previa?.id_oficial ?? `BANCO-${crypto.randomUUID()}`, fuente: 'manual', publicada: previa?.publicada ?? null, enlace_boe: null, celebracion: null,
     titulo: v.titulo.trim(), organismo: portalDe(enlace), estado: 'activa', enlace, inicio: null, fin: null, lotes: [lote] }, id);
@@ -664,6 +670,44 @@ async function guardarBanco(form) {
   await recargar();
   avisar('Inmueble guardado.');
   location.hash = `#/subasta/${nuevo}`;
+}
+
+const hoyCorto = () => new Date().toISOString().slice(0, 10);
+/** Apunta el precio de hoy de un inmueble de banco; el anterior queda en su historial. */
+async function apuntarPrecio(id, valor) {
+  const s = buscarSubasta(id), { id: _i, subasta_id: _s, ...l } = s.lotes[0], { id_oficial, fuente, publicada, enlace_boe, celebracion, titulo, organismo, estado, enlace, inicio, fin } = s;
+  const lote = { ...l, valor_subasta: valor, detalles: { ...l.detalles, precios: conPrecio(preciosDe(s), valor), revisado: hoyCorto() } };
+  await datos.guardar({ id_oficial, fuente, publicada, enlace_boe, celebracion, titulo, organismo, estado, enlace, inicio, fin, lotes: [lote] }, id);
+  await recargar();
+  ficha(id);
+  const c = ultimoCambio(buscarSubasta(id));
+  avisar(c?.fecha === hoyCorto() ? `Apuntado: ${c.euros < 0 ? 'ha bajado' : 'ha subido'} ${eur(Math.abs(c.euros))}.` : 'Apuntado: el precio sigue igual.');
+}
+
+function preciosBanco(s) {
+  const xs = preciosDe(s), v = s.lotes[0].valor_subasta;
+  return `<section class="lote"><h2>Precio a lo largo del tiempo</h2>
+    <p class="ambito">Los bancos no dejan copiar sus anuncios, así que el precio no cambia solo. Abre el anuncio, mira lo que piden hoy y apúntalo. Última vez: ${diaCorto(revisadoEl(s))}.</p>
+    <form data-form="precio-banco" data-id="${s.id}" class="campos">
+      <label>Precio de hoy (€)<input type="number" name="precio" min="1" step="0.01" required inputmode="decimal" value="${v == null ? '' : Number(v)}"></label>
+      <button class="boton">Apuntar precio</button>
+    </form>
+    ${xs.length > 1 ? `<ul class="bienes">${xs.map((x, i) => { const d = i ? x.valor - xs[i - 1].valor : 0; return `<li>${diaCorto(x.fecha)}<span>${eur(x.valor)}${d ? ` <b class="${d < 0 ? 'baja' : 'sube'}">${d < 0 ? '−' : '+'}${eur(Math.abs(d))}</b>` : ''}</span></li>`; }).reverse().join('')}</ul>` : ''}</section>`;
+}
+
+/** A cuanto se adjudicaron ventas publicas parecidas. Solo aparece si hay alguna. */
+async function pintarAdjudicadas(s, l) {
+  const clase = subtipo(s, l), todas = (await datos.adjudicaciones(l.tipo, l.cod_provincia)).map((x) => ({ ...x, clase: subtipo({ titulo: '' }, { tipo: x.tipo, descripcion: x.descripcion, detalles: {} }) }));
+  const r = parecidas(todas, { clase, provincia: l.cod_provincia, municipio: l.cod_municipio }), caja = document.getElementById('adjudicadas');
+  if (!r || caja?.dataset.id !== String(s.id)) return;
+  const donde = { municipio: `en ${natural(municipios.get(l.cod_municipio))}`, provincia: `en la provincia de ${natural(provincia(l.cod_provincia)?.nombre)}`, espana: 'en toda España' }[r.ambito];
+  const sal = salida(s, l), por = Math.abs(r.subida).toLocaleString('es-ES'), acaba = sal ? sal.valor * (1 + r.subida / 100) : null;
+  const cifra = Math.abs(r.subida) < 0.5 ? 'casi al precio de salida' : `un ${por} % por ${r.subida > 0 ? 'encima' : 'debajo'} de la salida`;
+  caja.innerHTML = `<h2>A cuánto se adjudicaron parecidas</h2>
+    ${r.suficiente ? `<p>La mitad de las ventas se cerró, como mucho, <b>${cifra}</b>.${acaba ? ` En esta serían unos <b>${eur(Math.round(acaba))}</b>.` : ''}${r.ofertas ? ` Lo habitual fue recibir ${plural(Math.round(r.ofertas), 'oferta', 'ofertas')}.` : ''}</p>` : '<p>Todavía hay muy pocas para sacar una cifra fiable. Estas son las que hay.</p>'}
+    <p class="ambito">${plural(r.vendidas, 'venta', 'ventas')} de «${esc(claseDe(s, l))}» ${esc(donde)}${r.desiertas ? `, y ${r.desiertas} más sin comprador` : ''}. Son ventas recientes de ayuntamientos y organismos. Los juzgados y Hacienda no publican su precio final de forma que se pueda leer, y allí puede ser distinto.</p>
+    <ul class="ventas">${r.ejemplos.map((x) => `<li><span>${esc(x.descripcion)}<small>${esc([nombreLugar(x), new Intl.DateTimeFormat('es-ES', { month: 'short', year: 'numeric' }).format(new Date(x.fecha))].join(', '))}</small></span><span><small>Salida ${eur(x.salida)}</small><b>${eur(x.importe)}</b></span></li>`).join('')}</ul>`;
+  caja.hidden = false;
 }
 
 // ---------------------------------------------------------------- Ayuntamientos
@@ -939,7 +983,7 @@ function refrescarGaleria(id) {
 
 /** Precio de salida, deposito y valor, con la explicacion de cada uno. */
 function resumenDinero(s, l) {
-  if (deBanco(s)) return `<p class="precio">${l.valor_subasta == null ? '<small>Precio sin apuntar</small>' : eur(l.valor_subasta)}</p><p class="ambito">Precio de venta que apuntaste el ${diaCorto(s.creada)}. Puede haber cambiado en su web.</p>`;
+  if (deBanco(s)) return `<p class="precio">${l.valor_subasta == null ? '<small>Precio sin apuntar</small>' : eur(l.valor_subasta)}</p><p class="ambito">${cambioDePrecio(s) ? `<span class="dinero">${cambioDePrecio(s)}</span> ` : ''}Precio que apuntaste el ${diaCorto(revisadoEl(s))}. Puede haber cambiado en su web.</p>`;
   const sal = salida(s, l), dep = deposito(s, l), cargas = l.detalles?.cargas;
   const linea = (k, v, nota) => `<div><dt>${k}</dt><dd>${v == null ? 'Sin publicar' : eur(v)}</dd>${nota ? `<p>${esc(nota)}</p>` : ''}</div>`;
   return `<dl class="dinero">${linea('Puja desde', sal?.valor, sal?.nota ?? 'Mira el importe en el anuncio oficial.')}${linea('Depósito para pujar', dep?.valor, dep?.nota ?? 'Mira el importe en el anuncio oficial.')}${linea('Valor de subasta', l.valor_subasta)}${linea('Cargas anteriores', cargas, cargas > 0 ? 'Las asume quien compra.' : '')}</dl>`;
@@ -978,6 +1022,7 @@ function ficha(id) {
       </aside>
     </div>
     <section class="lote" id="mercado" aria-live="polite" hidden></section>
+    ${banco ? preciosBanco(s) : solo && uno.tipo !== 'sin_clasificar' ? `<section class="lote" id="adjudicadas" data-id="${s.id}" hidden></section>` : ''}
     ${solo && uno.tipo !== 'sin_clasificar' ? calculadora(s, uno) : ''}
     ${uno.tipo !== 'sin_clasificar' ? revision(s, uno) : ''}
     ${lotes.map((l) => {
@@ -1008,6 +1053,8 @@ function ficha(id) {
     <p class="legal">${banco ? 'Antes de ofertar, pregunta si está ocupado, si se vende la propiedad completa y qué gastos y deudas asumes. «Cesión de remate» significa que todavía viene de una subasta y no se puede visitar ni hipotecar como un piso normal.' : 'Datos orientativos. Antes de pujar, comprueba siempre las cargas, las condiciones y los importes en el anuncio oficial.'}</p>`);
   prepararGaleria(id);
   pintarCuentas();
+  // Es un extra: si falla, la ficha sigue igual.
+  if (!banco && solo && uno.tipo !== 'sin_clasificar') pintarAdjudicadas(s, uno).catch((e) => console.error(e));
 }
 
 // Fecha y hora de un <input> interpretada siempre como hora de Madrid.
@@ -1101,7 +1148,7 @@ async function guardarFormulario(form) {
 const LEIDAS = {
   boe_api: 'BOE: juzgados de toda España, Hacienda y otros organismos', seg_social: 'Seguridad Social', cido: 'Ayuntamientos y organismos catalanes (CIDO)',
   placsp: 'Ayuntamientos y organismos de España (Plataforma de Contratación)', placsp_autonomicas: 'Organismos con plataforma autonómica',
-  boletines: 'Ayuntamientos que anuncian en su boletín provincial',
+  boletines: 'Ayuntamientos que anuncian en su boletín provincial o autonómico',
   decomisos: 'Bienes decomisados (Policía, Guardia Civil y Aduanas)', aduanas: 'Aduanas',
   patrimonio_estado: 'Patrimonio del Estado (Hacienda)', defensa: 'Ministerio de Defensa (INVIED)',
   base_tarragona: 'BASE, Diputació de Tarragona',
@@ -1109,10 +1156,11 @@ const LEIDAS = {
 /** Boletines que se leen, con su web. */
 const BOLETINES = {
   'A Coruña': 'bop.dacoruna.gal/bopportal/', Álava: 'www.araba.eus/botha/', Alicante: 'sede.diputacionalicante.es/consultas-bop/', Asturias: 'miprincipado.asturias.es/bopa', Ávila: 'www.diputacionavila.es/boletin-oficial/',
-  Cáceres: 'bop.dip-caceres.es/', Cádiz: 'www.bopcadiz.es/', Cantabria: 'boc.cantabria.es/boces/', Castellón: 'bop.dipcas.es/PortalBOP/', Córdoba: 'bop.dipucordoba.es/', Cuenca: 'www.dipucuenca.es/boletin',
+  Cáceres: 'bop.dip-caceres.es/', Cádiz: 'www.bopcadiz.es/', Cantabria: 'boc.cantabria.es/boces/', Castellón: 'bop.dipcas.es/PortalBOP/', Córdoba: 'bop.dipucordoba.es/',
   Granada: 'bop.dipgra.es/', Guadalajara: 'boletin.dguadalajara.es/boletin/', Huelva: 's2.diphuelva.es/servicios/bope_web/UltimoBop', Huesca: 'bop.dphuesca.es/', León: 'bop.dipuleon.es/', Lugo: 'www.deputacionlugo.gal/boletin-oficial-da-provincia-de-lugo',
   Madrid: 'www.bocm.es/', Murcia: 'www.borm.es/', Navarra: 'bon.navarra.es/', Ourense: 'bop.depourense.es/', Pontevedra: 'boppo.depo.gal/', Salamanca: 'sede.diputaciondesalamanca.gob.es/BOP/', 'Santa Cruz de Tenerife': 'www.bopsantacruzdetenerife.es/',
   Sevilla: 'bopsevilla.dipusevilla.es/', Soria: 'bop.dipsoria.es/', Teruel: '236ws.dpteruel.es/DPT/bopt.nsf', Valencia: 'bop.dival.es/', Valladolid: 'bop.sede.diputaciondevalladolid.es/', Zamora: 'www.diputaciondezamora.es/servicios/BOP/', Zaragoza: 'boletin.dpz.es/BOPZ/',
+  Andalucía: 'www.juntadeandalucia.es/boja', Aragón: 'www.boa.aragon.es/', Canarias: 'www.gobiernodecanarias.org/boc/', 'Castilla y León': 'bocyl.jcyl.es/', Galicia: 'www.xunta.gal/diario-oficial-galicia', 'País Vasco': 'www.euskadi.eus/bopv2/datos/Ultimo.shtml',
 };
 /** Los que no contestaron la ultima vez pasan a rojo con los demas. */
 const boletinesEnRojo = () => boletinesCaidos(lecturas.find((e) => e.fuente === 'boletines')?.errores).filter(([n]) => BOLETINES[n]).map(([n, motivo]) => [`Boletín de ${n}`, `https://${BOLETINES[n]}`, motivo]);
@@ -1427,7 +1475,8 @@ document.addEventListener('submit', async (e) => {
       await recargar();
       await fuentes();
       avisar(clave ? 'Street View activado.' : 'Clave quitada.');
-    } else if (f.dataset.form === 'banco') await guardarBanco(f);
+    } else if (f.dataset.form === 'precio-banco') await apuntarPrecio(+f.dataset.id, Number(new FormData(f).get('precio')));
+    else if (f.dataset.form === 'banco') await guardarBanco(f);
     else if (f.dataset.form === 'subasta') await guardarFormulario(f);
   });
   if (boton) boton.disabled = false;

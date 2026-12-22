@@ -1,6 +1,6 @@
 // Inmuebles de bancos. Sus portales no dejan copiar los anuncios: aqui solo se preparan
 // los enlaces y se reconocen los que se guardan a mano. Sin pantalla, para poder probarlo.
-import { sinAcentos } from './calculos.js?v=15';
+import { sinAcentos } from './calculos.js?v=16';
 
 export const CLASES_BANCO = { vivienda: 'Viviendas', garaje: 'Garajes', local: 'Locales y naves', terreno: 'Terrenos' };
 export const PROVINCIAS_BANCO = ['25', '08', '17', '43'];
@@ -9,6 +9,27 @@ const ruta = (t) => sinAcentos(t).replace(/·/g, '').replace(/[^a-z0-9]+/g, '-')
 
 /** Los que se guardan a mano desde la pestaña Bancos. */
 export const deBanco = (s) => /^BANCO-/.test(s.id_oficial ?? '');
+
+const diaDe = (f) => new Date(f).toISOString().slice(0, 10);
+export const DIAS_REVISION = 14;
+/** Precios apuntados, del mas antiguo al mas nuevo: [{ fecha, valor }]. */
+export const preciosDe = (s) => {
+  const l = s.lotes[0], xs = l.detalles?.precios ?? [];
+  return xs.length || l.valor_subasta == null ? xs : [{ fecha: diaDe(s.creada), valor: Number(l.valor_subasta) }];
+};
+/** Lista de precios con el nuevo al final. Corregirlo el mismo dia no cuenta como cambio. */
+export function conPrecio(previos, valor, hoy = diaDe(Date.now())) {
+  const xs = previos.filter((x) => x.fecha !== hoy);
+  return valor == null || xs.at(-1)?.valor === valor ? xs : [...xs, { fecha: hoy, valor }];
+}
+/** Ultimo cambio de precio: { euros, por, fecha }; negativo si bajo. Null si no ha cambiado. */
+export function ultimoCambio(s) {
+  const xs = preciosDe(s), a = xs.at(-2), b = xs.at(-1);
+  return a && a.valor > 0 ? { euros: b.valor - a.valor, por: Math.round((b.valor / a.valor - 1) * 1000) / 10, fecha: b.fecha } : null;
+}
+/** Dia en que se miro el precio por ultima vez. */
+export const revisadoEl = (s) => s.lotes[0].detalles?.revisado ?? preciosDe(s).at(-1)?.fecha ?? diaDe(s.creada);
+export const porRevisar = (s, ahora = Date.now()) => !s.lotes[0].detalles?.vendido && ahora - Date.parse(revisadoEl(s)) > DIAS_REVISION * 86_400_000;
 
 /** Idealista junta los de todos los bancos y tiene un filtro que deja solo esos. */
 export function enIdealista({ clase, max, m2 }, municipio, provincia) {

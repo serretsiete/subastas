@@ -116,3 +116,25 @@ export function tablaExcel(filas) {
   };
   return `\uFEFF${filas.map((f) => f.map(celda).join(';')).join('\r\n')}`;
 }
+
+const mediana = (xs) => { const o = [...xs].sort((a, b) => a - b), m = o.length >> 1; return o.length ? (o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2) : null; };
+/**
+ * Ventas ya adjudicadas que se parecen: las del municipio, y si hay pocas, las de la provincia o las de toda España.
+ * `clase` y `lugar` ya vienen resueltos; `minimo` son las vendidas que hacen falta para dar una cifra.
+ */
+export function parecidas(todas, { clase, provincia, municipio }, minimo = 5) {
+  const suyas = todas.filter((x) => x.clase === clase);
+  const zonas = [['municipio', (x) => municipio && x.cod_municipio === municipio], ['provincia', (x) => provincia && x.cod_provincia === provincia], ['espana', () => true]];
+  for (const [ambito, dentro] of zonas) {
+    const xs = suyas.filter(dentro), vendidas = xs.filter((x) => x.estado === 'vendida');
+    if (vendidas.length < minimo && ambito !== 'espana') continue;
+    if (!vendidas.length) return null;
+    return {
+      ambito, vendidas: vendidas.length, desiertas: xs.length - vendidas.length, suficiente: vendidas.length >= minimo,
+      subida: Math.round(mediana(vendidas.map((x) => x.importe / x.salida - 1)) * 1000) / 10,
+      ofertas: mediana(vendidas.map((x) => x.ofertas).filter((n) => n > 0)),
+      ejemplos: [...vendidas].sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 6),
+    };
+  }
+  return null;
+}
