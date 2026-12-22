@@ -1,0 +1,66 @@
+// Acceso a los datos: Supabase si esta configurado, o ejemplos guardados en el navegador.
+import { SUPABASE_URL, SUPABASE_CLAVE_PUBLICA } from './config.js';
+import { ejemplos } from './ejemplos.js';
+
+export const MODO_PRUEBA = !SUPABASE_URL || !SUPABASE_CLAVE_PUBLICA;
+
+function conSupabase() {
+  let sb;
+  const ok = ({ data, error }) => {
+    if (error) throw new Error(error.message);
+    return data;
+  };
+  return {
+    async iniciar(alCambiar) {
+      const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/+esm');
+      sb = createClient(SUPABASE_URL, SUPABASE_CLAVE_PUBLICA);
+      sb.auth.onAuthStateChange((evento) => { if (evento === 'SIGNED_OUT') alCambiar(); });
+      return !!(await sb.auth.getSession()).data.session;
+    },
+    async entrar(email, password) { ok(await sb.auth.signInWithPassword({ email, password })); },
+    async salir() { await sb.auth.signOut(); },
+    async permitido() { return ok(await sb.rpc('es_propietario')); },
+    async listar() {
+      const todo = [];
+      for (let desde = 0; ; desde += 1000) {
+        const parte = ok(await sb.from('subastas').select('*, lotes(*), seguimiento(*)')
+          .eq('descartada', false).order('id').range(desde, desde + 999));
+        todo.push(...parte);
+        if (parte.length < 1000) return todo;
+      }
+    },
+    async guardar(p, id) { return ok(await sb.rpc('guardar_subasta', { p, p_id: id ?? null })); },
+    async seguir(subasta_id, cambios) { ok(await sb.from('seguimiento').upsert({ subasta_id, ...cambios })); },
+    async descartar(id) { ok(await sb.from('subastas').update({ descartada: true }).eq('id', id)); },
+    async ejecuciones() { return ok(await sb.from('ejecuciones').select('*').order('momento', { ascending: false }).limit(30)); },
+  };
+}
+
+function conEjemplos() {
+  const CLAVE = 'subastas-prueba-v1';
+  let filas;
+  const guardarTodo = () => localStorage.setItem(CLAVE, JSON.stringify(filas));
+  const buscar = (id) => filas.find((s) => s.id === id);
+  return {
+    async iniciar() {
+      filas = JSON.parse(localStorage.getItem(CLAVE) ?? 'null') ?? ejemplos();
+      return true;
+    },
+    async entrar() {},
+    async salir() { localStorage.removeItem(CLAVE); filas = ejemplos(); },
+    async permitido() { return true; },
+    async listar() { return structuredClone(filas.filter((s) => !s.descartada)); },
+    async guardar(p, id) {
+      const lotes = p.lotes.map((l, i) => ({ ...l, numero: i + 1 }));
+      if (id) Object.assign(buscar(id), p, { lotes });
+      else filas.push({ ...p, lotes, id: (id = Math.max(0, ...filas.map((s) => s.id)) + 1), creada: new Date().toISOString(), seguimiento: null });
+      guardarTodo();
+      return id;
+    },
+    async seguir(id, cambios) { const s = buscar(id); s.seguimiento = { ...s.seguimiento, ...cambios }; guardarTodo(); },
+    async descartar(id) { buscar(id).descartada = true; guardarTodo(); },
+    async ejecuciones() { return []; },
+  };
+}
+
+export const datos = MODO_PRUEBA ? conEjemplos() : conSupabase();
