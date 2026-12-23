@@ -111,7 +111,8 @@ Tres condiciones que hay que tener en cuenta:
 Casos especiales:
 
 - **Suspendida:** no cuenta como finalizada, porque puede reanudarse.
-- **Sin fecha conocida:** se borra a los 90 días de publicarse, salvo que esté en Guardadas.
+- **Del Portal del BOE sin fecha:** casi todas cierran entre 23 y 27 días después del anuncio, y ninguna de las comprobadas pasó de 38. Cada noche, las anunciadas hace 40 días se dan por terminadas, y a los 54 (24 de plazo y 30 más) se borran. Las de Guardadas no se tocan.
+- **Las demás sin fecha:** se borran a los 90 días de publicarse, salvo que estén en Guardadas.
 - **Prórroga:** si cambia la fecha de fin, se recalcula el borrado.
 - **Aviso previo:** los favoritos muestran "se borra en X días" durante la última semana.
 
