@@ -14,12 +14,12 @@ const DESTINO = '${url}/rest/v1/rpc/recibir_correos';
 const PUBLICA = '${publica}';
 const CLAVE = '${clave}';
 
-// Ejecuta esta función una vez. Después se repite sola cada hora.
+// Ejecuta esta función una vez. Después se repite sola cada 12 horas.
 function conectar() {
   ScriptApp.getProjectTriggers().forEach((t) => ScriptApp.deleteTrigger(t));
   PropertiesService.getScriptProperties().deleteProperty('hasta');
   const n = enviar();
-  ScriptApp.newTrigger('enviar').timeBased().everyHours(1).create();
+  ScriptApp.newTrigger('enviar').timeBased().everyHours(12).create();
   console.log('Conectado. Correos nuevos: ' + n + '.');
 }
 

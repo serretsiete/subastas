@@ -1,14 +1,14 @@
-import { datos, MODO_PRUEBA } from './datos.js?v=31';
-import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir, oficiales } from './imagenes.js?v=31';
-import { ORIGEN, FILTRO_VACIO, LOCAL, cumple, deposito, distancia, precioDe, provDe, quizaTerminada, boletinesSinLeer, caminoDe, problemasDeFuentes, salida, semaforo, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=31';
-import { CLASES_BANCO, DIAS_REVISION, PROVINCIAS_BANCO, conPrecio, deBanco, enIdealista, porRevisar, portalDe, portales, preciosDe, revisadoEl, ultimoCambio } from './bancos.js?v=31';
-import { FASES, FASES_BANCO, calendario, coste, parecidas, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=31';
-import { enCanarias, pintarMapa } from './mapa.js?v=31';
-import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=31';
-import { faltanBusquedas, programaDeGoogle } from './correos.js?v=31';
-import { SUPABASE_URL, SUPABASE_CLAVE_PUBLICA } from './config.js?v=31';
-import { combinar, esDelPortal, leerTexto, provinciaProbable } from './rellenar.js?v=31';
-import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=31';
+import { datos, MODO_PRUEBA } from './datos.js?v=32';
+import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir, oficiales } from './imagenes.js?v=32';
+import { ORIGEN, FILTRO_VACIO, LOCAL, cumple, deposito, distancia, precioDe, provDe, quizaTerminada, boletinesSinLeer, caminoDe, problemasDeFuentes, salida, semaforo, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=32';
+import { CLASES_BANCO, DIAS_REVISION, PROVINCIAS_BANCO, conPrecio, deBanco, enIdealista, porRevisar, portalDe, portales, preciosDe, revisadoEl, ultimoCambio } from './bancos.js?v=32';
+import { FASES, FASES_BANCO, calendario, coste, parecidas, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=32';
+import { enCanarias, pintarMapa } from './mapa.js?v=32';
+import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=32';
+import { faltanBusquedas, programaDeGoogle } from './correos.js?v=32';
+import { SUPABASE_URL, SUPABASE_CLAVE_PUBLICA } from './config.js?v=32';
+import { combinar, esDelPortal, leerTexto, provinciaProbable } from './rellenar.js?v=32';
+import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=32';
 
 const DIA = 86_400_000;
 const MAX_FOTOS = 8;
@@ -1377,7 +1377,7 @@ async function correos() {
   const x = await intentar(async () => (await datos.estadoCorreos()) ?? {});
   if (!x || location.hash !== '#/correos') return;
   const faltan = faltanBusquedas(x.busquedas), parado = x.ultimo && Date.now() - new Date(x.ultimo) > 26 * 3_600_000;
-  const pasos = `<p>Un pequeño programa en tu cuenta de Google mira cada hora si hay alertas nuevas y las manda aquí. Funciona con el ordenador apagado.</p>
+  const pasos = `<p>Un pequeño programa en tu cuenta de Google mira cada 12 horas si hay alertas nuevas y las manda aquí. Funciona con el ordenador apagado.</p>
     <ol class="pasos"><li>Pulsa este botón para copiar el programa:<br><button class="boton" data-accion="copiar-programa">Copiar el programa</button><div id="programa"></div></li>
       <li>Abre <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener noreferrer">Google Apps Script</a> con la cuenta que recibe las alertas.</li>
       <li>Borra lo que haya escrito, pega el programa (Ctrl+V) y guarda (Ctrl+S).</li>
