@@ -1,0 +1,13 @@
+name: Diagnostico
+on: { push: { branches: ['claude/diagnostico-fuentes'] } }
+permissions: { contents: read }
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy: { fail-fast: false, matrix: { que: [boe, catalogo] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node diagnostico/d.mjs ${{ matrix.que }}
