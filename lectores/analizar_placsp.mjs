@@ -97,6 +97,27 @@ export function leerArchivo(xml) {
   };
 }
 
+/** Nombre del archivo anterior al que apunta uno del canal en directo; null si es el ultimo. */
+export function archivoSiguiente(xml) {
+  const link = xml.slice(0, 20_000).match(/<link\b[^>]*\brel="next"[^>]*>/)?.[0];
+  return link?.match(/href="(?:[^"]*\/)?([\w.-]+\.atom)"/)?.[1] ?? null;
+}
+
+/** Sigue el canal en directo, del archivo mas nuevo hacia atras, hasta enlazar con lo ya leido (`desde`).
+    Devuelve cuantos archivos ha leido y si ha llegado a enlazar. */
+export async function seguirCanal(primero, desde, r, bajar, { maximo = 120, tope = Infinity } = {}) {
+  let archivo = primero, n = 0;
+  const vistos = new Set();
+  while (archivo && !vistos.has(archivo) && n < maximo && Date.now() < tope) {
+    vistos.add(archivo);
+    const xml = await bajar(archivo), a = leerArchivo(xml);
+    r.sumar(a); n++;
+    if (a.nueva != null && a.nueva <= desde) return { n, enlazado: true };
+    archivo = archivoSiguiente(xml);
+  }
+  return { n, enlazado: false };
+}
+
 export const idDe = (numero, agregada) => `PLACSP-${agregada ? 'A' : ''}${numero}`;
 
 const antes = (a, b, t) => { const x = t.search(a), y = t.search(b); return x >= 0 && (y < 0 || x < y); };

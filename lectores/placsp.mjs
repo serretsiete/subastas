@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { idDe, leerArchivo, mesesPorLeer, reunir } from './analizar_placsp.mjs';
+import { idDe, leerArchivo, mesesPorLeer, reunir, seguirCanal } from './analizar_placsp.mjs';
 import { anotar, consultar, esperar, lugares, pedida, supabase, ultimaLectura } from './comun.mjs';
 
 setDefaultAutoSelectFamilyAttemptTimeout(5000); // su servidor a veces tarda en aceptar la conexion
@@ -80,6 +80,25 @@ async function sumarMes(ruta, mes, r) {
   } finally { await rm(carpeta, { recursive: true, force: true }); }
 }
 
+/** El paquete del mes a veces lleva dias parado: lo que le falte se lee del canal en directo de los mismos datos. */
+async function ponerAlDia(ruta, r) {
+  const carpeta = ruta.split('/')[0], desde = r.nueva, inicio = Date.now();
+  const { n, enlazado } = await seguirCanal(`${ruta.split('/')[1].replace(/_$/, '')}.atom`, desde, r, async (archivo) => {
+    for (let i = 1; ; i++) {
+      try {
+        const x = await fetch(`${BASE}${carpeta}/${archivo}`, { signal: AbortSignal.timeout(120_000) });
+        if (!x.ok) throw new Error(`HTTP ${x.status}`);
+        return await x.text();
+      } catch (e) {
+        if (i === 3) throw new Error(`canal en directo: ${e.message}`);
+        await esperar(10_000);
+      }
+    }
+  }, { tope: inicio + 25 * 60_000 });
+  console.log(`Canal en directo: ${n} archivos en ${Math.round((Date.now() - inicio) / 6000) / 10} min. Paquete del mes hasta ${new Date(desde).toISOString().slice(0, 10)}.`);
+  if (!enlazado) throw new Error(`canal en directo: faltan días desde el ${new Date(desde).toISOString().slice(0, 10)}`);
+}
+
 async function guardarAdjudicadas(r) {
   const xs = r.adjudicadas();
   for (let i = 0; i < xs.length; i += 200) await supabase('rpc/guardar_adjudicaciones', { p: xs.slice(i, i + 200) });
@@ -128,6 +147,11 @@ async function leer({ nombre, ruta, agregada }) {
     }
     if (!algo) throw new Error('no se ha encontrado ningún paquete mensual');
     hasta = r.nueva;
+    try { await ponerAlDia(ruta, r); hasta = r.nueva; } catch (e) {
+      console.log(`::warning::${nombre}: ${e.message}`);
+      // Si el paquete del mes es reciente no pasa nada; si no, faltan dias y hay que decirlo.
+      if (Date.now() - hasta > 4 * 86_400_000) errores.push(e.message);
+    }
   } catch (e) { errores.push(e.message); }
 
   const subastas = r.abiertas();

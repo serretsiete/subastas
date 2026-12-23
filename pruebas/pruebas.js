@@ -4,7 +4,7 @@ import { PGlite } from 'https://cdn.jsdelivr.net/npm/@electric-sql/pglite@0.6.4/
 import { anunciosDeSubasta, analizar, fechaMadrid, juzgadoDe, partidoCatalan } from '../lectores/analizar.mjs';
 import { agrupar, anioMatricula, leerFicha, leerLista } from '../lectores/analizar_seg_social.mjs';
 import { analizarCido } from '../lectores/analizar_cido.mjs';
-import { adjudicaciones, analizarPlacsp, leerArchivo, mesesPorLeer, reunir, vehiculoDeTexto } from '../lectores/analizar_placsp.mjs';
+import { adjudicaciones, analizarPlacsp, leerArchivo, mesesPorLeer, reunir, seguirCanal, vehiculoDeTexto } from '../lectores/analizar_placsp.mjs';
 import { leerAduana, leerDecomisos, paginasAduanas, paginasDecomisos } from '../lectores/analizar_estado.mjs';
 import { conPrecio, deBanco, enIdealista, porRevisar, ultimoCambio, portalDe, portales } from '../web/js/bancos.js';
 import { calendario, coste, impuesto, parecidas, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from '../web/js/estudio.js';
@@ -90,6 +90,10 @@ async function todaEspana() {
   igual('Meses: al empezar, los dos', mesesPorLeer(null, Date.parse('2027-01-20')), ['202612', '202701']);
   igual('Meses: ya al día, solo el actual', mesesPorLeer(Date.parse('2027-01-19'), Date.parse('2027-01-20')), ['202701']);
   const v = (dia, estado) => `<id>x/7</id><updated>2026-12-${dia}T10:00:00Z</updated><x:ContractFolderStatusCode>${estado}</x:ContractFolderStatusCode><title>Enajenación de un vehículo</title>`;
+  const canal = (dia, sigue) => `<feed>${sigue ? `<link href="https://otro.es/x/${sigue}" rel="next"/>` : ''}<entry><id>x/${dia}</id><updated>2026-12-${dia}T10:00:00Z</updated></entry></feed>`;
+  const hojas = { 'a.atom': canal(22, 'b.atom'), 'b.atom': canal(18, 'c.atom'), 'c.atom': canal(13, 'd.atom'), 'd.atom': canal(10) };
+  const sigue = async (dia) => { const r = reunir({ provincias: [], municipios: [] }), x = await seguirCanal('a.atom', Date.parse(`2026-12-${dia}T19:00:00Z`), r, async (f) => hojas[f]); return [x.n, x.enlazado, new Date(r.nueva).getUTCDate()]; };
+  igual('Canal en directo: hasta enlazar con el paquete del mes', [await sigue(14), await sigue('05')], [[3, true, 22], [4, false, 22]]);
   const junta = (...e) => { const r = reunir({ provincias: [], municipios: [] }); r.sumar({ entradas: e, anuladas: [], nueva: null }); return r.abiertas().length; };
   igual('Vale la versión más nueva de cada anuncio', [junta(v('10', 'PUB')), junta(v('12', 'RES'), v('10', 'PUB')), junta(v('10', 'RES'), v('12', 'PUB')), junta(v('10', 'PUB'), v('12', 'ANUL'))], [1, 0, 1, 0]);
   await falla('Archivo con otro formato: error', () => leerArchivo('<html></html>'));
