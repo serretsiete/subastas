@@ -2,6 +2,8 @@
 
 export const PROVINCIAS_CATALUNYA = ['08', '17', '25', '43'];
 
+import { municipioExacto } from './lugares.mjs';
+
 export const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const ALIAS = { gerona: '17', 'lérida': '25', lerida: '25', vizcaya: '48', 'guipúzcoa': '20', orense: '32', 'la coruña': '15', baleares: '07', alicante: '03', valencia: '46', 'castellón': '12', 'álava': '01' };
 
@@ -58,6 +60,9 @@ export function provinciaDe(nombre, provincias, municipios) {
 }
 
 /** Anuncios de subasta de un sumario de la API del BOE: seccion V, y seccion IV (juzgados). */
+// Patrimonio del Estado vende a veces una finca a precio fijo, sin subasta: "expediente de venta de un inmueble patrimonial".
+const VENTA_ESTADO = /expediente de (?:venta|enajenaci[oó]n)(?: directa)? de (?:un |una |varios |varias )?(?:inmueble|finca|solar|parcela|vivienda|local|edificio)/i;
+
 export function anunciosDeSubasta(sumario) {
   const salida = [];
   for (const diario of lista(sumario?.data?.sumario?.diario)) {
@@ -73,7 +78,7 @@ export function anunciosDeSubasta(sumario) {
           }
           // Guardia Civil, Policia y otros anuncian a veces la venta sin decir "subasta".
           const vende = /enajenaci[oó]n|\bventa de\b/i.test(i.titulo) && /veh[ií]cul|motocicl|turismos\b|embarcaci|aeronave/i.test(i.titulo);
-          if (!vende && !/subasta/i.test(i.titulo)) continue;
+          if (!vende && !/subasta/i.test(i.titulo) && !VENTA_ESTADO.test(i.titulo)) continue;
           if (/letras del tesoro|formalizaci[oó]n de contrato|desierta|adjudicaci[oó]n de la subasta/i.test(i.titulo)) continue;
           salida.push({ id: i.identificador, titulo: i.titulo, departamento: dep.nombre });
         }
@@ -158,6 +163,35 @@ function tipoDe(titulo, texto) {
 
 const recortar = (s, n) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 
+const UNIDADES = 'uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciseis diecisiete dieciocho diecinueve veinte veintiuno veintidos veintitres veinticuatro veinticinco veintiseis veintisiete veintiocho veintinueve treinta treintaiuno'.split(' ');
+const enCifra = (s) => { const t = s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim(); return /^\d+$/.test(t) ? +t : UNIDADES.indexOf(t.replace(/^primero$/, 'uno').replace(/ y /, 'ai')) + 1 || null; };
+/** "hasta el dia veinticinco de enero de dos mil veintisiete" o "hasta el dia 12 de enero de 2027". */
+function hastaElDia(texto) {
+  const m = texto.match(new RegExp(String.raw`hasta el (?:día )?([\p{L}\d]+(?: y uno)?) de (${MESES.join('|')}) (?:de|del) (\d{4}|dos mil \p{L}+)`, 'iu'));
+  const dia = m && enCifra(m[1]), anio = m && (/^\d/.test(m[3]) ? +m[3] : 2000 + (enCifra(m[3].replace(/^dos mil /i, '')) ?? NaN));
+  return dia && anio ? fechaMadrid(anio, MESES.indexOf(m[2].toLowerCase()) + 1, dia) : null;
+}
+
+/** Venta de una finca del Estado a precio fijo. El anuncio nombra a la persona interesada: solo se guardan los datos de la finca. */
+function ventaDelEstado(texto, base, id, enlace, municipios) {
+  const ref = texto.match(/referencia catastral\s+([0-9A-Z]{20}|[0-9A-Z]{14})\b/i)?.[1] ?? null, prov = ref && /^\d{5}[A-Z]/.test(ref) ? ref.slice(0, 2) : null;
+  const m = texto.match(/término municipal de ([^:,.;]{3,60})\s*:\s*([\s\S]{10,600}?)(?:,?\s*(?:referencia catastral|encontrándose|con una extensión|con una superficie|\.\s))/i);
+  const cod = m && municipioExacto(m[1], municipios, prov ? [prov] : [...new Set(municipios.map(([c]) => c.slice(0, 2)))]);
+  const sup = texto.match(/(\d[\d.]*(?:,\d+)?)\s*m[2²]/i), valor = importeTras(texto, String.raw`(?:tasaci[oó]n|precio)[\s\S]{0,140}?\bes de`), bien = m?.[2].trim();
+  const clase = /rústic|no urbanizable/i.test(bien ?? '') ? 'finca rústica' : /urban/i.test(bien ?? '') ? 'finca urbana' : 'inmueble';
+  const superficie = sup ? numero(sup[1]) : null, lugar = m?.[1].trim();
+  return {
+    ...base, id_oficial: id, enlace, organismo: 'Patrimonio del Estado',
+    titulo: `Venta directa a precio fijo: ${clase}${superficie ? ` de ${superficie.toLocaleString('es-ES')} m²` : ''}${lugar ? ` en ${lugar}` : ''}`,
+    fin: hastaElDia(texto), celebracion: null,
+    lotes: [{
+      tipo: 'inmueble', descripcion: `Venta directa del Estado, sin subasta, al precio de tasación.${bien ? ` ${bien[0].toUpperCase()}${bien.slice(1)}.` : ''}${/ocupad[oa] por un tercero/i.test(texto) ? ' Está ocupada por un tercero.' : ''} Hay que mandar un escrito a la Delegación de Economía y Hacienda dentro del plazo.`,
+      cod_provincia: cod?.slice(0, 2) ?? prov, cod_municipio: cod ?? null, valor_subasta: valor, deposito: importeTras(texto, String.raw`un dep[oó]sito`),
+      detalles: { ...(superficie ? { superficie } : {}), ...(ref ? { referencia_catastral: ref } : {}) },
+    }],
+  };
+}
+
 /** Devuelve la subasta lista para guardar, o null si el anuncio no es de una subasta. */
 export function analizar({ id, titulo, departamento, juzgado, fecha, html }, { provincias, municipios }) {
   const ps = parrafos(html);
@@ -188,6 +222,8 @@ export function analizar({ id, titulo, departamento, juzgado, fecha, html }, { p
       lotes: [{ tipo: 'sin_clasificar', descripcion: null, detalles: prov ? { prov_organismo: prov } : ccaa ? { ccaa_organismo: ccaa } : {} }],
     };
   }
+
+  if (VENTA_ESTADO.test(titulo)) return ventaDelEstado(texto, base, id, enlaceBoe, municipios);
 
   const provincia = buscarProvincia(titulo, provincias) ?? buscarProvincia(texto, provincias);
   const tipo = tipoDe(titulo, texto);

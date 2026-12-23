@@ -7,7 +7,7 @@ import { municipioExacto, municipioTras } from './lugares.mjs';
 const VENTA = /enajenaci|enajenar|subasta|alienaci|alienar|subhasta|\balleaci[oó]n|\ballea(?:r|mento)\b|\bpoxa\b|\bventa\b|\bvenda\b/i;
 // Palabras de anuncios que hablan de ventas sin vender un bien, o de ventas ya acabadas.
 const RUIDO = /ordenan[zç]a|reglament|ambulante|no sedentaria|proyecto|presupuest|pressupost|cr[eé]dit|adjudica|formalizaci|desiert|precios? p[uú]blico|\btasas?\b|loter|actividad|exposici[oó]n|informaci[oó]n p[uú]blica|puntos? de venta|delegaci[oó]n|avocaci|competenc|notificaci|impuesto|establecimiento|explotaci[oó]n|trufa|aproveitament|madeir|chop[oe]|\b[aá]rbol|\ble[nñ]a|correcci[oó]n de error|orzament|\btaxas?\b|desistimiento|suspensi[oó]n|anulaci/i;
-const YA_LEIDOS = /juzgado|tribunal|agencia (?:estatal|tributaria)|tesorer[ií]a general/i;
+const YA_LEIDOS = /juzgado|tribunal|delegaci[oó]n (?:especial )?de econ|agencia (?:estatal|tributaria)|tesorer[ií]a general/i;
 
 const dos = (n) => String(n).padStart(2, '0');
 const absoluta = (ruta, base) => { try { return new URL(ruta.replace(/&amp;/g, '&'), base).href; } catch { return base; } };
@@ -41,6 +41,13 @@ const deRss = (x, quien) => x.split('<item>').slice(1).map((i) => {
   // La medianoche de aqui es la vispera en hora universal.
   return { quien: quien(i, titulo), titulo, fecha: dia ? new Date(dia + 7_200_000).toISOString().slice(0, 10) : null, url: absoluta(i.match(/<link>\s*([^<\s]+)/)?.[1] ?? '', 'https://www.boe.es') };
 });
+/** Datos abiertos de Aragon: el boletin autonomico (BOLE) y los provinciales (BZHT). */
+const aragon = (base, provincia) => (f) => `https://www.boa.aragon.es/cgi-bin/EBOA/BRSCGI?CMD=VERLST&OUTPUTMODE=JSON&BASE=${base}&DOCS=1-500&SEC=OPENDATABOAJSON&SORT=-PUBL&SEPARADOR=&PUBL=${f.a}${dos(f.m)}${dos(f.d)}${provincia ? `&SECC-C=${provincia}` : ''}`;
+// Lo que entrega no siempre es JSON valido: se saca campo a campo.
+const deAragon = (t) => t.split('"NOrden"').slice(1).map((x) => ({
+  quien: limpiar(x.match(/"Emisor"\s*:\s*"([^"\n]*)/)?.[1] ?? '') || null, titulo: limpiar(x.match(/"Titulo"\s*:\s*"([^\n]*?)",?\s*\n/)?.[1] ?? ''),
+  url: absoluta(x.match(/"UrlPdf"\s*:\s*"`?([^`"´\s]+)/)?.[1] ?? '', 'https://www.boa.aragon.es/'),
+}));
 /** `cerrado`: su web rechaza al servidor de lecturas o tiene mal el certificado; no se lee. Cada boletin: provincia, direccion (con fecha si deja ver dias pasados) y como se lee su sumario. */
 export const BOLETINES = {
   Granada: { prov: '18', dia: conFecha('https://bop.dipgra.es'), leer: inpro('https://bop.dipgra.es') },
@@ -205,11 +212,8 @@ export const BOLETINES = {
       return salida;
     },
   },
-  Teruel: {
-    cerrado: true, prov: '44', ultimo: 'https://236ws.dpteruel.es/DPT/bopt.nsf/inicio.xsp',
-    leer: (h) => [...h.matchAll(/<a href="(0\/[^"]+)"[^>]*class="link_anuncio">([\s\S]*?)<\/a>[\s\S]*?campo_seccion"><span[^>]*>([\s\S]*?)<\/span>/g)]
-      .map((m) => ({ quien: limpiar(m[3]).replace(/^Ayto\.?\s/i, 'Ayuntamiento '), titulo: limpiar(m[2]), url: absoluta(m[1], 'https://236ws.dpteruel.es/DPT/bopt.nsf/') })),
-  },
+  // La web de Teruel y la de Zaragoza no contestan al servidor de lecturas; Aragon entrega los dos boletines en sus datos abiertos.
+  Teruel: { prov: '44', dia: aragon('BZHT', 'teruel'), leer: (t) => deAragon(t).map((x) => ({ ...x, quien: x.quien?.replace(/^Ayto\.?\s/i, 'Ayuntamiento ') ?? null })) },
   Ávila: {
     prov: '05', ultimo: 'https://www.diputacionavila.es/boletin-oficial/',
     leer: (h) => porCabeceras(h, /<div class="listado"><span>(?<quien>[\s\S]*?)<\/span>/, /<a href="(?<u>[^"]*\/bops\/\d{4}\/[^"/]+\/[^"]+\.pdf)">(?<t>[\s\S]*?)<\/a>/, (g) => ({ titulo: limpiar(g.t), url: absoluta(g.u, 'https://www.diputacionavila.es') })),
@@ -234,14 +238,7 @@ export const BOLETINES = {
     cerrado: true, prov: '47', ultimo: 'https://bop.sede.diputaciondevalladolid.es/buscarenbop/-/resultado-busqueda/rss/last-bop',
     leer: (x) => [...x.matchAll(/<item>([\s\S]*?)<\/item>/g)].map(([, i]) => ({ quien: null, titulo: limpiar(limpiar(i.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? '')), url: absoluta(i.match(/<link>([^<]+)/)?.[1] ?? '', 'https://bop.sede.diputaciondevalladolid.es') })),
   },
-  Zaragoza: {
-    cerrado: true, prov: '50', ultimo: 'https://boletin.dpz.es/BOPZ/',
-    leer: (h) => {
-      const valor = (n) => h.match(new RegExp(`<input[^>]*name="${n}"[^>]*value="([^"]+)"`))?.[1] ?? '';
-      const cola = `&numBop=${valor('numBop')}&fechaPub=${encodeURIComponent(valor('fechaPub'))}`;
-      return porCabeceras(h, /<p class="parrafo" style="margin-bottom:0px">(?<quien>[\s\S]*?)<\/p>/, /<a class="enlaceEdicto"[^>]*abreVentanaDetalleEdicto\('(?<u>\d+)'\)">(?<t>[\s\S]*?)<\/a>/, (g) => ({ titulo: limpiar(g.t), url: `https://boletin.dpz.es/BOPZ/obtenerContenidoEdicto.do?idEdicto=${g.u}${cola}` }));
-    },
-  },
+  Zaragoza: { prov: '50', dia: aragon('BZHT', 'zaragoza'), leer: (t) => deAragon(t) },
   'Santa Cruz de Tenerife': {
     prov: '38', ultimo: 'https://www.bopsantacruzdetenerife.es/bopsc2/main1.php',
     leer: (h) => porCabeceras(h, /<b><i>(?<quien>[^<]*)<\/i><\/b>/, /<br>\s*-\s(?<t>[^<]+)/, (g) => ({ titulo: limpiar(g.t), url: 'https://www.bopsantacruzdetenerife.es/' })),
@@ -267,12 +264,7 @@ export const BOLETINES = {
     leer: (x) => deRss(x, (i, titulo) => titulo.match(/^(.{3,150}?)\.-\s/)?.[1] ?? null),
   },
   Aragón: {
-    clave: 'ARA', provs: ['22', '44', '50'], dia: (f) => `https://www.boa.aragon.es/cgi-bin/EBOA/BRSCGI?CMD=VERLST&OUTPUTMODE=JSON&BASE=BOLE&DOCS=1-250&SEC=OPENDATABOAJSON&SORT=-PUBL&SEPARADOR=&PUBL=${f.a}${dos(f.m)}${dos(f.d)}`,
-    // Lo que entrega no siempre es JSON valido: se saca campo a campo.
-    leer: (t) => t.split('"NOrden"').slice(1).map((x) => ({
-      quien: limpiar(x.match(/"Emisor"\s*:\s*"([^"\n]*)/)?.[1] ?? '') || null, titulo: limpiar(x.match(/"Titulo"\s*:\s*"([^\n]*?)",?\s*\n/)?.[1] ?? ''),
-      url: absoluta(x.match(/"UrlPdf"\s*:\s*"`?([^`"´\s]+)/)?.[1] ?? '', 'https://www.boa.aragon.es/'),
-    })),
+    clave: 'ARA', provs: ['22', '44', '50'], dia: aragon('BOLE'), leer: (t) => deAragon(t),
   },
   'País Vasco': {
     clave: 'EUS', provs: ['01', '20', '48'], ultimo: 'https://www.euskadi.eus/bopv2/datos/Ultimo.shtml',

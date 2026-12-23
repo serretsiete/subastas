@@ -1,12 +1,12 @@
-import { datos, MODO_PRUEBA } from './datos.js?v=24';
-import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir, oficiales } from './imagenes.js?v=24';
-import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, provDe, quizaTerminada, boletinesCaidos, problemasDeFuentes, salida, semaforo, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=24';
-import { CLASES_BANCO, DIAS_REVISION, PROVINCIAS_BANCO, conPrecio, deBanco, enIdealista, porRevisar, portalDe, portales, preciosDe, revisadoEl, ultimoCambio } from './bancos.js?v=24';
-import { FASES, FASES_BANCO, calendario, coste, parecidas, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=24';
-import { enCanarias, pintarMapa } from './mapa.js?v=24';
-import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=24';
-import { combinar, esDelPortal, leerTexto, provinciaProbable } from './rellenar.js?v=24';
-import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=24';
+import { datos, MODO_PRUEBA } from './datos.js?v=25';
+import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir, oficiales } from './imagenes.js?v=25';
+import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, provDe, quizaTerminada, boletinesSinLeer, caminoDe, problemasDeFuentes, salida, semaforo, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=25';
+import { CLASES_BANCO, DIAS_REVISION, PROVINCIAS_BANCO, conPrecio, deBanco, enIdealista, porRevisar, portalDe, portales, preciosDe, revisadoEl, ultimoCambio } from './bancos.js?v=25';
+import { FASES, FASES_BANCO, calendario, coste, parecidas, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=25';
+import { enCanarias, pintarMapa } from './mapa.js?v=25';
+import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=25';
+import { combinar, esDelPortal, leerTexto, provinciaProbable } from './rellenar.js?v=25';
+import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=25';
 
 const DIA = 86_400_000;
 const MAX_FOTOS = 8;
@@ -32,56 +32,54 @@ const MENU = [
 const OTROS_PORTALES = [
   ['Escrapalia', 'https://www.escrapalia.com/es/categoria/vehiculos', 'Vende los vehículos decomisados y los de algunas diputaciones y empresas públicas, además de coches de empresas.'],
   ['IAG Auction', 'https://iagauction.com/es/lotes/vehiculos', 'Vende los vehículos retirados del Ayuntamiento de Madrid y de otros organismos, además de coches de empresas.'],
-  ['Portal de Subastas del BOE', 'https://subastas.boe.es/subastas_ava.php', 'Juzgados, Hacienda y muchos ayuntamientos. Tus alertas de este portal llegan al correo.'],
+  ['Portal de Subastas del BOE', 'https://subastas.boe.es/subastas_ava.php', 'Juzgados, Hacienda y muchos ayuntamientos. Tus alertas de este portal llegan al correo.', { portal: true }],
 ];
-// Organismos que no dejan leer sus subastas: en el panel van en rojo, con el motivo y su enlace.
-const NO_ENTRA = 'No deja entrar al servidor que hace las lecturas. Desde tu navegador sí se abre.', NO_DEJA = 'Prohíbe la lectura automática.', CON_IA = 'Prohíbe expresamente la lectura con IA.', BLOQUEA = 'Bloquea la lectura automática.', CORTA = 'Su web corta la conexión con programas.', EN_BOE = 'Subasta en el portal del BOE y en su web no da la lista de bienes.', SIN_LISTA = 'No he encontrado una lista de subastas en su web.',
-  EN_CIDO = ' Las ventas de sus ayuntamientos llegan por CIDO.', PERSONA = 'Comprueba que quien entra es una persona.';
+// Organismos que no dejan leer su web. En el panel su color sale de los datos guardados (`caminoDe`): verde si sus subastas llegan por
+// otra via, naranja si llegan en parte o con las alertas del correo, y rojo si no llegan. `es`: su nombre, sin acentos; `portal`: subasta
+// en el portal del BOE; `provs`: provincias de su boletin; `por`: fuente que las trae (`entero`: todas).
+const NO_ENTRA = 'No deja entrar al servidor que hace las lecturas. Desde tu navegador sí se abre.', NO_DEJA = 'Prohíbe la lectura automática.', CON_IA = 'Prohíbe expresamente la lectura con IA.', BLOQUEA = 'Bloquea la lectura automática.', CORTA = 'Su web corta la conexión con programas.', EN_BOE = 'En su web no da la lista de bienes.', SIN_LISTA = 'No he encontrado una lista de subastas en su web.',
+  PERSONA = 'Comprueba que quien entra es una persona.';
 const SIN_ACCESO = [
-  ['Portal de Subastas del BOE', 'https://subastas.boe.es/subastas_ava.php', 'Prohíbe la lectura automática y pide registro para pujar. Los números de sus subastas sí llegan por el BOE.'],
-  ['Agència Tributària de Catalunya', 'https://atc.gencat.cat/', NO_DEJA],
-  ['INCASÒL, suelo de la Generalitat', 'https://incasol.gencat.cat/', NO_DEJA],
-  ['ORGT, Diputació de Barcelona', 'https://orgt.diba.cat/es/Informacio/Subhastes/subhastes', EN_BOE],
-  ['XALOC, Diputació de Girona', 'https://www.xalocgirona.cat/seu-electronica/informacio-publica/seu-electronica-subhastes-xaloc', EN_BOE],
-  ['Hacienda Foral de Bizkaia', 'https://www.bizkaia.eus/es/subastas', 'Pide escribir el código de una imagen para comprobar que eres una persona.'],
-  ['Hacienda Foral de Gipuzkoa', 'https://www.gipuzkoa.eus/es/web/ogasuna/subastas', CON_IA],
-  ['Hacienda Foral de Álava', 'https://web.araba.eus/es/hacienda', SIN_LISTA],
-  ['Hacienda Foral de Navarra', 'https://www.navarra.es/es/tramites/on/-/line/subastas-de-hacienda', EN_BOE],
-  ['Suma, Diputación de Alicante', 'https://www.suma.es/procedimiento-subastas', NO_DEJA],
-  ['Patronato de Recaudación de Málaga', 'https://www.prpmalaga.es/', BLOQUEA],
-  ['Diputación de Cáceres', 'https://oargt.dip-caceres.es/subastas-y-enajenaciones/', 'Su web corta la conexión desde donde se hace la lectura.'],
-  ['Diputación de Jaén', 'https://www.dipujaen.es/conoce-diputacion/areas-organismos-empresas/recaudacion/informacion-contribuyente/subastas.html', EN_BOE],
-  ['OPAEF, Diputación de Sevilla', 'https://www.opaef.es/', EN_BOE],
-  ['Organismo de Recaudación de Badajoz', 'https://oar.dip-badajoz.es/subastas', 'Su web no responde a programas.'],
-  ['REGTSA, Diputación de Salamanca', 'https://www.regtsa.es/', SIN_LISTA],
-  ['Agència Tributària de les Illes Balears', 'https://sede.atib.es/cva/tramites/contenido/Subastas', 'La página solo carga en un navegador: un programa la recibe vacía.'],
-  ['Agència Tributària Valenciana', 'https://atv.gva.es/', CON_IA],
-  ['Agencia Tributaria Canaria', 'https://www3.gobiernodecanarias.org/tributos/atc/', SIN_LISTA],
-  ['Junta de Extremadura', 'https://www.juntaex.es/w/5113', 'Explica el trámite, pero no da la lista de lo que vende.'],
-  ['Junta de Castilla-La Mancha', 'https://www.castillalamancha.es/print/69606', CORTA],
-  ['Adif, inmuebles ferroviarios', 'https://www.adif.es/', BLOQUEA],
-  ['SEPES, suelo del Estado', 'https://www.sepes.es/', 'El certificado de seguridad de su web no es válido para un programa.'],
-  ['SEGIPSA, inmuebles del Estado', 'https://www.segipsa.es/', CON_IA + ' Las subastas de Patrimonio del Estado sí llegan, por Hacienda.'],
-  ['Escrapalia, donde se puja por los decomisos', 'https://www.escrapalia.com/es/categoria/vehiculos', 'Prohíbe copiar sus anuncios y pide registro para pujar.'],
-  ['IAG Auction, vehículos del Ayuntamiento de Madrid', 'https://iagauction.com/es/lotes/vehiculos', 'Prohíbe copiar sus anuncios y pide registro para pujar.'],
+  ['Portal de Subastas del BOE', 'https://subastas.boe.es/subastas_ava.php', 'Prohíbe la lectura automática. Las de juzgados y Hacienda llegan solas por el BOE, sin decir qué se vende.'],
+  ['Agència Tributària de Catalunya', 'https://atc.gencat.cat/', NO_DEJA, { portal: true, es: /tributaria de catal/ }],
+  ['INCASÒL, suelo de la Generalitat', 'https://incasol.gencat.cat/', NO_DEJA, { es: /incasol|institut catala del sol/ }],
+  ['ORGT, Diputació de Barcelona', 'https://orgt.diba.cat/es/Informacio/Subhastes/subhastes', EN_BOE, { portal: true, es: /\borgt\b|organisme de gestio tributaria/ }],
+  ['XALOC, Diputació de Girona', 'https://www.xalocgirona.cat/seu-electronica/informacio-publica/seu-electronica-subhastes-xaloc', EN_BOE, { portal: true, es: /xaloc/ }],
+  ['Hacienda Foral de Bizkaia', 'https://www.bizkaia.eus/es/subastas', 'Pide escribir el código de una imagen para comprobar que eres una persona.', { es: /foral de bizkaia/ }],
+  ['Hacienda Foral de Gipuzkoa', 'https://www.gipuzkoa.eus/es/web/ogasuna/subastas', CON_IA, { es: /foral de gipuzkoa/ }],
+  ['Hacienda Foral de Álava', 'https://web.araba.eus/es/hacienda', SIN_LISTA, { es: /foral de alava/ }],
+  ['Hacienda Foral de Navarra', 'https://www.navarra.es/es/tramites/on/-/line/subastas-de-hacienda', EN_BOE, { portal: true, es: /(?:hacienda|comunidad) foral.*navarra/ }],
+  ['Suma, Diputación de Alicante', 'https://www.suma.es/procedimiento-subastas', NO_DEJA, { portal: true, es: /\bsuma\b.*(?:tributaria|alicante)/ }],
+  ['Patronato de Recaudación de Málaga', 'https://www.prpmalaga.es/', BLOQUEA, { es: /patronato de recaudacion.*malaga/ }],
+  ['Diputación de Cáceres', 'https://oargt.dip-caceres.es/subastas-y-enajenaciones/', 'Su web corta la conexión desde donde se hace la lectura.', { portal: true, es: /(?:recaudacion|diputacion).*caceres/ }],
+  ['Diputación de Jaén', 'https://www.dipujaen.es/conoce-diputacion/areas-organismos-empresas/recaudacion/informacion-contribuyente/subastas.html', EN_BOE, { portal: true, es: /diputacion.*jaen/ }],
+  ['OPAEF, Diputación de Sevilla', 'https://www.opaef.es/', EN_BOE, { portal: true, es: /opaef|diputacion.*sevilla/ }],
+  ['Organismo de Recaudación de Badajoz', 'https://oar.dip-badajoz.es/subastas', 'Su web no responde a programas.', { es: /(?:recaudacion|diputacion).*badajoz/ }],
+  ['REGTSA, Diputación de Salamanca', 'https://www.regtsa.es/', SIN_LISTA, { es: /regtsa|diputacion.*salamanca/ }],
+  ['Agència Tributària de les Illes Balears', 'https://sede.atib.es/cva/tramites/contenido/Subastas', 'La página solo carga en un navegador: un programa la recibe vacía.', { es: /tributaria.*(?:illes|islas) balears/ }],
+  ['Agència Tributària Valenciana', 'https://atv.gva.es/', CON_IA, { es: /tributaria valenciana/ }],
+  ['Agencia Tributaria Canaria', 'https://www3.gobiernodecanarias.org/tributos/atc/', SIN_LISTA, { es: /tributaria canaria/ }],
+  ['Junta de Extremadura', 'https://www.juntaex.es/w/5113', 'Explica el trámite, pero no da la lista de lo que vende.', { es: /junta de extremadura/ }],
+  ['Junta de Castilla-La Mancha', 'https://www.castillalamancha.es/print/69606', CORTA, { es: /junta de comunidades de castilla/ }],
+  ['Adif, inmuebles ferroviarios', 'https://www.adif.es/', BLOQUEA, { es: /\badif\b|administrador de infraestructuras ferroviarias/ }],
+  ['SEPES, suelo del Estado', 'https://www.sepes.es/', 'El certificado de seguridad de su web no es válido para un programa.', { es: /\bsepes\b|empresarial.*suelo/ }],
+  ['SEGIPSA, inmuebles del Estado', 'https://www.segipsa.es/', CON_IA, { por: 'patrimonio_estado', es: /segipsa/ }],
   // Boletines provinciales y autonomicos: ahi anuncian sus ventas los ayuntamientos pequenos.
   ...[
-    ['Teruel', 'https://236ws.dpteruel.es/DPT/bopt.nsf', NO_ENTRA],
-    ['Alicante', 'https://sede.diputacionalicante.es/consultas-bop/', NO_ENTRA],
-    ['Asturias', 'https://miprincipado.asturias.es/bopa', NO_ENTRA],
-    ['Valladolid', 'https://bop.sede.diputaciondevalladolid.es/', NO_ENTRA],
-    ['Salamanca', 'https://sede.diputaciondesalamanca.gob.es/BOP/', NO_ENTRA],
-    ['Zaragoza', 'https://boletin.dpz.es/BOPZ/', NO_ENTRA],
-    ['Pontevedra', 'https://boppo.depo.gal/', NO_ENTRA],
-    ['Navarra', 'https://bon.navarra.es/', NO_ENTRA],
-    ['Badajoz', 'https://www.dip-badajoz.es/bop/', NO_DEJA], ['Girona', 'https://ssl4.ddgi.cat/bopV1/', NO_DEJA + EN_CIDO], ['Lleida', 'https://bop.diputaciolleida.cat/', NO_DEJA + EN_CIDO], ['Tarragona', 'https://www.dipta.cat/ebop/', NO_DEJA + EN_CIDO],
-    ['Málaga', 'https://www.bopmalaga.es/', NO_DEJA], ['Toledo', 'https://bop.diputoledo.es/', NO_DEJA], ['Segovia', 'https://www.dipsegovia.es/bop', NO_DEJA], ['Las Palmas', 'https://www.boplaspalmas.net/', NO_DEJA],
-    ['Illes Balears', 'https://www.caib.es/eboibfront/es/', NO_DEJA],
-    ['Almería', 'https://www.dipalme.org/bop', PERSONA], ['Bizkaia', 'https://www.bizkaia.eus/es/bob', PERSONA],
-    ['Jaén', 'https://bop.dipujaen.es/', NO_ENTRA], ['La Rioja', 'https://web.larioja.org/bor-portada', NO_ENTRA], ['Cuenca', 'https://www.dipucuenca.es/boletin', NO_ENTRA], ['Ciudad Real', 'https://bop.dipucr.es/', 'El certificado de seguridad de su web está incompleto.'], ['Burgos', 'https://bopbur.diputaciondeburgos.es/', CORTA], ['Albacete', 'https://bop.dipualba.es/', NO_DEJA],
-    ['Extremadura', 'https://doe.juntaex.es/', CON_IA], ['Castilla-La Mancha', 'https://docm.jccm.es/', NO_DEJA], ['la Generalitat Valenciana', 'https://dogv.gva.es/es/alertas-del-diari-oficial', NO_DEJA + ' Ofrece avisos por correo si te apuntas en su web.'],
-    ['Gipuzkoa', 'https://egoitza.gipuzkoa.eus/', CON_IA],
-    ['Palencia', 'https://www.diputaciondepalencia.es/servicios/boletin-oficial-provincia', 'Solo publica el boletín en PDF y prohíbe que lo lea un programa.'],
+    ['Alicante', 'https://sede.diputacionalicante.es/consultas-bop/', NO_ENTRA, { provs: ['03'] }],
+    ['Asturias', 'https://miprincipado.asturias.es/bopa', NO_ENTRA, { provs: ['33'] }],
+    ['Valladolid', 'https://bop.sede.diputaciondevalladolid.es/', NO_ENTRA, { provs: ['47'] }],
+    ['Salamanca', 'https://sede.diputaciondesalamanca.gob.es/BOP/', NO_ENTRA, { provs: ['37'] }],
+    ['Pontevedra', 'https://boppo.depo.gal/', NO_ENTRA, { provs: ['36'] }],
+    ['Navarra', 'https://bon.navarra.es/', NO_ENTRA, { provs: ['31'] }],
+    ['Badajoz', 'https://www.dip-badajoz.es/bop/', NO_DEJA, { provs: ['06'] }], ['Girona', 'https://ssl4.ddgi.cat/bopV1/', NO_DEJA, { por: 'cido', entero: true }], ['Lleida', 'https://bop.diputaciolleida.cat/', NO_DEJA, { por: 'cido', entero: true }], ['Tarragona', 'https://www.dipta.cat/ebop/', NO_DEJA, { por: 'cido', entero: true }],
+    ['Málaga', 'https://www.bopmalaga.es/', NO_DEJA, { provs: ['29'] }], ['Toledo', 'https://bop.diputoledo.es/', NO_DEJA, { provs: ['45'] }], ['Segovia', 'https://www.dipsegovia.es/bop', NO_DEJA, { provs: ['40'] }], ['Las Palmas', 'https://www.boplaspalmas.net/', NO_DEJA, { provs: ['35'] }],
+    ['Illes Balears', 'https://www.caib.es/eboibfront/es/', NO_DEJA, { provs: ['07'] }],
+    ['Almería', 'https://www.dipalme.org/bop', PERSONA, { provs: ['04'] }], ['Bizkaia', 'https://www.bizkaia.eus/es/bob', PERSONA, { provs: ['48'] }],
+    ['Jaén', 'https://bop.dipujaen.es/', NO_ENTRA, { provs: ['23'] }], ['La Rioja', 'https://web.larioja.org/bor-portada', NO_ENTRA, { provs: ['26'] }], ['Cuenca', 'https://www.dipucuenca.es/boletin', NO_ENTRA, { provs: ['16'] }], ['Burgos', 'https://bopbur.diputaciondeburgos.es/', CORTA, { provs: ['09'] }], ['Albacete', 'https://bop.dipualba.es/', NO_DEJA, { provs: ['02'] }],
+    ['Extremadura', 'https://doe.juntaex.es/', CON_IA, { provs: ['06', '10'] }], ['Castilla-La Mancha', 'https://docm.jccm.es/', NO_DEJA, { provs: ['02', '13', '16', '19', '45'] }], ['la Generalitat Valenciana', 'https://dogv.gva.es/es/alertas-del-diari-oficial', NO_DEJA + ' Ofrece avisos por correo si te apuntas en su web.', { provs: ['03', '12', '46'] }],
+    ['Gipuzkoa', 'https://egoitza.gipuzkoa.eus/', CON_IA, { provs: ['20'] }],
+    ['Palencia', 'https://www.diputaciondepalencia.es/servicios/boletin-oficial-provincia', 'Solo publica el boletín en PDF y prohíbe que lo lea un programa.', { provs: ['34'] }],
   ].map(([n, ...resto]) => [`Boletín de ${n}`, ...resto]),
 ];
 const CORAZON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.500S3.500 15.400 3.500 9.300A4.700 4.700 0 0 1 12 6.600a4.700 4.700 0 0 1 8.500 2.700c0 6.100-8.500 11.200-8.500 11.200z"/></svg>';
@@ -1263,7 +1261,7 @@ const LEIDAS = {
 };
 /** Boletines que se leen, con su web. */
 const BOLETINES = {
-  'A Coruña': 'bop.dacoruna.gal/bopportal/', Álava: 'www.araba.eus/botha/', Ávila: 'www.diputacionavila.es/boletin-oficial/',
+  'A Coruña': 'bop.dacoruna.gal/bopportal/', 'Ciudad Real': 'bop.dipucr.es/', Teruel: '236ws.dpteruel.es/DPT/bopt.nsf', Zaragoza: 'boletin.dpz.es/BOPZ/', Álava: 'www.araba.eus/botha/', Ávila: 'www.diputacionavila.es/boletin-oficial/',
   Cáceres: 'bop.dip-caceres.es/', Cádiz: 'www.bopcadiz.es/', Cantabria: 'boc.cantabria.es/boces/', Castellón: 'bop.dipcas.es/PortalBOP/', Córdoba: 'bop.dipucordoba.es/',
   Granada: 'bop.dipgra.es/', Guadalajara: 'boletin.dguadalajara.es/boletin/', Huelva: 's2.diphuelva.es/servicios/bope_web/UltimoBop', Huesca: 'bop.dphuesca.es/', León: 'bop.dipuleon.es/', Lugo: 'www.deputacionlugo.gal/boletin-oficial-da-provincia-de-lugo',
   Madrid: 'www.bocm.es/', Murcia: 'www.borm.es/', Ourense: 'bop.depourense.es/', 'Santa Cruz de Tenerife': 'www.bopsantacruzdetenerife.es/',
@@ -1271,7 +1269,7 @@ const BOLETINES = {
   Andalucía: 'www.juntadeandalucia.es/boja', Aragón: 'www.boa.aragon.es/', Canarias: 'www.gobiernodecanarias.org/boc/', 'Castilla y León': 'bocyl.jcyl.es/', Galicia: 'www.xunta.gal/diario-oficial-galicia', 'País Vasco': 'www.euskadi.eus/bopv2/datos/Ultimo.shtml',
 };
 /** Los que no contestaron la ultima vez pasan a rojo con los demas. */
-const boletinesEnRojo = () => boletinesCaidos(lecturas.find((e) => e.fuente === 'boletines')?.errores).filter(([n]) => BOLETINES[n]).map(([n, motivo]) => [`Boletín de ${n}`, `https://${BOLETINES[n]}`, motivo]);
+const boletinesEnRojo = () => boletinesSinLeer(lecturas).filter(([n]) => BOLETINES[n]).map(([n, motivo]) => [`Boletín de ${n}`, `https://${BOLETINES[n]}`, motivo]);
 const enPanel = { peticiones: [], lista: false, reloj: 0 };
 const estadoFuente = (k) => semaforo(lecturas, k, enPanel.peticiones.find((p) => p.fuente === k)?.momento);
 const luz = ({ color, texto }) => `<span class="luz ${color}">${esc(texto)}</span>`;
@@ -1290,8 +1288,17 @@ function entidadesDe(k) {
 }
 
 function listaBoletines() {
-  const mal = new Set(boletinesEnRojo().map(([n]) => n)), todos = Object.keys(BOLETINES);
+  const mal = new Set(boletinesEnRojo().map(([n]) => n)), todos = Object.keys(BOLETINES).sort((a, b) => a.localeCompare(b, 'es'));
   return `<details><summary>${todos.length - mal.size} de ${todos.length} boletines leídos</summary><ul>${todos.map((n) => `<li><a href="https://${BOLETINES[n]}" target="_blank" rel="noopener noreferrer">${n}</a>${luz(mal.has(`Boletín de ${n}`) ? { color: 'rojo', texto: 'No contestó' } : { color: 'verde', texto: 'Leído' })}</li>`).join('')}</ul></details>`;
+}
+
+/** Los organismos cuya web no se puede leer, con el color que les toca segun lo guardado. */
+function caminosDeOrganismos() {
+  const xs = deSubasta();
+  return [
+    ...boletinesEnRojo().map(([n, url, motivo]) => ({ n, url, motivo, color: 'rojo', texto: 'No contesta' })),
+    ...SIN_ACCESO.map(([n, url, motivo, via]) => ({ n, url, motivo, ...caminoDe(via, xs, (k) => estadoFuente(k).color === 'verde', (k) => LEIDAS[k]) })),
+  ];
 }
 
 function listaPanel() {
@@ -1305,9 +1312,12 @@ function listaPanel() {
       <button type="button" class="boton suave" data-accion="sincronizar" data-fuente="${k}" ${x.espera ? 'disabled' : ''} aria-label="Sincronizar ${esc(nombre)}">${x.espera ? 'Leyendo…' : 'Sincronizar'}</button></li>`;
   });
   const alertas = `<li>${luz({ color: 'naranja', texto: 'A mano' })}<div><strong>Alertas del Portal de Subastas del BOE</strong><span>Te llegan al correo. Copia una entera y pégala para guardar sus subastas.</span></div><a class="boton suave" href="#/rellenar">Pegar alerta</a></li>`;
-  const cerrados = [...boletinesEnRojo(), ...SIN_ACCESO].map(([n, url, motivo]) => `<li>${luz({ color: 'rojo', texto: 'Sin acceso' })}<div><strong>${n}</strong><span>${motivo}</span></div><a class="boton suave" href="${url}" target="_blank" rel="noopener noreferrer" aria-label="Abrir ${n}">Abrir su web</a></li>`);
+  const caminos = caminosDeOrganismos(), de = (...cs) => caminos.filter((x) => cs.includes(x.color));
+  const lista = (xs) => `<ul class="pendientes fuentes cerradas">${xs.map(({ n, url, motivo, color, texto, detalle }) => `<li>${luz({ color, texto })}<div><strong>${n}</strong><span>${detalle ? `${esc(detalle)} ` : ''}${motivo}</span></div><a class="boton suave" href="${url}" target="_blank" rel="noopener noreferrer" aria-label="Abrir ${n}">Abrir su web</a></li>`).join('')}</ul>`;
+  const llegan = de('verde', 'naranja').sort((a, b) => (b.color === 'verde') - (a.color === 'verde')), no = de('rojo');
   return plegado('Las que se leen solas', `<ul class="pendientes fuentes">${filas.join('')}${alertas}</ul>`, { junto: `<span class="num">${filas.length + 1}</span>` })
-    + plegado('Las que no dejan leer sus datos', `<p class="ambito">Ábrelas tú y guarda lo que te interese con «Añadir una subasta», en Ajustes.</p><ul class="pendientes fuentes cerradas">${cerrados.join('')}</ul>`, { junto: `<span class="num">${cerrados.length}</span>` });
+    + plegado('Las que llegan por otra vía', `<p class="ambito">Su web no se puede leer, pero sus subastas llegan por otro sitio: en verde, todas las que publican ahí; en naranja, solo una parte o cuando pegas las alertas del correo.</p>${lista(llegan)}`, { junto: `<span class="num">${llegan.length}</span>` })
+    + plegado('Las que no llegan', `<p class="ambito">Ábrelas tú y guarda lo que te interese con «Añadir una subasta», en Ajustes.</p>${lista(no)}`, { junto: `<span class="num">${no.length}</span>` });
 }
 
 const cifra = (color, n, texto) => `<span class="luz ${color}"><b>${n}</b><span>${texto}</span></span>`;
@@ -1317,7 +1327,8 @@ function pintarListaPanel() {
   if (!caja) return;
   const xs = Object.keys(LEIDAS).map(estadoFuente), n = (c) => xs.filter((x) => x.color === c).length + (c === 'naranja' ? 1 : 0);
   const grupos = [...caja.children].map((d) => d.open), abiertas = [...caja.querySelectorAll('.fuentes > li')].map((li) => [...li.querySelectorAll('details')].map((d) => d.open));
-  document.getElementById('cuenta-panel').innerHTML = [['verde', 'al día', 'al día'], ['naranja', 'pendiente', 'pendientes'], ['rojo', 'sin funcionar', 'sin funcionar']].map(([c, uno, varios]) => cifra(c, n(c), n(c) === 1 ? uno : varios)).join('') + cifra('rojo', SIN_ACCESO.length + boletinesEnRojo().length, 'sin acceso');
+  const caminos = caminosDeOrganismos(), c2 = (c) => caminos.filter((x) => x.color === c).length;
+  document.getElementById('cuenta-panel').innerHTML = [['verde', n('verde') + c2('verde'), 'al día'], ['naranja', n('naranja'), n('naranja') === 1 ? 'pendiente' : 'pendientes'], ['naranja', c2('naranja'), 'llegan en parte'], ['rojo', n('rojo'), 'sin funcionar'], ['rojo', c2('rojo'), 'no llegan']].map((x) => cifra(...x)).join('');
   caja.innerHTML = listaPanel();
   [...caja.children].forEach((d, i) => { d.open = !!grupos[i]; });
   caja.querySelectorAll('.fuentes > li').forEach((li, i) => li.querySelectorAll('details').forEach((d, j) => { d.open = !!abiertas[i]?.[j]; }));
