@@ -14,6 +14,7 @@ import { anotar, consultar, esperar, lugares, pedida, supabase, ultimaLectura } 
 
 setDefaultAutoSelectFamilyAttemptTimeout(5000); // su servidor a veces tarda en aceptar la conexion
 const BASE = 'https://contrataciondelsectorpublico.gob.es/sindicacion/';
+const SOLA = /^placsp/.test(process.env.FUENTE ?? ''); // si se lee solo esta fuente, hay mas tiempo
 const FUENTES = [
   { nombre: 'placsp_autonomicas', ruta: 'sindicacion_1044/PlataformasAgregadasSinMenores_', agregada: true },
   { nombre: 'placsp', ruta: 'sindicacion_643/licitacionesPerfilesContratanteCompleto3_', agregada: false },
@@ -21,7 +22,7 @@ const FUENTES = [
 
 /** Baja un paquete mensual y comprueba que esta entero. Falso si ese mes aun no existe. */
 async function bajar(url, carpeta) {
-  const zip = join(carpeta, 'mes.zip'), tope = Date.now() + 40 * 60_000;
+  const zip = join(carpeta, 'mes.zip'), tope = Date.now() + (SOLA && process.env.HISTORIA !== 'true' ? 65 : 40) * 60_000;
   const tamano = async () => (await stat(zip).catch(() => null))?.size ?? 0;
   for (let i = 1; ; i++) {
     const antes = await tamano();
@@ -85,7 +86,7 @@ async function ponerAlDia(nombre, ruta, ultima, r) {
   // Lo que ya trajo la ultima lectura completa no hace falta volver a pedirlo.
   const carpeta = ruta.split('/')[0], desde = Math.max(r.nueva, ultima ?? 0), inicio = Date.now();
   // Su servidor es muy lento. Si se lee solo esta fuente hay mas margen antes de que GitHub corte.
-  const minutos = process.env.FUENTE === nombre ? 80 : 35;
+  const minutos = SOLA ? 45 : 35;
   const { n, enlazado } = await seguirCanal(`${ruta.split('/')[1].replace(/_$/, '')}.atom`, desde, r, async (archivo) => {
     for (let i = 1; ; i++) {
       try {
