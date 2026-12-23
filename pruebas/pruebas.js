@@ -386,6 +386,7 @@ async function avisos() {
   igual('Panel: los del portal del BOE, según las alertas conectadas', [portal({ completas: true }), portal({ completas: false }), portal({ completas: true }, false), portal(null)], ['verde: Llega', 'naranja: Llega en parte', 'naranja: Llega, con retraso', 'naranja: Con las alertas']);
   const enBoe = { boe: true, es: /tributaria canaria/ };
   igual('Panel: el organismo que anuncia en el BOE', [camino(enBoe), camino(enBoe, [], false), camino({ provs: ['34'], boe: true }), camino({ provs: ['34'], boe: true }, [de('Diputación Provincial de Palencia', 'boe_api', '34')])], ['verde: Llega', 'naranja: Llega, con retraso', 'naranja: Llega en parte', 'naranja: Llega en parte']);
+  igual('Panel: lo que llega solo en parte', camino({ es: /junta de extremadura/, parte: 'x' }), 'naranja: Llega en parte');
   igual('Panel: el organismo que publica en un boletín que se lee', [camino({ boletin: 'boletín de Álava', es: /foral de alava/ }), camino({ boletin: 'boletín de Álava', es: /foral de alava/ }, [], false)], ['verde: Llega', 'naranja: Llega, con retraso']);
   const pasado = caminoDe(bad, [], () => true, () => 'X', null, { '06': 3 });
   igual('Panel: un boletín sin ventas abiertas, pero que llegaron antes', [pasado.color, /llegaron 3/.test(pasado.detalle), caminoDe(bad, [], () => true, () => 'X', null, { 10: 3 }).color], ['naranja', true, 'rojo']);

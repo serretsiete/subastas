@@ -1,14 +1,14 @@
-import { datos, MODO_PRUEBA } from './datos.js?v=30';
-import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir, oficiales } from './imagenes.js?v=30';
-import { ORIGEN, FILTRO_VACIO, LOCAL, cumple, deposito, distancia, precioDe, provDe, quizaTerminada, boletinesSinLeer, caminoDe, problemasDeFuentes, salida, semaforo, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=30';
-import { CLASES_BANCO, DIAS_REVISION, PROVINCIAS_BANCO, conPrecio, deBanco, enIdealista, porRevisar, portalDe, portales, preciosDe, revisadoEl, ultimoCambio } from './bancos.js?v=30';
-import { FASES, FASES_BANCO, calendario, coste, parecidas, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=30';
-import { enCanarias, pintarMapa } from './mapa.js?v=30';
-import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=30';
-import { faltanBusquedas, programaDeGoogle } from './correos.js?v=30';
-import { SUPABASE_URL, SUPABASE_CLAVE_PUBLICA } from './config.js?v=30';
-import { combinar, esDelPortal, leerTexto, provinciaProbable } from './rellenar.js?v=30';
-import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=30';
+import { datos, MODO_PRUEBA } from './datos.js?v=31';
+import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir, oficiales } from './imagenes.js?v=31';
+import { ORIGEN, FILTRO_VACIO, LOCAL, cumple, deposito, distancia, precioDe, provDe, quizaTerminada, boletinesSinLeer, caminoDe, problemasDeFuentes, salida, semaforo, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=31';
+import { CLASES_BANCO, DIAS_REVISION, PROVINCIAS_BANCO, conPrecio, deBanco, enIdealista, porRevisar, portalDe, portales, preciosDe, revisadoEl, ultimoCambio } from './bancos.js?v=31';
+import { FASES, FASES_BANCO, calendario, coste, parecidas, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=31';
+import { enCanarias, pintarMapa } from './mapa.js?v=31';
+import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=31';
+import { faltanBusquedas, programaDeGoogle } from './correos.js?v=31';
+import { SUPABASE_URL, SUPABASE_CLAVE_PUBLICA } from './config.js?v=31';
+import { combinar, esDelPortal, leerTexto, provinciaProbable } from './rellenar.js?v=31';
+import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=31';
 
 const DIA = 86_400_000;
 const MAX_FOTOS = 8;
@@ -38,7 +38,7 @@ const OTROS_PORTALES = [
 ];
 // Organismos que no dejan leer su web. En el panel su color sale de los datos guardados (`caminoDe`): verde si sus subastas llegan por
 // otra via, naranja si llegan en parte o con las alertas del correo, y rojo si no llegan. `es`: su nombre, sin acentos; `boe`: anuncia
-// cada subasta en el BOE; `portal`: subasta en su portal; `boletin`: las publica en un boletin que si se lee; `provs`: provincias de su boletin; `por`: fuente que las trae (`entero`: todas).
+// cada subasta en el BOE; `portal`: subasta en su portal; `boletin`: las publica en un boletin que si se lee; `parte`: que llega y que no; `provs`: provincias de su boletin; `por`: fuente que las trae (`entero`: todas).
 const NO_ENTRA = 'No deja entrar al servidor que hace las lecturas. Desde tu navegador sí se abre.', NO_DEJA = 'Prohíbe la lectura automática.', CON_IA = 'Prohíbe expresamente la lectura con IA.', BLOQUEA = 'Bloquea la lectura automática.', CORTA = 'Su web corta la conexión con programas.', EN_BOE = 'En su web no da la lista de bienes.', SIN_LISTA = 'No he encontrado una lista de subastas en su web.',
   PERSONA = 'Comprueba que quien entra es una persona.';
 const SIN_ACCESO = [
@@ -61,7 +61,7 @@ const SIN_ACCESO = [
   ['Agència Tributària de les Illes Balears', 'https://sede.atib.es/cva/tramites/contenido/Subastas', 'La página solo carga en un navegador: un programa la recibe vacía.', { boe: true, es: /tributaria.*(?:illes|islas) balear/ }],
   ['Agència Tributària Valenciana', 'https://atv.gva.es/', CON_IA, { es: /tributaria valenciana/ }],
   ['Agencia Tributaria Canaria', 'https://www3.gobiernodecanarias.org/tributos/atc/', SIN_LISTA, { boe: true, es: /tributaria canaria/ }],
-  ['Junta de Extremadura', 'https://www.juntaex.es/w/5113', 'Explica el trámite, pero no da la lista de lo que vende.', { es: /junta de extremadura/ }],
+  ['Junta de Extremadura', 'https://www.juntaex.es/w/5113', 'Explica el trámite, pero no da la lista de lo que vende.', { es: /junta de extremadura/, parte: 'Las ventas de URVIPEXSA, su empresa pública de vivienda, sí llegan por la Plataforma de Contratación. Las que solo anuncia la Junta en su diario oficial, no.' }],
   ['Junta de Castilla-La Mancha', 'https://www.castillalamancha.es/print/69606', CORTA, { es: /junta de comunidades de castilla/ }],
   ['Adif, inmuebles ferroviarios', 'https://www.adif.es/', BLOQUEA, { es: /\badif\b|administrador de infraestructuras ferroviarias/ }],
   ['SEPES, suelo del Estado', 'https://www.sepes.es/', 'El certificado de seguridad de su web no es válido para un programa.', { es: /\bsepes\b|empresarial.*suelo/ }],

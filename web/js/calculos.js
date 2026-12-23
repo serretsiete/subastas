@@ -84,6 +84,7 @@ export function caminoDe(via, subastas, sana, nombre, alertas = null, pasadas = 
   if (via?.por) return { color: 'naranja', texto: 'Llega en parte', detalle: `Llega lo que se publica en «${nombre(via.por)}».` };
   if (solas.length) { const f = solas[0].fuente; return sana(f) ? { color: 'verde', texto: 'Llega', detalle: `Sus ventas llegan por «${nombre(f) ?? "otra vía"}»: ${cuantas(solas)}.` } : { color: 'naranja', texto: 'Llega, con retraso', detalle: `Sus ventas llegan por «${nombre(f) ?? "otra vía"}», que hoy no está al día.` }; }
   if (suyas.length) return { color: 'naranja', texto: 'Con las alertas', detalle: `Llega con las alertas del correo: ${cuantas(suyas)}.` };
+  if (via?.parte) return { color: 'naranja', texto: 'Llega en parte', detalle: via.parte };
   return { color: 'rojo', texto: 'No llega', detalle: '' };
 }
 
