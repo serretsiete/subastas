@@ -108,7 +108,11 @@ async function historia() {
       }
     }
   }
-  if (sinLeer.length) { console.log(`::warning::Historial sin leer: ${sinLeer.join(' | ')}`); process.exitCode = 1; }
+  if (sinLeer.length) {
+    console.log(`::warning::Historial sin leer: ${sinLeer.join(' | ')}`);
+    // Quedarse sin tiempo no es un fallo: la siguiente pasada sigue por esos meses.
+    if (sinLeer.some(m => !m.endsWith(': sin tiempo'))) process.exitCode = 1;
+  }
 }
 async function leer({ nombre, ruta, agregada }) {
   const errores = [], inicio = Date.now(), r = reunir(lugares, { agregada });
