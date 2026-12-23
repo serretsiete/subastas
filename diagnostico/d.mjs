@@ -1,36 +1,55 @@
-const H = { 'User-Agent': 'Mozilla/5.0 (compatible; lector-subastas/1.0)' };
-const lista = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
-async function ver(u, n = 1500, dec = 'utf-8') {
-  try {
-    const r = await fetch(u, { headers: H, signal: AbortSignal.timeout(45000) });
-    const b = Buffer.from(await r.arrayBuffer());
-    let t = new TextDecoder(dec).decode(b);
-    console.log(`\n### ${u}\n${r.status} ${r.headers.get('content-type')} ${b.length} B mod=${r.headers.get('last-modified')}\n${t.slice(0, n)}\n…FIN: ${t.slice(-700)}`);
-    return r.ok ? t : null;
-  } catch (e) { console.log(`\n### ${u}\nFALLO ${e.message} ${e.cause?.code ?? ''}`); return null; }
+import { execFileSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import { anunciosDeSubasta, parrafos } from '../lectores/analizar.mjs';
+import { leerArchivo } from '../lectores/analizar_placsp.mjs';
+const que = process.argv[2], l = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
+const get = async (u, o = {}) => { for (let i = 0; ; i++) try { return await fetch(u, { ...o, signal: AbortSignal.timeout(40_000) }); } catch (e) { if (i > 1) throw e; } };
+const sum = async (d) => { const r = await get(`https://www.boe.es/datosabiertos/api/boe/sumario/${d}`, { headers: { Accept: 'application/json' } }); return r.ok ? r.json() : null; };
+if (que === 'boe') {
+  for (const d of ['20260808', '20260811', '20260815', '20260210', '20250426', '20250308']) {
+    const j = await sum(d), ya = new Set(anunciosDeSubasta(j).map((a) => a.id));
+    for (const di of l(j?.data?.sumario?.diario)) for (const s of l(di.seccion)) {
+      if (!String(s.codigo).startsWith('5')) continue;
+      console.log(d, s.codigo, s.nombre, '|', l(s.departamento).map((x) => `${x.nombre}[${Object.keys(x)}]`).join(' ; ').slice(0, 900));
+      for (const dep of l(s.departamento)) { const t = JSON.stringify(dep); const n = (t.match(/subasta/gi) ?? []).length; if (n && !/HACIENDA|INTERIOR/.test(dep.nombre)) console.log('   ', dep.nombre, n, t.slice(0, 700)); }
+    }
+    console.log(d, 'recogidos', ya.size);
+  }
+  for (const id of ['BOE-B-2026-26638', 'BOE-B-2026-26784', 'BOE-B-2026-3823', 'BOE-B-2025-15373', 'BOE-B-2025-8650']) { const h = await (await get(`https://www.boe.es/diario_boe/txt.php?id=${id}`)).text(); console.log(id, h.match(/<title>([\s\S]*?)<\/title>/)?.[1], JSON.stringify(parrafos(h)).slice(0, 700)); }
 }
-const T = {
-  async aragon() {
-    const q = (x, n = 2000) => `https://www.boa.aragon.es/cgi-bin/EBOA/BRSCGI?CMD=VERLST&OUTPUTMODE=JSON&BASE=BZHT&DOCS=1-${n}&SEC=OPENDATABOAJSON&SORT=-PUBL&SEPARADOR=&` + x;
-    for (const p of ['zaragoza', 'teruel', 'huesca']) try {
-      const r = await fetch(q(`%40PUBL-GE=20261101&%40PUBL-LE=20261223&SECC-C=${p}`), { headers: H, signal: AbortSignal.timeout(120000) });
-      const t = new TextDecoder('latin1').decode(await r.arrayBuffer()); console.log('ARA', p, r.status, t.length, r.headers.get('content-type'));
-      let j; try { j = JSON.parse(t); } catch (e) { console.log('no es JSON:', e.message); const i = +(e.message.match(/position (\d+)/)?.[1] ?? 0); console.log(JSON.stringify(t.slice(Math.max(0, i - 200), i + 100))); j = [...t.matchAll(/"FechaPublicacion" : "(\d+)"[\s\S]*?"Seccion" : "(.*)",[\s\S]*?"Subseccion" : "(.*)",[\s\S]*?"Emisor" : "(.*)",\s*"Titulo" : "(.*)",[\s\S]*?"UrlPdf" : "(.*)"/g)].map((m) => ({ FechaPublicacion: m[1], Seccion: m[2], Subseccion: m[3], Emisor: m[4], Titulo: m[5], UrlPdf: m[6] })); }
-      console.log('N', j.length, 'fechas', j.at(-1)?.FechaPublicacion, j[0]?.FechaPublicacion);
-      const c = {}; for (const x of j) c[`${x.Seccion} | ${x.Subseccion}`] = (c[`${x.Seccion} | ${x.Subseccion}`] ?? 0) + 1; console.log(JSON.stringify(c, null, 1));
-      for (const x of j.slice(0, 3)) console.log('EJ', JSON.stringify({ ...x, Texto: x.Texto?.slice(0, 200) }));
-      for (const x of j) if (/subasta|enajen|\bventa\b/i.test(x.Titulo)) console.log('VTA', x.FechaPublicacion, x.Emisor, '|', x.Titulo.slice(0, 300), '|', x.UrlPdf.trim().slice(0, 100));
-    } catch (e) { console.log('ARA', p, 'FALLO', e.message, e.cause?.code); }
-  },
-  async malaga() {
-    await ver('https://opendata.malaga.es/robots.txt', 900);
-    for (const id of ['6ffd5008-2856-499e-8b9b-0d0b23abe22f', '0b2caab3-1e07-4a71-b8ec-81114ea7d59e', '070423b8-6fe5-44c8-8cbe-9521b8eaaf22']) await ver(`https://opendata.malaga.es/dataset/edictos/resource/${id}`, 300);
-    await ver('https://opendata.malaga.es/api/3/action/package_show?id=edictos', 3500);
-  },
-  async baleares() { await ver('https://www.caib.es/robots.txt', 2500); await ver('https://intranet.caib.es/robots.txt', 900); await ver('https://intranet.caib.es/opendatacataleg/robots.txt', 400); },
-  async enaj() {
-    const xs = ['BOE-B-2026-39588', 'BOE-B-2026-38030'];
-    for (const x of xs) { const t = await (await fetch(`https://www.boe.es/diario_boe/txt.php?id=${x}`, { headers: H })).text(); const i = t.indexOf('id="textoxslt"'); console.log(x, t.slice(i, i + 6000).replace(/<[^>]+>/g, '\n').replace(/\n+/g, '\n')); }
-  },
-};
-await T[process.argv[2]]();
+if (que === 'boe40') {
+  const m = new Map();
+  for (let i = 0; i < 120; i++) {
+    const j = await sum(new Date(Date.now() - i * 864e5).toISOString().slice(0, 10).replaceAll('-', '')).catch(() => null);
+    if (!j) continue;
+    for (const di of l(j.data?.sumario?.diario)) for (const s of l(di.seccion)) if (String(s.codigo).startsWith('5')) for (const dep of l(s.departamento)) {
+      const its = [...l(dep.item), ...l(dep.epigrafe).flatMap((e) => l(e.item))].filter((x) => /subasta|enajena/i.test(x.titulo));
+      for (const x of its) { const k = `${s.codigo} ${dep.nombre}`; const v = m.get(k) ?? { n: 0, u: '', t: '' }; v.n++; v.u ||= i; v.t ||= x.titulo.slice(0, 160); m.set(k, v); }
+    }
+  }
+  for (const [k, v] of [...m].sort((a, b) => b[1].n - a[1].n)) console.log(v.n, 'hace', v.u, 'dias', k, '|', v.t);
+}
+if (que === 'catalunya') {
+  const b = 'https://analisi.transparenciacatalunya.cat';
+  console.log('robots', (await (await get(b + '/robots.txt')).text()).slice(0, 700));
+  for (const q of ['contractació publicacions', 'subhasta', 'alienació', 'patrimoni immobles', 'INCASOL', 'institut català del sòl']) { const j = await (await get(`${b}/api/catalog/v1?domains=analisi.transparenciacatalunya.cat&search_context=analisi.transparenciacatalunya.cat&limit=8&q=${encodeURIComponent(q)}`)).json().catch(() => ({})); console.log(q, l(j.results).map((x) => `${x.resource.id} ${x.resource.name} (${x.resource.data_updated_at?.slice(0, 10)})`).join(' || ')); }
+  for (const id of ['ybgg-dgi6', 'a23c-d6vp']) for (const q of ['alienació', 'subhasta INCASOL', 'institut català del sòl alienació']) { const r = await get(`${b}/resource/${id}.json?$limit=4&$q=${encodeURIComponent(q)}`); console.log(id, q, r.status, (await r.text()).slice(0, 1800)); }
+}
+if (que === 'euskadi') {
+  for (const u of ['https://api.euskadi.eus/robots.txt', 'https://www.euskadi.eus/robots.txt', 'https://api.euskadi.eus/procurements/contracting-notices?_elements=3&_page=1&currentPage=1&lang=SPANISH', 'https://api.euskadi.eus/', 'https://opendata.euskadi.eus/api-procurements/?api=procurements', 'https://www.gipuzkoairekia.eus/robots.txt', 'https://www.gipuzkoairekia.eus/es/datu-irekien-katalogoa', 'https://datos.gob.es/apidata/catalog/dataset/title/subasta?_pageSize=50', 'https://datos.gob.es/apidata/catalog/dataset/title/enajenacion?_pageSize=50']) {
+    try { const r = await get(u, { headers: { Accept: 'application/json, text/html' } }), t = await r.text(); console.log('=====', r.status, u, t.length); console.log(/datos.gob/.test(u) ? [...new Set([...t.matchAll(/"_about"\s*:\s*"([^"]*dataset\/[^"]*)"/g)].map((m) => m[1]))].join('\n') : t.replace(/<script[\s\S]*?<\/script>/g, '').replace(/\s+/g, ' ').slice(0, 1500)); } catch (e) { console.log(u, e.message, e.cause?.code); }
+  }
+}
+if (que === 'agregadas') {
+  const V = /enajenaci|enajenar|subasta|alienaci|alienar|subhasta|\bventa\b/i, Q = /foral|incas|catal[aà] del s|sepes|adif|casa 47|extremadura|castilla-la|navarra|palencia|etorlur|orubide|nasuvinsa|visesa/i, m = new Map();
+  for (const mes of ['202612', '202611', '202610', '202609', '202608', '202607', '202606', '202605']) {
+    execFileSync('curl', ['-sSL', '--retry', '3', '-m', '240', '-o', 'm.zip', `https://contrataciondelsectorpublico.gob.es/sindicacion/sindicacion_1044/PlataformasAgregadasSinMenores_${mes}.zip`]);
+    let n = 0;
+    try { for (const f of execFileSync('unzip', ['-Z1', 'm.zip']).toString().split('\n').filter((x) => x.endsWith('.atom'))) for (const e of leerArchivo(execFileSync('unzip', ['-p', 'm.zip', f], { maxBuffer: 1e9 }).toString()).entradas) {
+      n++; const t = e.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? '', o = e.match(/<cac:PartyName>\s*<cbc:Name>([\s\S]*?)<\/cbc:Name>/)?.[1] ?? '', nuts = e.match(/CountrySubentityCode[^>]*>([^<]*)/)?.[1], tipo = e.match(/<cbc:TypeCode[^>]*>(\d+)/)?.[1];
+      if (V.test(t) && (Q.test(o) || /^ES2[12]|^ES414/.test(nuts ?? ''))) m.set(`${o} | ${t.slice(0, 150)}`, `${mes} tipo${tipo} ${nuts} ${e.match(/ContractFolderStatusCode[^>]*>([^<]*)/)?.[1]}`);
+    } } catch (e) { console.log(mes, e.message.slice(0, 200)); }
+    console.log(mes, n);
+  }
+  for (const [k, v] of m) console.log(v, k);
+}

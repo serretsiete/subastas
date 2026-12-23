@@ -4,7 +4,7 @@ import { PGlite } from 'https://cdn.jsdelivr.net/npm/@electric-sql/pglite@0.6.4/
 import { anunciosDeSubasta, analizar, fechaMadrid, juzgadoDe, partidoCatalan } from '../lectores/analizar.mjs';
 import { agrupar, anioMatricula, leerFicha, leerLista } from '../lectores/analizar_seg_social.mjs';
 import { analizarCido } from '../lectores/analizar_cido.mjs';
-import { adjudicaciones, analizarPlacsp, leerArchivo, mesesPorLeer, reunir, vehiculoDeTexto } from '../lectores/analizar_placsp.mjs';
+import { adjudicaciones, analizarPlacsp, leerArchivo, mesesPorLeer, reunir, seguirCanal, vehiculoDeTexto } from '../lectores/analizar_placsp.mjs';
 import { leerAduana, leerDecomisos, paginasAduanas, paginasDecomisos } from '../lectores/analizar_estado.mjs';
 import { conPrecio, deBanco, enIdealista, porRevisar, ultimoCambio, portalDe, portales } from '../web/js/bancos.js';
 import { calendario, coste, impuesto, parecidas, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from '../web/js/estudio.js';
@@ -13,7 +13,7 @@ import * as muestras from './muestras.mjs';
 import { boletines } from './boletines.js';
 import { rellenar } from './rellenar.js';
 import { portales as portalesPublicos } from './portales.js';
-import { FILTRO_VACIO, cumple, deposito, distancia, boletinesCaidos, problemasDeFuentes, salida, semaforo, situacion, usarCoordenadas } from '../web/js/calculos.js';
+import { FILTRO_VACIO, cumple, deposito, distancia, boletinesCaidos, boletinesSinLeer, caminoDe, problemasDeFuentes, salida, semaforo, situacion, usarCoordenadas } from '../web/js/calculos.js';
 import { buscarCoche, busquedas, estimarVivienda, usarPrecios } from '../web/js/mercado.js';
 
 const pantalla = document.getElementById('r');
@@ -90,6 +90,10 @@ async function todaEspana() {
   igual('Meses: al empezar, los dos', mesesPorLeer(null, Date.parse('2027-01-20')), ['202612', '202701']);
   igual('Meses: ya al día, solo el actual', mesesPorLeer(Date.parse('2027-01-19'), Date.parse('2027-01-20')), ['202701']);
   const v = (dia, estado) => `<id>x/7</id><updated>2026-12-${dia}T10:00:00Z</updated><x:ContractFolderStatusCode>${estado}</x:ContractFolderStatusCode><title>Enajenación de un vehículo</title>`;
+  const canal = (dia, sigue) => `<feed>${sigue ? `<link href="https://otro.es/x/${sigue}" rel="next"/>` : ''}<entry><id>x/${dia}</id><updated>2026-12-${dia}T10:00:00Z</updated></entry></feed>`;
+  const hojas = { 'a.atom': canal(22, 'b.atom'), 'b.atom': canal(18, 'c.atom'), 'c.atom': canal(13, 'd.atom'), 'd.atom': canal(10) };
+  const sigue = async (dia) => { const r = reunir({ provincias: [], municipios: [] }), x = await seguirCanal('a.atom', Date.parse(`2026-12-${dia}T19:00:00Z`), r, async (f) => hojas[f]); return [x.n, x.enlazado, new Date(r.nueva).getUTCDate()]; };
+  igual('Canal en directo: hasta enlazar con el paquete del mes', [await sigue(14), await sigue('05')], [[3, true, 22], [4, false, 22]]);
   const junta = (...e) => { const r = reunir({ provincias: [], municipios: [] }); r.sumar({ entradas: e, anuladas: [], nueva: null }); return r.abiertas().length; };
   igual('Vale la versión más nueva de cada anuncio', [junta(v('10', 'PUB')), junta(v('12', 'RES'), v('10', 'PUB')), junta(v('10', 'RES'), v('12', 'PUB')), junta(v('10', 'PUB'), v('12', 'ANUL'))], [1, 0, 1, 0]);
   await falla('Archivo con otro formato: error', () => leerArchivo('<html></html>'));
@@ -183,6 +187,13 @@ async function lector() {
   igual('Subasta judicial: número, enlace y juzgado', [ja.id_oficial, ja.enlace, ja.organismo, ja.lotes[0].tipo, ja.lotes[0].detalles.prov_organismo, ja.lotes[0].cod_provincia ?? null], ['SUB-JA-2026-270041', 'https://subastas.boe.es/ds.php?id=SUB-JA-2026-270041', 'Juzgado del Vendrell', 'sin_clasificar', '43', null]);
   igual('Otros anuncios del juzgado: se ignoran', delJuzgado('Edicto de un concurso de acreedores.'), null);
   igual('Sumario: todos los juzgados', anunciosDeSubasta({ data: { sumario: { diario: { seccion: { codigo: '4', departamento: { nombre: 'T', item: [{ identificador: 'C', titulo: 'LLEIDA' }, { identificador: 'D', titulo: 'MADRID' }] } } } } } }).map((a) => a.id), ['C', 'D']);
+  const estado = (c) => analizar({ id: 'BOE-B-1', titulo: 'Anuncio de la Delegación Especial de Economía y Hacienda de la Comunidad Valenciana-Valencia, en relación con el expediente de venta de un inmueble patrimonial de la Administración General del Estado', departamento: 'MINISTERIO DE HACIENDA', fecha: '2026-11-30', html: html(c) }, lugares);
+  const olivar = estado('Se ha iniciado expediente de adjudicación directa, dado el interés mostrado por Dña Persona Inventada, para la enajenación del inmueble. Dicho bien se corresponde con la siguiente finca del término municipal de Buñol: finca clasificada como suelo no urbanizable, de carácter rústico, con cultivo de olivar secano, con una extensión superficial según Catastro en vigor de 2.164 m²., referencia catastral 46079A016005060000MH, encontrándose actualmente ocupado por un tercero. Se hace público que la tasación a precio alzado de venta como cuerpo cierto de dicho inmueble patrimonial es de 910 euros. Deberá manifestarlo desde el día de publicación de este anuncio hasta el día veinticinco de enero de dos mil veintisiete, con un depósito por importe de 45,50 euros.');
+  igual('Venta directa del Estado: precio, plazo y lugar', [olivar.titulo, olivar.fin, olivar.lotes[0].cod_municipio, olivar.lotes[0].valor_subasta, olivar.lotes[0].deposito, olivar.lotes[0].detalles.superficie], ['Venta directa a precio fijo: finca rústica de 2164 m² en Buñol', '2027-01-25T22:59:00.000Z', '46077', 910, 45.5, 2164]);
+  igual('Venta directa del Estado: sin nombres de personas', /Inventada/.test(JSON.stringify(olivar)), false);
+  igual('Venta directa del Estado: plazo en cifras', estado('Desde hoy hasta el día 12 de enero de 2027.').fin, '2027-01-12T22:59:00.000Z');
+  igual('Sumario: ventas del Estado que no dicen «subasta»', anunciosDeSubasta({ data: { sumario: { diario: { seccion: { codigo: '5B', departamento: { nombre: 'H', item: [
+    { identificador: 'V', titulo: 'Anuncio en relación con el expediente de venta de un inmueble patrimonial de la Administración General del Estado' }, { identificador: 'N', titulo: 'Anuncio de la Comunidad de Regantes Venta la Chulapa' }] } } } } } }).map((a) => a.id), ['V']);
   igual('Hora de verano',fechaMadrid(2027, 7, 1, 14, 0), '2027-07-01T12:00:00.000Z');
   igual('Sumario: objeto único y sección correcta', anunciosDeSubasta({ data: { sumario: { diario: { seccion: [
     { codigo: '3', departamento: { nombre: 'T', item: { identificador: 'A', titulo: 'Subastas de Letras del Tesoro' } } },
@@ -354,6 +365,18 @@ async function avisos() {
   igual('Avisa de la fuente parada', problemasDeFuentes([hace(1, 'cido'), hace(60, 'placsp'), hace(72, 'placsp')]), [{ fuente: 'placsp', dias: 2 }]);
   igual('Un fallo suelto no avisa, dos seguidos s\u00ed', problemasDeFuentes([hace(1, 'a', 1), hace(9, 'a'), hace(9, 'b', 2), hace(1, 'b', 1)]), [{ fuente: 'b', dias: 0 }]);
   igual('Boletines que no contestan', boletinesCaidos('Teruel: fetch failed (X)\nBOP-1: malo\nJaén: HTTP 403').map(([n]) => n), ['Teruel', 'Jaén']);
+  const lec = (h, errores, leidas = 9) => ({ fuente: 'boletines', momento: new Date(Date.now() - h * 3_600_000).toISOString(), errores, leidas }), sinLeer = (...xs) => boletinesSinLeer(xs).map(([n]) => n);
+  igual('Un fallo suelto de un boletín no lo pone en rojo; dos días fallando, sí', [sinLeer(lec(1, 'Soria: x'), lec(9, null)), sinLeer(lec(1, 'Soria: x'), lec(9, 'Soria: x')), sinLeer(lec(1, 'Soria: x'), lec(60, null)), sinLeer(lec(1, 'Soria: x'), lec(9, null, 0)), sinLeer()], [[], ['Soria'], ['Soria'], ['Soria'], []]);
+  const camino = (via, xs = [], bien = true) => { const c = caminoDe(via, xs, () => bien, () => 'X'); return `${c.color}: ${c.texto}`; }, de = (organismo, fuente, cod_provincia) => ({ organismo, fuente, lotes: [{ cod_provincia }] });
+  const bad = { provs: ['06'] }, adif = { es: /\badif\b/ };
+  igual('Panel: el boletín que no se lee, según lo que llega de su provincia', [camino(bad, [de('Ayuntamiento de Mérida', 'placsp', '06')]), camino(bad, [de('Ayuntamiento de Jaca', 'placsp', '22')]), camino(bad, [de('Juzgado de Mérida', 'boe_api', '06')])], ['naranja: Llega en parte', 'rojo: No llega', 'rojo: No llega']);
+  igual('Panel: el organismo que no se lee solo va en verde si llega solo', [camino(adif, [de('ADIF - Presidencia', 'placsp')]), camino(adif, [de('ADIF', 'placsp')], false), camino(adif, [de('ADIF', 'boe_alertas')]), camino(adif), camino({ portal: true })], ['verde: Llega', 'naranja: Llega, con retraso', 'naranja: Con las alertas', 'rojo: No llega', 'naranja: Con las alertas']);
+  const portal = (alertas, bien = true) => { const c = caminoDe({ portal: true }, [], () => bien, () => 'X', alertas); return `${c.color}: ${c.texto}`; };
+  igual('Panel: los del portal del BOE, según las alertas conectadas', [portal({ completas: true }), portal({ completas: false }), portal({ completas: true }, false), portal(null)], ['verde: Llega', 'naranja: Llega en parte', 'naranja: Llega, con retraso', 'naranja: Con las alertas']);
+  const pasado = caminoDe(bad, [], () => true, () => 'X', null, { '06': 3 });
+  igual('Panel: un boletín sin ventas abiertas, pero que llegaron antes', [pasado.color, /llegaron 3/.test(pasado.detalle), caminoDe(bad, [], () => true, () => 'X', null, { 10: 3 }).color], ['naranja', true, 'rojo']);
+  igual('Una fuente que ya no se lee no avisa', problemasDeFuentes([hace(1, 'caceres', 1), hace(9, 'caceres', 1), hace(99, 'bizkaia', 1)]), []);
+  igual('Panel: CIDO trae los boletines catalanes', [camino({ por: 'cido', entero: true }), camino({ por: 'cido', entero: true }, [], false)], ['verde: Llega', 'naranja: Llega, con retraso']);
   igual('Sin errores no hay boletines caidos', boletinesCaidos(null), []);
   igual('Que falle algun boletin no avisa', problemasDeFuentes([1, 9].map((h) => ({ ...hace(h, 'boletines', 1), leidas: 50 }))), []);
   const luz = (es, pedida) => { const x = semaforo(es, 'a', pedida); return `${x.color}: ${x.texto}`; }, h = (n) => new Date(Date.now() - n * 3_600_000).toISOString();

@@ -44,9 +44,48 @@ const aMedias = (e) => e.fuente === 'boletines' && e.leidas > 0;
 export const boletinesCaidos = (errores) => (errores ?? '').split('\n').map((x) => x.match(/^(?!BOP-)([^:]+): (.+)$/)).filter(Boolean)
   .map(([, n, m]) => [n, /403/.test(m) ? 'Rechazó la conexión en la última lectura.' : /faltan días/.test(m) ? 'Se lee, pero pueden faltar anuncios de los días que estuvo sin leerse.' : /formato/.test(m) ? 'Su página ha cambiado y hay que revisarla.' : 'No contestó en la última lectura. Se reintenta en cada una.']);
 
+/** Boletines que no se han podido leer ni una vez en dos dias. Cada lectura repasa los tres anteriores: un fallo suelto no pierde nada. */
+export function boletinesSinLeer(ejecuciones, ahora = Date.now()) {
+  const [ultima, ...antes] = ejecuciones.filter((e) => e.fuente === 'boletines').sort((a, b) => new Date(b.momento) - new Date(a.momento));
+  const buenas = antes.filter((e) => e.leidas > 0 && ahora - new Date(e.momento) < 172_800_000).map((e) => new Set(boletinesCaidos(e.errores).map(([n]) => n)));
+  return boletinesCaidos(ultima?.errores).filter(([n]) => !buenas.some((malos) => !malos.has(n)));
+}
+
+export const LOCAL = /ayuntamiento|ajuntament|concello|diputacio|cabildo|mancomunidad|\budala\b|entidad local|consell/;
+/**
+ * Como llegan las subastas de un organismo cuya web no se puede leer: { color, texto, detalle }.
+ * `alertas`: null si los correos no estan conectados; `completas` si cubren toda España.
+ * `pasadas`: ventas de ayuntamientos ya resueltas que llegaron de cada provincia, { cod: cuantas }.
+ * `sana(fuente)` dice si esa fuente esta al dia y `nombre(fuente)` como se llama.
+ */
+export function caminoDe(via, subastas, sana, nombre, alertas = null, pasadas = {}) {
+  if (via?.entero) return sana(via.por) ? { color: 'verde', texto: 'Llega', detalle: `Sus anuncios llegan por «${nombre(via.por)}».` } : { color: 'naranja', texto: 'Llega, con retraso', detalle: `Sus anuncios llegan por «${nombre(via.por)}», que hoy no está al día.` };
+  const suyas = subastas.filter((s) => {
+    const quien = sinAcentos(s.organismo);
+    if (via?.es) return via.es.test(quien);
+    return via?.provs && ['placsp', 'placsp_autonomicas', 'boletines'].includes(s.fuente) && LOCAL.test(quien) && (s.lotes ?? []).some((l) => via.provs.includes(l.cod_provincia ?? l.detalles?.prov_organismo));
+  });
+  const solas = suyas.filter((s) => s.fuente !== 'boe_alertas' && s.fuente !== 'manual'), cuantas = (xs) => (xs.length === 1 ? 'hay 1 guardada' : `hay ${xs.length} guardadas`);
+  const antes = (via?.provs ?? []).reduce((n, p) => n + (pasadas[p] ?? 0), 0);
+  if (via?.provs && !solas.length && antes) return { color: 'naranja', texto: 'Llega en parte', detalle: `Las ventas que sus ayuntamientos publican en otros sitios sí llegan: ahora no hay ninguna abierta, pero en el último año ${antes === 1 ? 'llegó 1' : `llegaron ${antes}`}. Las que solo salgan en este boletín, no.` };
+  if (via?.provs) return solas.length ? { color: 'naranja', texto: 'Llega en parte', detalle: `Las ventas que sus ayuntamientos publican en otros sitios sí llegan: ${cuantas(solas)}. Las que solo salgan en este boletín, no.` } : { color: 'rojo', texto: 'No llega', detalle: '' };
+  if (via?.portal && alertas) {
+    if (!sana('boe_alertas')) return { color: 'naranja', texto: 'Llega, con retraso', detalle: 'Subasta en el portal del BOE. Llega con las alertas del correo, que hoy no están al día.' };
+    return alertas.completas ? { color: 'verde', texto: 'Llega', detalle: `Subasta en el portal del BOE y llega con las alertas del correo${suyas.length ? `: ${cuantas(suyas)}` : ''}.` }
+      : { color: 'naranja', texto: 'Llega en parte', detalle: `Subasta en el portal del BOE: llega lo que cubren tus alertas del correo${suyas.length ? `; ${cuantas(suyas)}` : ''}.` };
+  }
+  if (via?.portal) return { color: 'naranja', texto: 'Con las alertas', detalle: `Subasta en el portal del BOE: llega cuando pegas las alertas del correo${suyas.length ? `; ${cuantas(suyas)}` : ''}.` };
+  if (via?.por) return { color: 'naranja', texto: 'Llega en parte', detalle: `Llega lo que se publica en «${nombre(via.por)}».` };
+  if (solas.length) { const f = solas[0].fuente; return sana(f) ? { color: 'verde', texto: 'Llega', detalle: `Sus ventas llegan por «${nombre(f) ?? "otra vía"}»: ${cuantas(solas)}.` } : { color: 'naranja', texto: 'Llega, con retraso', detalle: `Sus ventas llegan por «${nombre(f) ?? "otra vía"}», que hoy no está al día.` }; }
+  if (suyas.length) return { color: 'naranja', texto: 'Con las alertas', detalle: `Llega con las alertas del correo: ${cuantas(suyas)}.` };
+  return { color: 'rojo', texto: 'No llega', detalle: '' };
+}
+
+/** Las que se leyeron y ya no: su ultimo fallo no es un aviso. */
+const RETIRADAS = ['bizkaia', 'caceres'];
 export function problemasDeFuentes(ejecuciones, ahora = Date.now()) {
   const porFuente = new Map();
-  for (const e of [...ejecuciones].sort((a, b) => new Date(b.momento) - new Date(a.momento))) porFuente.set(e.fuente, [...(porFuente.get(e.fuente) ?? []), e]);
+  for (const e of ejecuciones.filter((x) => !RETIRADAS.includes(x.fuente)).sort((a, b) => new Date(b.momento) - new Date(a.momento))) porFuente.set(e.fuente, [...(porFuente.get(e.fuente) ?? []), e]);
   return [...porFuente].flatMap(([fuente, [a, b]]) => {
     const dias = Math.floor((ahora - new Date(a.momento)) / 86_400_000);
     return dias >= 2 ? [{ fuente, dias }] : a.errores && b?.errores && !aMedias(a) ? [{ fuente, dias: 0 }] : [];

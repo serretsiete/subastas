@@ -4,8 +4,8 @@ permissions: { contents: read }
 jobs:
   d:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
-    strategy: { fail-fast: false, matrix: { que: [aragon, malaga, baleares, enaj] } }
+    timeout-minutes: 25
+    strategy: { fail-fast: false, matrix: { que: [boe, boe40, catalunya, euskadi, agregadas] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

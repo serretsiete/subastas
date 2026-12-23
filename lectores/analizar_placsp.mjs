@@ -57,6 +57,8 @@ export function mesesPorLeer(ultima, ahora = Date.now()) {
   return ultima != null && ultima >= inicio && d.getUTCDate() > 10 ? [mes(ahora)] : [mes(inicio - 86_400_000), mes(ahora)];
 }
 
+// Un trozo de texto mantiene en memoria el archivo entero del que sale: se copia para poder soltarlo.
+const suelto = (x) => (x == null ? x : JSON.parse(JSON.stringify(x)));
 /** Junta varios archivos quedandose con la version mas nueva de cada anuncio. */
 export function reunir(lugares, { agregada = false, ahora = Date.now() } = {}) {
   const ultimas = new Map(), anuladas = new Set();
@@ -69,7 +71,7 @@ export function reunir(lugares, { agregada = false, ahora = Date.now() } = {}) {
       for (const e of a.entradas) {
         const n = numeroDe(e.match(/<id>([^<]+)/)?.[1] ?? ''), t = Date.parse(e.match(/<updated>([^<]+)/)?.[1]) || 0;
         if (!n || (ultimas.get(n)?.t ?? -1) >= t) continue;
-        ultimas.set(n, { t, s: analizarPlacsp(e, lugares, { agregada, ahora }), r: adjudicaciones(e, lugares, { agregada }) });
+        ultimas.set(suelto(n), { t, s: suelto(analizarPlacsp(e, lugares, { agregada, ahora })), r: suelto(adjudicaciones(e, lugares, { agregada })) });
         if (/StatusCode[^>]*>ANUL</.test(e)) anuladas.add(n);
       }
     },
@@ -93,6 +95,27 @@ export function leerArchivo(xml) {
     anuladas: [...xml.matchAll(/<at:deleted-entry ref="([^"]+)"/g)].map((m) => numeroDe(m[1])).filter(Boolean),
     nueva: fechas.length ? Math.max(...fechas) : null,
   };
+}
+
+/** Nombre del archivo anterior al que apunta uno del canal en directo; null si es el ultimo. */
+export function archivoSiguiente(xml) {
+  const link = xml.slice(0, 20_000).match(/<link\b[^>]*\brel="next"[^>]*>/)?.[0];
+  return link?.match(/href="(?:[^"]*\/)?([\w.-]+\.atom)"/)?.[1] ?? null;
+}
+
+/** Sigue el canal en directo, del archivo mas nuevo hacia atras, hasta enlazar con lo ya leido (`desde`).
+    Devuelve cuantos archivos ha leido y si ha llegado a enlazar. */
+export async function seguirCanal(primero, desde, r, bajar, { maximo = 120, tope = Infinity } = {}) {
+  let archivo = primero, n = 0;
+  const vistos = new Set();
+  while (archivo && !vistos.has(archivo) && n < maximo && Date.now() < tope) {
+    vistos.add(archivo);
+    const xml = await bajar(archivo), a = leerArchivo(xml);
+    r.sumar(a); n++;
+    if (a.nueva != null && a.nueva <= desde) return { n, enlazado: true };
+    archivo = archivoSiguiente(xml);
+  }
+  return { n, enlazado: false };
 }
 
 export const idDe = (numero, agregada) => `PLACSP-${agregada ? 'A' : ''}${numero}`;

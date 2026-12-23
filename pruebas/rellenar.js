@@ -1,5 +1,7 @@
 // Pruebas de «Rellenar». Los textos son inventados, con el formato de los correos de alerta y de la ficha del portal.
 import { cantidad, combinar, leerTexto, loteDeTexto, provinciaProbable, municipioDe, superficieDe } from '../web/js/rellenar.js';
+import { leerCorreo, textoDeCorreo } from '../lectores/analizar_correos.mjs';
+import { faltanBusquedas, programaDeGoogle } from '../web/js/correos.js';
 import { quizaTerminada } from '../web/js/calculos.js';
 
 const una = (id, desc, lotes = '') => `1. SUBASTA: ${id}${lotes} Estado: Celebrándose\n[Fecha prevista de finalización: 11/01/2027 a las 18:00]\nDescripción: ${desc}\nVer subasta: ${id}${lotes}\n`;
@@ -21,6 +23,24 @@ export function rellenar(igual, { municipios, provincias }) {
     .map(([t, p]) => municipioDe(t, p, municipios)), ['43123', '08028', '43115', '08181', '08187', null, null, null]);
   const coches = leerTexto(correo('Vehiculos Espana', una('SUB-AT-2026-1A', 'TURISMO NACIONAL/IMPORTAC 0000KCC KIA SPORTAGE'), una('SUB-JV-2026-2', 'Subasta con varios lotes. Lote 1: DESCRIPCION COMPLETA DEL LOTE: vehículo marca FIAT, modelo FIAT 500, matrícula 0000HKV y bastidor nº ZFA31200000000000. Lote 2: INMUEBLE', '(2 lotes)')), lugares).lista;
   igual('rellenar: correo con vehículos', coches.map((s) => [s.id, s.fin, s.lotes.map((l) => [l.tipo, l.detalles.marca, l.detalles.modelo, l.detalles.anio].filter(Boolean))]), [['SUB-AT-2026-1A', '2027-01-11T17:00:00.000Z', [['vehiculo', 'Kia', 'Sportage', 2017]]], ['SUB-JV-2026-2', '2027-01-11T17:00:00.000Z', [['vehiculo', 'Fiat', '500', 2012], ['inmueble']]]]);
+  const html = (n, filas) => `<html><head><title>Mis búsquedas</title></head><body><h2 style='x'>Suscripción de </h2><h3>\r\n   Mi búsqueda "Otros bienes Espa&ntilde;a" (Subastas): ${n} resultado\r\n</h3><ol>${filas}</ol></body></html>`;
+  const fila = `<li><dl><dt>SUBASTA:</dt>\r\n<dd style='m'>SUB-NN-2026-1(2 lotes)</dd><dt>Estado:</dt><dd>Celebrándose [Fecha prevista de finalización: 11/01/2027 a las 18:00]</dd><dt>Descripción:</dt><dd>Subasta con varios lotes. Lote 1: Reloj &amp; anillo Lote 2: Vehículo marca KIA, modelo RIO </dd><dt>Ver subasta:</dt><dd><a href='https://x.es/?a=1&acc=l'>SUB-NN-2026-1(2 lotes)</a></dd></dl></li>`;
+  const c1 = leerCorreo(html(1, fila), lugares);
+  igual('correos: una alerta tal como llega', [c1.busquedas, c1.lista.map((s) => [s.id, s.fin, s.estado, s.lotes.map((l) => [l.numero, l.tipo, l.descripcion])])], [['Otros bienes España'], [['SUB-NN-2026-1', '2027-01-11T17:00:00.000Z', 'activa', [[1, 'pertenencia', 'Reloj & anillo'], [2, 'vehiculo', 'Vehículo marca KIA, modelo RIO']]]]]);
+  const falla = (h) => { try { return leerCorreo(h, lugares).lista.length; } catch { return 'error'; } };
+  igual('correos: sin resultados vale; con otro formato, avisa', [falla(html(0, '')), falla(html(3, 'nada')), falla('<p>Hola</p>'), textoDeCorreo('a&oacute;&#241;&lt;b&gt;')], [0, 'error', 'error', 'aóñ<b>']);
+  igual('correos: qué alertas faltan para toda España', [faltanBusquedas(['Vehiculos Espana', 'Inmuebles Lleida', 'Otros bienes Barcelona']), faltanBusquedas(['Vehículos España', 'Inmuebles España']), faltanBusquedas(['Vehículos España', 'Inmuebles España', 'Otros bienes España'])], [['Inmuebles', 'Otros bienes'], ['Otros bienes'], []]);
+  // El programa de Google, con un correo y una web simulados.
+  const mandados = [], props = {}, relojes = [], ahora = Date.now(), mensaje = (id, h, de) => ({ getId: () => id, getDate: () => new Date(ahora - h * 3_600_000), getFrom: () => de, getBody: () => 'Suscripción de yo.mismo@correo.es Mi búsqueda' });
+  const mios = [mensaje('b', 5, 'Portal <no-responder@boe.es>'), mensaje('a', 30, 'no-responder@boe.es'), mensaje('x', 4, 'boe.es <malo@otro.com>')];
+  const google = new Function('GmailApp', 'UrlFetchApp', 'PropertiesService', 'ScriptApp', 'console', `${programaDeGoogle('https://web', 'pub', 'cla')}; return { conectar, enviar };`)(
+    { search: (q, i) => (i ? [] : [{ getMessages: () => mios }]) },
+    { fetch: (u, o) => { const p = JSON.parse(o.payload); mandados.push([u, o.headers.apikey, p.p_clave, p.p_correos.map((c) => c.id), p.p_correos.some((c) => /@/.test(c.texto))]); return { getResponseCode: () => 200, getContentText: () => String(p.p_correos.length) }; } },
+    { getScriptProperties: () => ({ getProperty: (k) => props[k] ?? null, setProperty: (k, v) => { props[k] = v; }, deleteProperty: (k) => { delete props[k]; } }) },
+    { getProjectTriggers: () => [...relojes], deleteTrigger: (t) => relojes.splice(relojes.indexOf(t), 1), newTrigger: (f) => ({ timeBased: () => ({ everyHours: (h) => ({ create: () => relojes.push(`${f} ${h}`) }) }) }) }, { log() {} });
+  google.conectar(); google.conectar();
+  mios.length = 0; google.enviar();
+  igual('correos: el programa de Google', [mandados[0], mandados.at(-1)[3], relojes], [['https://web/rest/v1/rpc/recibir_correos', 'pub', 'cla', ['a', 'b'], false], [], ['enviar 1']]);
   igual('rellenar: sin bastidor', /ZFA/.test(coches[1].lotes[0].descripcion), false);
   const [piso] = leerTexto(correo('Inmuebles Lleida', una('SUB-JA-2026-3', 'URBANA: mitad indivisa de VIVIENDA sita en Juneda, calle Pinell. LINDA: con Don Fulano')), lugares).lista;
   igual('rellenar: correo con un piso', [piso.lotes[0].cod_municipio, piso.lotes[0].detalles, piso.lotes[0].descripcion.includes('Fulano')], ['25119', { subtipo: 'vivienda', parte: '1/2' }, false]);

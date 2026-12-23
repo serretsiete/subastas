@@ -61,8 +61,20 @@ function conSupabase() {
       const partes = await Promise.all([base(), ...(prov ? [base().eq('cod_provincia', prov)] : [])]);
       return [...new Map(partes.flatMap(ok).map((x) => [x.id, { ...x, salida: Number(x.salida), importe: x.importe == null ? null : Number(x.importe) }])).values()];
     },
+    /** Provincia y organismo de cada venta ya resuelta. */
+    async ventasPasadas() {
+      const todo = [];
+      for (let desde = 0; ; desde += 1000) {
+        const parte = ok(await sb.from('adjudicaciones').select('cod_provincia, organismo').not('cod_provincia', 'is', null).order('id').range(desde, desde + 999));
+        todo.push(...parte);
+        if (parte.length < 1000) return todo;
+      }
+    },
     async peticiones() { return ok(await sb.from('peticiones').select('*')); },
     async sincronizacionLista() { return ok(await sb.rpc('sincronizacion_lista')); },
+    async estadoCorreos() { return ok(await sb.rpc('estado_correos')); },
+    /** Clave nueva para el programa de Google; la anterior deja de valer. */
+    async conectarCorreos() { return ok(await sb.rpc('conectar_correos')); },
     async sincronizar(p_fuente) { return ok(await sb.rpc('sincronizar', { p_fuente })); },
   };
 }
@@ -104,8 +116,11 @@ function conEjemplos() {
       const xs = { inmueble: [['Parcela industrial', 60000, 60100, 1], ['Vivienda en la calle Mayor', 105000, 150000, 3], ['Piso segundo, calle Nueva 10', 62385, 77495, 15], ['Vivienda unifamiliar', 48000, 51000, 2], ['Casa en la plaza', 39000, 39100, 1], ['Piso primero', 71000, 88000, 6], ['Vivienda en ruina', 15000, null, 0], ['Plaza de garaje', 11810, 12400, 4]], vehiculo: [['Vehículo Renault Kangoo', 600, 1250, 7], ['Turismo Ford Focus', 900, 1500, 5]] }[tipo] ?? [];
       return xs.map(([descripcion, salida, importe, ofertas], i) => ({ id: `demo-${i}`, estado: importe ? 'vendida' : 'desierta', tipo, descripcion, organismo: 'Ayuntamiento de ejemplo', cod_provincia: '25', cod_municipio: null, superficie: null, salida, importe, ofertas, fecha: hace(24 * 20 * (i + 1)).slice(0, 10) }));
     },
+    async ventasPasadas() { return [{ cod_provincia: '33', organismo: 'Ayuntamiento de ejemplo' }]; },
     async peticiones() { return [...pedidas]; },
     async sincronizacionLista() { return true; },
+    async estadoCorreos() { return null; },
+    async conectarCorreos() { return 'clave-de-prueba'; },
     async sincronizar(cual) {
       const suyas = cargas.filter((c, i) => (cual === 'todas' || c.fuente === cual) && cargas.findIndex((x) => x.fuente === c.fuente) === i);
       const momento = hace(0);

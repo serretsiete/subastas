@@ -14,7 +14,7 @@ const muestras = {
   Córdoba: '<li class="emisor"><h2>Ayuntamiento de Espejo</h2><ul><li class="announcement "><p> <!-- -->Subasta de un solar</p><p class="ps-2"><a href="/visor-pdf/1.pdf">PDF</a>',
   Valencia: '<div id="a" class="ui-panel entidad entidad-8--63" data-widget="w"><div id="b" class="c">Ajuntament d\'Albaida</div></div><a id="c" href="#" aria-label="Anunci en PDF" onclick="f();" title="Anunci en PDF">Subhasta d\'un solar</a>',
   Valladolid: '<item> <title>Subasta&#xD; de un solar en Rueda.</title> <link>https://bop.sede.diputaciondevalladolid.es/1.pdf</link></item>',
-  Zaragoza: '<input type="hidden" name="numBop" value="293"/><input type="hidden" name="fechaPub" value="martes 22"/><p class="parrafo" style="margin-bottom:0px"> AYUNTAMIENTO DE ERLA </p><p class="parrafo"><a class="enlaceEdicto" href="#" onclick="javascript:abreVentanaDetalleEdicto(\'90\')"> SUBASTA DE UN SOLAR </a>',
+  Zaragoza: '[\n{\n"NOrden" : "1 de 40",\n"Emisor" : "AYUNTAMIENTO DE ERLA",\n"Titulo" : "Subasta de un solar.",\n"UriEli" : "",\n"UrlPdf" : "`https://www.boa.aragon.es/cgi-bin/EBOA/BRSCGI?CMD=VEROBJ&MLKOB=1´`https://x/"\n}\n]',
   'Santa Cruz de Tenerife': '<b><i>AYUNTAMIENTO DE AGULO</i></b><br>- Subasta de un solar<br>',
   Cáceres: '{"data":[{"nombreEntidad":"Ayuntamiento de Jerte","tituloAnuncio":"BOP-2026-1 Subasta de un solar","csv":"BOP-2026-1"}]}',
   Huelva: '{"Anuncios":[{"entidad_anunciante":"Ayuntamiento de Cartaya","titulo":"Subasta de un solar","documento":"A_1.pdf"}]}',
@@ -27,7 +27,7 @@ const muestras = {
   Guadalajara: '<item> <title>Boletin num. 244 de martes, 22 de Diciembre de 2026</title><description><p class=\'x\'>S</p><div class=\'itemSumario\'><h3 class=\'c\'><a href=\'/boletin/1\'>SUBASTA DE UN SOLAR</a></h3><p class=\'pTituloCorto\'>AYUNTAMIENTO DE HITA. SECRETARÍA</p></div></item>',
   Álava: '<div class=\'t\' id=\'TitSeccion2\'><a name=\'a\'></a>Amurrio</div><a href="../Busquedas/Resultado.aspx?File=Boletines/2026/1/1_E.xml&amp;hl=">Lursail baten enkantea</a><a href="../Busquedas/Resultado.aspx?File=Boletines/2026/1/1_C.xml&amp;hl=">Subasta de un solar</a>',
   Soria: '<h3>Sumario</h3><div style="margin-left:5px;"> <p class="fec-f1">- AYUNTAMIENTOS </p></div><div style="margin-left:10px;"> <p class="fec-f1">- ALCUBILLA DE LAS PEÑAS </p></div><div style="margin-left:15px;"> <p class="fec-f1"> - Subasta de un solar </p></div><a href="http://bop.dipsoria.es/index.php/mod.documentos/mem.descargar/f.1">D</a>',
-  Teruel: '<a href="0/AB1" target="blank" class="link_anuncio">Subasta de un solar.</a></span></h3><div class="campo_seccion"><span id="s" class="x">Ayto. de San Agust&iacute;n</span></div>',
+  Teruel: '[\n{\n"NOrden" : "1 de 40",\n"Emisor" : "Ayto. de San Agustín",\n"Titulo" : "Subasta de un solar.",\n"UriEli" : "",\n"UrlPdf" : "`https://www.boa.aragon.es/cgi-bin/EBOA/BRSCGI?CMD=VEROBJ&MLKOB=1´`https://x/"\n}\n]',
   Lugo: '<h2> BOP DE 22/12/2026 </h2><ul><li><strong>CHANTADA</strong> <ul><li><a class="f" href="/sites/x/22-12-2026.pdf#page=3">POXA DUN SOLAR (PAG. 3, R. 3503)</a></li></ul>',
   Pontevedra: '<li><span class="pub">Rosal, O</span><a class="botDescPDF" href="/web/x.pdf" target="_blank">PDF</a><p class="sumario"><a href="/web/boppo/detalle/1">ALLEACI&Oacute;N DUN SOLAR</a></p></li>',
   'A Coruña': '<h3 class = "tituloEdicto">Boiro</h3> <p class = "resumenSumario"> <a href = "1.pdf" title = "V"> 2026/1</a> <a href = "1.pdf" title = "V">Alleamento dun solar </a>',
@@ -70,7 +70,9 @@ export async function boletines(igual, lugares) {
   ], [null, null, null, null, null]);
   const x = (titulo, quien = 'AYUNTAMIENTO DE JIMENA') => pasar('Jaén', { quien, titulo, url: 'https://x.es/' });
   igual('Boletines: lo que no es vender un bien se ignora', ['Ordenanza de venta ambulante', 'Subasta de aprovechamiento de pastos', 'Adjudicación de la subasta de un solar', 'Subasta de madera', 'Aprobación del presupuesto', 'Subasta extraordinaria de ganado', 'Proyecto de taller y venta de maquinaria', 'Subasta explotación de trufas', 'Licitación subasta chopos', 'Poxa pública do aproveitamento madeireiro en cinco parcelas'].map((t) => x(t)), Array(10).fill(null));
-  igual('Boletines: juzgados y Hacienda ya llegan por el BOE', x('Subasta de una vivienda', 'JUZGADO DE LO SOCIAL 1'), null);
+  igual('Boletines: juzgados y Hacienda ya llegan por el BOE', [x('Subasta de una vivienda', 'JUZGADO DE LO SOCIAL 1'), x('Celebración de Subasta de bienes propiedad del Estado.', 'Delegación de Económia y Hacienda en Teruel')], [null, null]);
+  const t = (quien, titulo) => { const s = pasar('Teruel', { quien, titulo, url: 'https://x.es/' }); return s && [s.organismo, s.lotes[0].tipo]; };
+  igual('Teruel: ventas por los datos abiertos de Aragón', [t('Ayuntamiento de Arcos de las Salinas', 'Convocatoria de subasta para la enajenación de parcelas.'), t('Ayuntamiento de Escucha', 'Convocatoria de subasta para enajenación de bien patrimonial.'), t('Ayuntamiento de Mezquita de Jarque', 'Convocatoria de la subasta para la enajenación del bien inmueble para destinarlo a instalación de explotación ganadera.')], [['Ayuntamiento de Arcos de las Salinas', 'inmueble'], ['Ayuntamiento de Escucha', 'inmueble'], ['Ayuntamiento de Mezquita de Jarque', 'inmueble']]);
   igual('Boletines: sin nombres de personas', x('Subasta de una vivienda propiedad de PERSONA INVENTADA').titulo, 'Subasta de una vivienda');
   igual('Boletines: vehículo, y sin saber qué es', [x('Enajenación de un vehículo').lotes[0].tipo, x('Anuncio de subasta').lotes[0].tipo], ['vehiculo', 'sin_clasificar']);
   igual('Boletines: fecha escrita con letra', [fechaLarga('lunes, 1 de Diciembre de 2026'), fechaLarga('sin fecha'), fechaLarga(undefined)], ['2026-12-01', null, null]);

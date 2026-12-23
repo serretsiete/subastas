@@ -175,7 +175,7 @@ function leerAlerta(texto, lugares) {
     const trozo = t.slice(m.index + m[0].length, cabezas[i + 1]?.index).split(/Ver subasta:|Mi b[uú]squeda "/)[0].replace(/\s\d+\.\s*$/, '');
     const d = trozo.search(/Descripci[oó]n:/), cabeza = d < 0 ? trozo : trozo.slice(0, d), desc = d < 0 ? '' : trozo.slice(d).replace(/^Descripci[oó]n:\s*/, '').trim();
     const nombre = cortes.filter((c) => c.en < m.index).at(-1)?.nombre ?? '', b = plano(nombre);
-    const pista = /inmueble/.test(b) ? 'inmueble' : /vehiculo/.test(b) ? 'vehiculo' : null;
+    const pista = /inmueble/.test(b) ? 'inmueble' : /vehiculo/.test(b) ? 'vehiculo' : /otros bienes|\bmuebles/.test(b) ? 'pertenencia' : null;
     const prov = pista === 'inmueble' ? provinciaDe(nombre.replace(/inmuebles?/i, ''), lugares.provincias) : null;
     return {
       id: m[1], alerta: true, estado: estadoDe(cabeza.match(/Estado:([^[]*?)(?=\[|Fecha prevista|$)/)?.[1]), organismo: null,
