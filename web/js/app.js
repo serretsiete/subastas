@@ -1,14 +1,14 @@
-import { datos, MODO_PRUEBA } from './datos.js?v=33';
-import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir, oficiales } from './imagenes.js?v=33';
-import { ORIGEN, FILTRO_VACIO, LOCAL, cumple, deposito, distancia, precioDe, provDe, quizaTerminada, boletinesSinLeer, caminoDe, problemasDeFuentes, salida, semaforo, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=33';
-import { CLASES_BANCO, DIAS_REVISION, PROVINCIAS_BANCO, conPrecio, deBanco, enIdealista, porRevisar, portalDe, portales, preciosDe, revisadoEl, ultimoCambio } from './bancos.js?v=33';
-import { FASES, FASES_BANCO, calendario, coste, parecidas, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=33';
-import { enCanarias, pintarMapa } from './mapa.js?v=33';
-import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=33';
-import { faltanBusquedas, programaDeGoogle } from './correos.js?v=33';
-import { SUPABASE_URL, SUPABASE_CLAVE_PUBLICA } from './config.js?v=33';
-import { combinar, esDelPortal, leerTexto, provinciaProbable } from './rellenar.js?v=33';
-import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=33';
+import { datos, MODO_PRUEBA } from './datos.js?v=34';
+import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir, oficiales } from './imagenes.js?v=34';
+import { ORIGEN, FILTRO_VACIO, LOCAL, cumple, deposito, distancia, precioDe, provDe, quizaTerminada, boletinesSinLeer, caminoDe, problemasDeFuentes, salida, semaforo, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=34';
+import { CLASES_BANCO, DIAS_REVISION, PROVINCIAS_BANCO, conPrecio, deBanco, enIdealista, porRevisar, portalDe, portales, preciosDe, revisadoEl, ultimoCambio } from './bancos.js?v=34';
+import { FASES, FASES_BANCO, calendario, coste, parecidas, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=34';
+import { enCanarias, pintarMapa } from './mapa.js?v=34';
+import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=34';
+import { faltanBusquedas, programaDeGoogle } from './correos.js?v=34';
+import { SUPABASE_URL, SUPABASE_CLAVE_PUBLICA } from './config.js?v=34';
+import { combinar, esDelPortal, leerTexto, provinciaProbable } from './rellenar.js?v=34';
+import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=34';
 
 const DIA = 86_400_000;
 const MAX_FOTOS = 8;
@@ -176,7 +176,8 @@ function plazo(s) {
 
 function diasParaBorrar(s) {
   if (estado(s) !== 'finalizada') return null;
-  return Math.max(0, Math.ceil((cierre(s) + 30 * DIA - Date.now()) / DIA));
+  const c = cierre(s), fin = c > -Infinity ? c + 30 * DIA : Date.parse(s.borrar_el); // sin fecha, el dia que calcula la base de datos
+  return Number.isNaN(fin) ? null : Math.max(0, Math.ceil((fin - Date.now()) / DIA));
 }
 
 const clavesDe = (l) => {
@@ -583,7 +584,7 @@ function pintarResultados(clave) {
     ${incompletas ? `<p class="ambito">${plural(incompletas, 'no publica', 'no publican')} algún dato de los que filtras. Se muestran igual para que no se te escapen.</p>` : ''}
     ${enMapa[clave] ? '<div id="mapa" class="lienzo"></div><p class="ambito" id="nota-mapa"></p><div id="del-lugar"></div>' : tipo === 'sin_clasificar' ? pendientesHtml(con.slice(0, tope)) : con.length || !sin.length ? rejilla(con.slice(0, tope), tipo, todos.length ? 'Ninguna subasta cumple estos filtros. Prueba a quitar alguno.' : 'Todavía no hay subastas en esta sección. Aparecerán al leerlas o añadirlas.') : ''}
     ${con.length > tope && !enMapa[clave] ? `<div class="mas"><button type="button" class="boton suave" data-accion="mas" data-seccion="${clave}">Ver más (${con.length - tope})</button></div>` : ''}
-    ${viejas.length ? plegado('Probablemente terminadas', `<p class="ambito">Se publicaron hace 25 días o más y no se sabe su fecha de cierre. Las pujas suelen durar unos 20 días. Alguna puede seguir abierta o estar suspendida: compruébalo en el portal.</p>${pendientesHtml(viejas)}`, { junto: `<span class="num">${viejas.length}</span>` }) : ''}
+    ${viejas.length ? plegado('Probablemente terminadas', `<p class="ambito">Se publicaron hace 25 días o más y no se sabe su fecha de cierre. Casi todas cierran antes de 27 días, pero alguna puede seguir abierta: compruébalo en el portal. La web las revisa cada noche y las borra solas unos 30 días después de terminar.</p>${pendientesHtml(viejas)}`, { junto: `<span class="num">${viejas.length}</span>` }) : ''}
     ${!vacias && sin.length && !enMapa[clave] ? plegado('Con pocos datos', `<p class="ambito">Estos anuncios no publican el precio ni las características, o no dicen dónde está el bien.</p>${rejilla(sin, tipo)}`, { junto: `<span class="num">${sin.length}</span>`, abierto: !con.length }) : ''}`;
   if (enMapa[clave]) intentar(() => mapaDe(r, tipo, f));
 }
