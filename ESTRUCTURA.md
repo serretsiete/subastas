@@ -65,7 +65,7 @@ Alta manual desde la web ──────────────────�
 |---|---|---|
 | Web | HTML, CSS y JavaScript sin compilación, en GitHub Pages | Gratis, y no hay que instalar nada |
 | Datos y acceso | Supabase (Postgres + login) | Filtros, búsqueda y usuario único |
-| Lectores de fuentes | Node en GitHub Actions, 2 veces al día | Gratis y con registro de errores |
+| Lectores de fuentes | Node en GitHub Actions, 2 veces al día, a la hora que marca Supabase | Gratis y con registro de errores |
 | Correos | Google Apps Script sobre una etiqueta de Gmail | No hay que guardar la contraseña del correo |
 | Limpieza | `pg_cron` dentro de Supabase | No depende de GitHub |
 

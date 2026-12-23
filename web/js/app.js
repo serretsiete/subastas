@@ -1,14 +1,14 @@
-import { datos, MODO_PRUEBA } from './datos.js?v=27';
-import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir, oficiales } from './imagenes.js?v=27';
-import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, provDe, quizaTerminada, boletinesSinLeer, caminoDe, problemasDeFuentes, salida, semaforo, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=27';
-import { CLASES_BANCO, DIAS_REVISION, PROVINCIAS_BANCO, conPrecio, deBanco, enIdealista, porRevisar, portalDe, portales, preciosDe, revisadoEl, ultimoCambio } from './bancos.js?v=27';
-import { FASES, FASES_BANCO, calendario, coste, parecidas, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=27';
-import { enCanarias, pintarMapa } from './mapa.js?v=27';
-import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=27';
-import { faltanBusquedas, programaDeGoogle } from './correos.js?v=27';
-import { SUPABASE_URL, SUPABASE_CLAVE_PUBLICA } from './config.js?v=27';
-import { combinar, esDelPortal, leerTexto, provinciaProbable } from './rellenar.js?v=27';
-import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=27';
+import { datos, MODO_PRUEBA } from './datos.js?v=28';
+import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir, oficiales } from './imagenes.js?v=28';
+import { ORIGEN, FILTRO_VACIO, LOCAL, cumple, deposito, distancia, precioDe, provDe, quizaTerminada, boletinesSinLeer, caminoDe, problemasDeFuentes, salida, semaforo, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=28';
+import { CLASES_BANCO, DIAS_REVISION, PROVINCIAS_BANCO, conPrecio, deBanco, enIdealista, porRevisar, portalDe, portales, preciosDe, revisadoEl, ultimoCambio } from './bancos.js?v=28';
+import { FASES, FASES_BANCO, calendario, coste, parecidas, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=28';
+import { enCanarias, pintarMapa } from './mapa.js?v=28';
+import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=28';
+import { faltanBusquedas, programaDeGoogle } from './correos.js?v=28';
+import { SUPABASE_URL, SUPABASE_CLAVE_PUBLICA } from './config.js?v=28';
+import { combinar, esDelPortal, leerTexto, provinciaProbable } from './rellenar.js?v=28';
+import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=28';
 
 const DIA = 86_400_000;
 const MAX_FOTOS = 8;
@@ -1272,13 +1272,14 @@ const BOLETINES = {
 };
 /** Los que no contestaron la ultima vez pasan a rojo con los demas. */
 const boletinesEnRojo = () => boletinesSinLeer(lecturas).filter(([n]) => BOLETINES[n]).map(([n, motivo]) => [`Boletín de ${n}`, `https://${BOLETINES[n]}`, motivo]);
-const enPanel = { peticiones: [], lista: false, reloj: 0, correos: null };
+const enPanel = { peticiones: [], lista: false, reloj: 0, correos: null, pasadas: null };
 const estadoFuente = (k) => semaforo(lecturas, k, enPanel.peticiones.find((p) => p.fuente === k)?.momento);
 const luz = ({ color, texto }) => `<span class="luz ${color}">${esc(texto)}</span>`;
 
 async function leerPanel() {
   const [e, p, lista, correos] = await Promise.all([datos.ejecuciones(), datos.peticiones().catch(() => []), datos.sincronizacionLista().catch(() => false), datos.estadoCorreos().catch(() => null)]);
   lecturas = e;
+  if (!enPanel.pasadas) enPanel.pasadas = await datos.ventasPasadas().then((xs) => xs.filter((x) => LOCAL.test(sinAcentos(x.organismo))).reduce((m, x) => ({ ...m, [x.cod_provincia]: (m[x.cod_provincia] ?? 0) + 1 }), {})).catch(() => null);
   Object.assign(enPanel, { peticiones: p, lista, correos });
   if (correos?.ultimo) LEIDAS.boe_alertas = 'Alertas del Portal de Subastas del BOE, por correo'; else delete LEIDAS.boe_alertas;
 }
@@ -1300,7 +1301,7 @@ function caminosDeOrganismos() {
   const xs = deSubasta();
   return [
     ...boletinesEnRojo().map(([n, url, motivo]) => ({ n, url, motivo, color: 'rojo', texto: 'No contesta' })),
-    ...SIN_ACCESO.map(([n, url, motivo, via]) => ({ n, url, motivo, ...caminoDe(via, xs, (k) => estadoFuente(k).color === 'verde', (k) => LEIDAS[k], enPanel.correos?.ultimo ? { completas: !faltanBusquedas(enPanel.correos.busquedas).length } : null) })),
+    ...SIN_ACCESO.map(([n, url, motivo, via]) => ({ n, url, motivo, ...caminoDe(via, xs, (k) => estadoFuente(k).color === 'verde', (k) => LEIDAS[k], enPanel.correos?.ultimo ? { completas: !faltanBusquedas(enPanel.correos.busquedas).length } : null, enPanel.pasadas ?? {}) })),
   ];
 }
 

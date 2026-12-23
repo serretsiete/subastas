@@ -373,6 +373,9 @@ async function avisos() {
   igual('Panel: el organismo que no se lee solo va en verde si llega solo', [camino(adif, [de('ADIF - Presidencia', 'placsp')]), camino(adif, [de('ADIF', 'placsp')], false), camino(adif, [de('ADIF', 'boe_alertas')]), camino(adif), camino({ portal: true })], ['verde: Llega', 'naranja: Llega, con retraso', 'naranja: Con las alertas', 'rojo: No llega', 'naranja: Con las alertas']);
   const portal = (alertas, bien = true) => { const c = caminoDe({ portal: true }, [], () => bien, () => 'X', alertas); return `${c.color}: ${c.texto}`; };
   igual('Panel: los del portal del BOE, según las alertas conectadas', [portal({ completas: true }), portal({ completas: false }), portal({ completas: true }, false), portal(null)], ['verde: Llega', 'naranja: Llega en parte', 'naranja: Llega, con retraso', 'naranja: Con las alertas']);
+  const pasado = caminoDe(bad, [], () => true, () => 'X', null, { '06': 3 });
+  igual('Panel: un boletín sin ventas abiertas, pero que llegaron antes', [pasado.color, /llegaron 3/.test(pasado.detalle), caminoDe(bad, [], () => true, () => 'X', null, { 10: 3 }).color], ['naranja', true, 'rojo']);
+  igual('Una fuente que ya no se lee no avisa', problemasDeFuentes([hace(1, 'caceres', 1), hace(9, 'caceres', 1), hace(99, 'bizkaia', 1)]), []);
   igual('Panel: CIDO trae los boletines catalanes', [camino({ por: 'cido', entero: true }), camino({ por: 'cido', entero: true }, [], false)], ['verde: Llega', 'naranja: Llega, con retraso']);
   igual('Sin errores no hay boletines caidos', boletinesCaidos(null), []);
   igual('Que falle algun boletin no avisa', problemasDeFuentes([1, 9].map((h) => ({ ...hace(h, 'boletines', 1), leidas: 50 }))), []);

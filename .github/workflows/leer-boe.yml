@@ -2,7 +2,7 @@ name: Leer subastas
 
 on:
   schedule:
-    - cron: '23 7,17 * * *' # horas UTC
+    - cron: '23 7,19 * * *' # horas UTC. De respaldo: la pide antes la base de datos (supabase/14_horario.sql)
     - cron: '10 1 * * *' # de noche, los meses que falten del historial de precios
   workflow_dispatch:
     inputs:
@@ -21,6 +21,10 @@ on:
 
       historia:
         description: Guardar los precios de adjudicación de los doce meses anteriores (solo con placsp)
+        type: boolean
+        default: false
+      respaldo:
+        description: No leer nada si ya se ha leído hace menos de seis horas
         type: boolean
         default: false
 
@@ -42,6 +46,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Ver si ya se ha leído
+        if: ${{ inputs.respaldo || (github.event_name == 'schedule' && github.event.schedule != '10 1 * * *') }}
+        run: node lectores/respaldo.mjs | tee -a "$GITHUB_ENV"
       # Cada fuente va aparte: si una falla, las demás se leen igual.
       - name: BOE
         if: ${{ contains(fromJSON('["todas","boe_api"]'), env.FUENTE) }}
