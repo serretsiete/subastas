@@ -2,6 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { setDefaultAutoSelectFamilyAttemptTimeout } from 'node:net';
 import { analizarBoletin, BOLETINES, fechaDe, fechaLarga } from './analizar_boletines.mjs';
+import { completarCadena } from './cadena.mjs';
 import { anotar, esperar, lugares, pedir, supabase, ultimaLectura } from './comun.mjs';
 
 const DIA = 86_400_000, inicio = Date.now();
@@ -70,6 +71,7 @@ const fechaPublicada = (t) => fechaLarga(t.match(/BOLET[IÍ]N N[ºo°]\s*\d+\s*-
 await Promise.all(Object.entries(BOLETINES).filter(([, b]) => !b.cerrado).map(async ([nombre, b]) => {
   let suyas = 0, ventas = 0, muestra = '', primera = null;
   try {
+    if (b.cadena) await completarCadena(b.cadena); // su web no envia un certificado intermedio
     for await (const { t, fecha, url } of sumarios(b)) {
       const anuncios = b.leer(t, url);
       if (!anuncios.length && b.pdf) muestra = t.slice(0, 2500);

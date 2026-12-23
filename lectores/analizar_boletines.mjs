@@ -51,7 +51,7 @@ export const BOLETINES = {
     leer: (h) => porCabeceras(h, /<p class='subseccion'>(?<quien>[\s\S]*?)<\/p>/, /<p class='edicto'>(?<t>[\s\S]*?)<\/p>[\s\S]*?href='(?<u>[^']+)'/, (g) => ({ titulo: limpiar(g.t), url: absoluta(g.u, 'https://bop.dipujaen.es') })),
   },
   'Ciudad Real': {
-    prov: '13', cerrado: true, dia: (f) => `https://bop.dipucr.es/bop/${f.a}/${dos(f.m)}/${dos(f.d)}`,
+    prov: '13', cadena: 'bop.dipucr.es', dia: (f) => `https://bop.dipucr.es/bop/${f.a}/${dos(f.m)}/${dos(f.d)}`,
     leer: (h) => porCabeceras(h, /<p class="clasificaciones">(?<quien>[\s\S]*?)<\/p>/, /<li id="\d+">\s*<p>\s*<a href="(?<u>[^"]+)"[^>]*>(?<t>[\s\S]*?)<\/a>/, (g) => ({ titulo: limpiar(g.t), url: absoluta(g.u, 'https://bop.dipucr.es') })),
   },
   Murcia: {
