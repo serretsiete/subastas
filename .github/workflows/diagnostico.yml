@@ -5,7 +5,7 @@ jobs:
   d:
     runs-on: ubuntu-latest
     timeout-minutes: 12
-    strategy: { fail-fast: false, matrix: { que: [aragon, navarra, euskadi, otros] } }
+    strategy: { fail-fast: false, matrix: { que: [aragon, malaga, baleares, enaj] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
