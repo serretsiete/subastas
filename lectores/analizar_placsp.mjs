@@ -57,6 +57,8 @@ export function mesesPorLeer(ultima, ahora = Date.now()) {
   return ultima != null && ultima >= inicio && d.getUTCDate() > 10 ? [mes(ahora)] : [mes(inicio - 86_400_000), mes(ahora)];
 }
 
+// Un trozo de texto mantiene en memoria el archivo entero del que sale: se copia para poder soltarlo.
+const suelto = (x) => (x == null ? x : JSON.parse(JSON.stringify(x)));
 /** Junta varios archivos quedandose con la version mas nueva de cada anuncio. */
 export function reunir(lugares, { agregada = false, ahora = Date.now() } = {}) {
   const ultimas = new Map(), anuladas = new Set();
@@ -69,7 +71,7 @@ export function reunir(lugares, { agregada = false, ahora = Date.now() } = {}) {
       for (const e of a.entradas) {
         const n = numeroDe(e.match(/<id>([^<]+)/)?.[1] ?? ''), t = Date.parse(e.match(/<updated>([^<]+)/)?.[1]) || 0;
         if (!n || (ultimas.get(n)?.t ?? -1) >= t) continue;
-        ultimas.set(n, { t, s: analizarPlacsp(e, lugares, { agregada, ahora }), r: adjudicaciones(e, lugares, { agregada }) });
+        ultimas.set(suelto(n), { t, s: suelto(analizarPlacsp(e, lugares, { agregada, ahora })), r: suelto(adjudicaciones(e, lugares, { agregada })) });
         if (/StatusCode[^>]*>ANUL</.test(e)) anuladas.add(n);
       }
     },

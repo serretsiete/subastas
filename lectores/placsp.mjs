@@ -3,7 +3,7 @@
 // la plataforma. Lo ejecuta GitHub Actions.
 import { execFileSync } from 'node:child_process';
 import { createWriteStream } from 'node:fs';
-import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
+import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { setDefaultAutoSelectFamilyAttemptTimeout } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -19,7 +19,7 @@ const FUENTES = [
   { nombre: 'placsp', ruta: 'sindicacion_643/licitacionesPerfilesContratanteCompleto3_', agregada: false },
 ];
 
-/** Baja un paquete mensual y lo descomprime. Falso si ese mes aun no existe. */
+/** Baja un paquete mensual y comprueba que esta entero. Falso si ese mes aun no existe. */
 async function bajar(url, carpeta) {
   const zip = join(carpeta, 'mes.zip'), tope = Date.now() + 40 * 60_000;
   const tamano = async () => (await stat(zip).catch(() => null))?.size ?? 0;
@@ -43,7 +43,7 @@ async function bajar(url, carpeta) {
       await esperar(10_000);
       continue;
     }
-    try { execFileSync('unzip', ['-q', '-o', '-j', zip, '-d', carpeta]); return true; } catch (e) {
+    try { execFileSync('unzip', ['-tqq', zip]); return true; } catch (e) {
       await rm(zip, { force: true }); // estropeado: no vale continuarlo
       if (i >= 2) throw e;
     }
@@ -69,7 +69,13 @@ async function sumarMes(ruta, mes, r) {
   try {
     if (!(await bajar(`${BASE}${ruta}${mes}.zip`, carpeta))) return false;
     let algo = false;
-    for (const f of await readdir(carpeta)) if (f.endsWith('.atom')) { r.sumar(leerArchivo(await readFile(join(carpeta, f), 'utf8'))); algo = true; }
+    // Se saca un archivo cada vez: un mes entero descomprimido puede llenar el disco.
+    const zip = join(carpeta, 'mes.zip');
+    for (const f of execFileSync('unzip', ['-Z1', zip], { maxBuffer: 50_000_000 }).toString('utf8').split('\n')) {
+      if (f.endsWith('.atom')) { r.sumar(leerArchivo(execFileSync('unzip', ['-p', zip, f], { maxBuffer: 1_000_000_000 }).toString('utf8'))); algo = true; }
+    }
+    const { rss } = process.memoryUsage();
+    console.log(`Memoria: ${Math.round(rss / 1e6)} MB. Archivo del mes: ${Math.round((await stat(zip)).size / 1e6)} MB.`);
     return algo;
   } finally { await rm(carpeta, { recursive: true, force: true }); }
 }
