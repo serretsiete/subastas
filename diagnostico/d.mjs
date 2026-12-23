@@ -29,11 +29,21 @@ if (que === 'boe40') {
   }
   for (const [k, v] of [...m].sort((a, b) => b[1].n - a[1].n)) console.log(v.n, 'hace', v.u, 'dias', k, '|', v.t);
 }
+if (que === 'entidades') {
+  const { analizar } = await import('../lectores/analizar.mjs'); const { readFileSync } = await import('node:fs');
+  const lugares = { provincias: JSON.parse(readFileSync('web/datos/provincias.json')), municipios: JSON.parse(readFileSync('web/datos/municipios.json')) };
+  const m = new Map(), dias = Array.from({ length: 180 }, (_, i) => i);
+  await Promise.all([1, 2, 3, 4].map(async () => { for (let i; (i = dias.shift()) != null;) { const f = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10), j = await sum(f.replaceAll('-', '')).catch(() => null); if (j) for (const a of anunciosDeSubasta(j)) if (a.entidad) { const v = m.get(a.titulo) ?? []; v.push([i, a.id]); m.set(a.titulo, v); } } }));
+  const cola = [...m], out = [];
+  await Promise.all([1, 2, 3].map(async () => { for (let x; (x = cola.shift());) { x[1].sort((a, b) => a[0] - b[0]); const [i, id] = x[1][0]; try { const s = analizar({ id, titulo: x[0], entidad: true, fecha: '2026-01-01', html: await (await get(`https://www.boe.es/diario_boe/txt.php?id=${id}`)).text() }, lugares); out.push(`${s ? 'SI' : 'no'} ${x[1].length} hace ${i} | ${x[0]} | ${s ? `${s.organismo} ${s.id_oficial} ${JSON.stringify(s.lotes[0].detalles)}` : ''}`); } catch (e) { out.push(`ERR ${x[0]} ${e.message}`); } } }));
+  console.log(out.sort().reverse().join('\n'));
+}
 if (que === 'catalunya') {
-  const b = 'https://analisi.transparenciacatalunya.cat';
-  console.log('robots', (await (await get(b + '/robots.txt')).text()).slice(0, 700));
-  for (const q of ['contractació publicacions', 'subhasta', 'alienació', 'patrimoni immobles', 'INCASOL', 'institut català del sòl']) { const j = await (await get(`${b}/api/catalog/v1?domains=analisi.transparenciacatalunya.cat&search_context=analisi.transparenciacatalunya.cat&limit=8&q=${encodeURIComponent(q)}`)).json().catch(() => ({})); console.log(q, l(j.results).map((x) => `${x.resource.id} ${x.resource.name} (${x.resource.data_updated_at?.slice(0, 10)})`).join(' || ')); }
-  for (const id of ['ybgg-dgi6', 'a23c-d6vp']) for (const q of ['alienació', 'subhasta INCASOL', 'institut català del sòl alienació']) { const r = await get(`${b}/resource/${id}.json?$limit=4&$q=${encodeURIComponent(q)}`); console.log(id, q, r.status, (await r.text()).slice(0, 1800)); }
+  const b = 'https://analisi.transparenciacatalunya.cat/resource/ybgg-dgi6.json?';
+  const V = "(upper(denominacio) like '%ALIENACI%' OR upper(denominacio) like '%SUBHASTA%' OR upper(denominacio) like '%VENDA %' OR upper(denominacio) like '%ENAJENACI%')";
+  for (const q of [`$select=nom_organ,count(*) as n,max(data_publicacio_anunci) as d&$where=${V} AND data_publicacio_anunci>'2025-06-01'&$group=nom_organ&$order=n desc&$limit=60`, `$select=nom_organ,count(*) as n&$where=upper(nom_organ) like '%DEL S%L%' AND upper(nom_organ) like '%INSTITUT%'&$group=nom_organ`, `$select=nom_organ,denominacio,tipus_contracte,fase_publicacio,data_publicacio_anunci&$where=upper(nom_organ) like '%INCAS%' AND ${V}&$order=data_publicacio_anunci desc&$limit=10`, `$where=${V} AND termini_presentacio_ofertes>'2026-12-23'&$limit=6`]) {
+    try { const r = await fetch(b + encodeURI(q).replace(/'/g, '%27'), { signal: AbortSignal.timeout(180_000) }); console.log('==', q.slice(0, 150), r.status, (await r.text()).slice(0, 6000)); } catch (e) { console.log(q.slice(0, 80), e.message); }
+  }
 }
 if (que === 'euskadi') {
   for (const u of ['https://api.euskadi.eus/robots.txt', 'https://www.euskadi.eus/robots.txt', 'https://api.euskadi.eus/procurements/contracting-notices?_elements=3&_page=1&currentPage=1&lang=SPANISH', 'https://api.euskadi.eus/', 'https://opendata.euskadi.eus/api-procurements/?api=procurements', 'https://www.gipuzkoairekia.eus/robots.txt', 'https://www.gipuzkoairekia.eus/es/datu-irekien-katalogoa', 'https://datos.gob.es/apidata/catalog/dataset/title/subasta?_pageSize=50', 'https://datos.gob.es/apidata/catalog/dataset/title/enajenacion?_pageSize=50']) {
