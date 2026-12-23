@@ -72,7 +72,7 @@ export function provinciaDe(nombre, provincias, municipios) {
 
 /** Anuncios de subasta de un sumario de la API del BOE: seccion V, y seccion IV (juzgados). */
 // Patrimonio del Estado vende a veces una finca a precio fijo, sin subasta: "expediente de venta de un inmueble patrimonial".
-const VENTA_ESTADO = /expediente de (?:venta|enajenaci[oó]n)(?: directa)? de (?:un |una |varios |varias )?(?:inmueble|finca|solar|parcela|vivienda|local|edificio)/i;
+const VENTA_ESTADO = /(?:expediente|procedimiento) de (?:venta|enajenaci[oó]n)(?: directa)? de (?:un |una |varios |varias )?(?:inmueble|finca|solar|parcela|vivienda|local|edificio)/i;
 
 // Agencias autonomicas, diputaciones y ayuntamientos titulan su subasta solo con su nombre, en mayusculas: "AGENCIA TRIBUTARIA CANARIA".
 // Que es una subasta solo se sabe al abrir el anuncio.
@@ -96,7 +96,7 @@ export function anunciosDeSubasta(sumario) {
             continue;
           }
           // Guardia Civil, Policia y otros anuncian a veces la venta sin decir "subasta".
-          const vende = /enajenaci[oó]n|\bventa de\b/i.test(i.titulo) && /veh[ií]cul|motocicl|turismos\b|embarcaci|aeronave/i.test(i.titulo);
+          const vende = /enajenaci[oó]n|\bventa de\b/i.test(i.titulo) && /veh[ií]cul|motocicl|turismos\b|embarcaci|aeronave|ganado/i.test(i.titulo);
           if (!vende && !/subasta/i.test(i.titulo) && !VENTA_ESTADO.test(i.titulo)) continue;
           if (/letras del tesoro|formalizaci[oó]n de contrato|desierta|adjudicaci[oó]n de la subasta/i.test(i.titulo)) continue;
           salida.push({ id: i.identificador, titulo: i.titulo, departamento: dep.nombre });
