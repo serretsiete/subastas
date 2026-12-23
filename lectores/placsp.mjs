@@ -82,11 +82,9 @@ async function sumarMes(ruta, mes, r) {
 }
 
 /** El paquete del mes a veces lleva dias parado: lo que le falte se lee del canal en directo de los mismos datos. */
-async function ponerAlDia(nombre, ruta, ultima, r) {
+async function ponerAlDia(ruta, ultima, r, minutos = SOLA ? 45 : 35) {
   // Lo que ya trajo la ultima lectura completa no hace falta volver a pedirlo.
   const carpeta = ruta.split('/')[0], desde = Math.max(r.nueva, ultima ?? 0), inicio = Date.now();
-  // Su servidor es muy lento. Si se lee solo esta fuente hay mas margen antes de que GitHub corte.
-  const minutos = SOLA ? 45 : 35;
   const { n, enlazado } = await seguirCanal(`${ruta.split('/')[1].replace(/_$/, '')}.atom`, desde, r, async (archivo) => {
     for (let i = 1; ; i++) {
       try {
@@ -140,20 +138,28 @@ async function historia() {
   }
 }
 async function leer({ nombre, ruta, agregada }) {
-  const errores = [], inicio = Date.now(), r = reunir(lugares, { agregada });
-  let nuevas = 0, hasta = null;
+  const errores = [], inicio = Date.now();
+  let nuevas = 0, hasta = null, r = reunir(lugares, { agregada });
   try {
     let algo = false;
     // Con DESDE_CERO se relee tambien el mes anterior, por si ha cambiado lo que se guarda.
     const ultima = process.env.DESDE_CERO === 'true' ? null : await ultimaLectura(nombre);
+    // Si la ultima lectura es reciente basta con lo nuevo del canal: el paquete del mes puede tardar una hora.
+    let alDia = false;
+    if (ultima && Date.now() - ultima < 6 * 86_400_000) {
+      try { await ponerAlDia(ruta, ultima, r, 15); alDia = algo = true; } catch (e) {
+        console.log(`${e.message}. Se lee el paquete del mes.`);
+        r = reunir(lugares, { agregada }); // lo leido a medias esconderia los dias que faltan
+      }
+    }
     // Primero el mes actual: si el anterior falla, lo reciente ya esta leido.
-    for (const mes of mesesPorLeer(ultima).reverse()) {
+    for (const mes of alDia ? [] : mesesPorLeer(ultima).reverse()) {
       console.log(`${new Date().toISOString().slice(11, 19)} ${nombre} ${mes}`);
       if (await sumarMes(ruta, mes, r)) algo = true;
     }
     if (!algo) throw new Error('no se ha encontrado ningún paquete mensual');
     hasta = r.nueva;
-    try { await ponerAlDia(nombre, ruta, ultima, r); hasta = r.nueva; } catch (e) {
+    if (!alDia) try { await ponerAlDia(ruta, ultima, r); hasta = r.nueva; } catch (e) {
       console.log(`::warning::${nombre}: ${e.message}`);
       // Si el paquete del mes es reciente no pasa nada; si no, faltan dias y hay que decirlo.
       if (Date.now() - hasta > 4 * 86_400_000) errores.push(e.message);
