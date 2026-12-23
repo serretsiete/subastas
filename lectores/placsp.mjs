@@ -4,6 +4,7 @@
 import { execFileSync } from 'node:child_process';
 import { createWriteStream } from 'node:fs';
 import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
+import { setDefaultAutoSelectFamilyAttemptTimeout } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable, Transform } from 'node:stream';
@@ -11,6 +12,7 @@ import { pipeline } from 'node:stream/promises';
 import { idDe, leerArchivo, mesesPorLeer, reunir } from './analizar_placsp.mjs';
 import { anotar, consultar, esperar, lugares, pedida, supabase, ultimaLectura } from './comun.mjs';
 
+setDefaultAutoSelectFamilyAttemptTimeout(5000); // su servidor a veces tarda en aceptar la conexion
 const BASE = 'https://contrataciondelsectorpublico.gob.es/sindicacion/';
 const FUENTES = [
   { nombre: 'placsp_autonomicas', ruta: 'sindicacion_1044/PlataformasAgregadasSinMenores_', agregada: true },
@@ -35,8 +37,9 @@ async function bajar(url, carpeta) {
       }
     } catch (e) {
       const mb = Math.round((await tamano()) / 1e6);
-      console.log(`Intento ${i} cortado con ${mb} MB: ${e.message}`);
-      if (i === 8 || Date.now() > tope - 60_000) throw new Error(`${e.message} (${mb} MB bajados)`);
+      const causa = `${e.message}${e.cause ? ` (${e.cause.code ?? e.cause.message})` : ''}`;
+      console.log(`Intento ${i} cortado con ${mb} MB: ${causa}`);
+      if (i === 8 || Date.now() > tope - 60_000) throw Object.assign(new Error(`${causa}, ${mb} MB bajados`), { sinConexion: !mb && e.message === 'fetch failed' });
       await esperar(10_000);
       continue;
     }
@@ -80,7 +83,7 @@ async function guardarAdjudicadas(r) {
 /** Precios de adjudicacion de los doce meses anteriores, del mas reciente al mas antiguo. Cada mes leido se
     apunta: si un mes falla o se acaba el tiempo, la siguiente vez se sigue por los que faltan. */
 async function historia() {
-  const d = new Date(), tope = Date.now() + 70 * 60_000, sinLeer = []; // GitHub corta a las dos horas
+  const d = new Date(), sinLeer = []; let tope = Date.now() + 70 * 60_000; // GitHub corta a las dos horas
   const hechos = new Set(process.env.DESDE_CERO === 'true' ? [] : (await consultar('meses_leidos?select=fuente,mes')).map((x) => `${x.fuente} ${x.mes}`));
   for (let i = 1; i <= 12; i++) {
     const mes = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - i, 1)).toISOString().slice(0, 7).replace('-', '');
@@ -93,7 +96,10 @@ async function historia() {
         if (!existe) continue;
         await guardarAdjudicadas(r);
         await supabase('rpc/apuntar_mes', { p_fuente: nombre, p_mes: mes });
-      } catch (e) { sinLeer.push(`${nombre} ${mes}: ${e.message}`); }
+      } catch (e) {
+        sinLeer.push(`${nombre} ${mes}: ${e.message}`);
+        if (e.sinConexion) tope = 0; // no contesta: los demas meses, en la siguiente pasada
+      }
     }
   }
   if (sinLeer.length) { console.log(`::warning::Historial sin leer: ${sinLeer.join(' | ')}`); process.exitCode = 1; }
