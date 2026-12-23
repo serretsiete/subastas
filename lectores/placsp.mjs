@@ -81,21 +81,26 @@ async function sumarMes(ruta, mes, r) {
 }
 
 /** El paquete del mes a veces lleva dias parado: lo que le falte se lee del canal en directo de los mismos datos. */
-async function ponerAlDia(ruta, r) {
-  const carpeta = ruta.split('/')[0], desde = r.nueva, inicio = Date.now();
+async function ponerAlDia(nombre, ruta, ultima, r) {
+  // Lo que ya trajo la ultima lectura completa no hace falta volver a pedirlo.
+  const carpeta = ruta.split('/')[0], desde = Math.max(r.nueva, ultima ?? 0), inicio = Date.now();
+  // Su servidor es muy lento. Si se lee solo esta fuente hay mas margen antes de que GitHub corte.
+  const minutos = process.env.FUENTE === nombre ? 80 : 35;
   const { n, enlazado } = await seguirCanal(`${ruta.split('/')[1].replace(/_$/, '')}.atom`, desde, r, async (archivo) => {
     for (let i = 1; ; i++) {
       try {
-        const x = await fetch(`${BASE}${carpeta}/${archivo}`, { signal: AbortSignal.timeout(120_000) });
+        const x = await fetch(`${BASE}${carpeta}/${archivo}`, { signal: AbortSignal.timeout(300_000) });
         if (!x.ok) throw new Error(`HTTP ${x.status}`);
-        return await x.text();
+        const xml = await x.text();
+        console.log(`${new Date().toISOString().slice(11, 19)} ${archivo}: ${Math.round(xml.length / 1e6)} MB`);
+        return xml;
       } catch (e) {
-        if (i === 3) throw new Error(`canal en directo: ${e.message}`);
+        if (i === 5) throw new Error(`canal en directo: ${e.message}`);
         await esperar(10_000);
       }
     }
-  }, { tope: inicio + 25 * 60_000 });
-  console.log(`Canal en directo: ${n} archivos en ${Math.round((Date.now() - inicio) / 6000) / 10} min. Paquete del mes hasta ${new Date(desde).toISOString().slice(0, 10)}.`);
+  }, { tope: inicio + minutos * 60_000 });
+  console.log(`Canal en directo: ${n} archivos en ${Math.round((Date.now() - inicio) / 6000) / 10} min. Leído antes hasta ${new Date(desde).toISOString().slice(0, 10)}.`);
   if (!enlazado) throw new Error(`canal en directo: faltan días desde el ${new Date(desde).toISOString().slice(0, 10)}`);
 }
 
@@ -147,7 +152,7 @@ async function leer({ nombre, ruta, agregada }) {
     }
     if (!algo) throw new Error('no se ha encontrado ningún paquete mensual');
     hasta = r.nueva;
-    try { await ponerAlDia(ruta, r); hasta = r.nueva; } catch (e) {
+    try { await ponerAlDia(nombre, ruta, ultima, r); hasta = r.nueva; } catch (e) {
       console.log(`::warning::${nombre}: ${e.message}`);
       // Si el paquete del mes es reciente no pasa nada; si no, faltan dias y hay que decirlo.
       if (Date.now() - hasta > 4 * 86_400_000) errores.push(e.message);
