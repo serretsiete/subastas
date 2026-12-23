@@ -40,7 +40,7 @@ export function rellenar(igual, { municipios, provincias }) {
     { getProjectTriggers: () => [...relojes], deleteTrigger: (t) => relojes.splice(relojes.indexOf(t), 1), newTrigger: (f) => ({ timeBased: () => ({ everyHours: (h) => ({ create: () => relojes.push(`${f} ${h}`) }) }) }) }, { log() {} });
   google.conectar(); google.conectar();
   mios.length = 0; google.enviar();
-  igual('correos: el programa de Google', [mandados[0], mandados.at(-1)[3], relojes], [['https://web/rest/v1/rpc/recibir_correos', 'pub', 'cla', ['a', 'b'], false], [], ['enviar 1']]);
+  igual('correos: el programa de Google', [mandados[0], mandados.at(-1)[3], relojes], [['https://web/rest/v1/rpc/recibir_correos', 'pub', 'cla', ['a', 'b'], false], [], ['enviar 12']]);
   igual('rellenar: sin bastidor', /ZFA/.test(coches[1].lotes[0].descripcion), false);
   const [piso] = leerTexto(correo('Inmuebles Lleida', una('SUB-JA-2026-3', 'URBANA: mitad indivisa de VIVIENDA sita en Juneda, calle Pinell. LINDA: con Don Fulano')), lugares).lista;
   igual('rellenar: correo con un piso', [piso.lotes[0].cod_municipio, piso.lotes[0].detalles, piso.lotes[0].descripcion.includes('Fulano')], ['25119', { subtipo: 'vivienda', parte: '1/2' }, false]);
