@@ -63,3 +63,6 @@ if (que === 'agregadas') {
   }
   for (const [k, v] of m) console.log(v, k);
 }
+if (que === 'alava') {
+  for (const n of ['2025/091/2025_091_02442', '2025/044/2025_044_01150', '2025/136/2025_136_03445', '2025/069/2025_069_01791']) for (const u of [`https://www.araba.eus/botha/Boletines/${n}_C.pdf`, `https://www.araba.eus/botha/Boletines/${n}_C.xml`]) { const r = await get(u), b = Buffer.from(await r.arrayBuffer()); console.log('=====', r.status, u); if (b.subarray(0, 4).toString() === '%PDF') console.log(execFileSync('pdftotext', ['-layout', '-', '-'], { input: b }).toString().slice(0, 900)); else console.log(b.toString('latin1').slice(0, 900)); }
+}
