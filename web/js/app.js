@@ -1,12 +1,12 @@
-import { datos, MODO_PRUEBA } from './datos.js?v=25';
-import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir, oficiales } from './imagenes.js?v=25';
-import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, provDe, quizaTerminada, boletinesSinLeer, caminoDe, problemasDeFuentes, salida, semaforo, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=25';
-import { CLASES_BANCO, DIAS_REVISION, PROVINCIAS_BANCO, conPrecio, deBanco, enIdealista, porRevisar, portalDe, portales, preciosDe, revisadoEl, ultimoCambio } from './bancos.js?v=25';
-import { FASES, FASES_BANCO, calendario, coste, parecidas, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=25';
-import { enCanarias, pintarMapa } from './mapa.js?v=25';
-import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=25';
-import { combinar, esDelPortal, leerTexto, provinciaProbable } from './rellenar.js?v=25';
-import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=25';
+import { datos, MODO_PRUEBA } from './datos.js?v=26';
+import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir, oficiales } from './imagenes.js?v=26';
+import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, provDe, quizaTerminada, boletinesSinLeer, caminoDe, problemasDeFuentes, salida, semaforo, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=26';
+import { CLASES_BANCO, DIAS_REVISION, PROVINCIAS_BANCO, conPrecio, deBanco, enIdealista, porRevisar, portalDe, portales, preciosDe, revisadoEl, ultimoCambio } from './bancos.js?v=26';
+import { FASES, FASES_BANCO, calendario, coste, parecidas, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=26';
+import { enCanarias, pintarMapa } from './mapa.js?v=26';
+import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=26';
+import { combinar, esDelPortal, leerTexto, provinciaProbable } from './rellenar.js?v=26';
+import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=26';
 
 const DIA = 86_400_000;
 const MAX_FOTOS = 8;
@@ -32,7 +32,7 @@ const MENU = [
 const OTROS_PORTALES = [
   ['Escrapalia', 'https://www.escrapalia.com/es/categoria/vehiculos', 'Vende los vehículos decomisados y los de algunas diputaciones y empresas públicas, además de coches de empresas.'],
   ['IAG Auction', 'https://iagauction.com/es/lotes/vehiculos', 'Vende los vehículos retirados del Ayuntamiento de Madrid y de otros organismos, además de coches de empresas.'],
-  ['Portal de Subastas del BOE', 'https://subastas.boe.es/subastas_ava.php', 'Juzgados, Hacienda y muchos ayuntamientos. Tus alertas de este portal llegan al correo.', { portal: true }],
+  ['Portal de Subastas del BOE', 'https://subastas.boe.es/subastas_ava.php', 'Juzgados, Hacienda y muchos ayuntamientos. Tus alertas de este portal llegan al correo.'],
 ];
 // Organismos que no dejan leer su web. En el panel su color sale de los datos guardados (`caminoDe`): verde si sus subastas llegan por
 // otra via, naranja si llegan en parte o con las alertas del correo, y rojo si no llegan. `es`: su nombre, sin acentos; `portal`: subasta
@@ -40,7 +40,7 @@ const OTROS_PORTALES = [
 const NO_ENTRA = 'No deja entrar al servidor que hace las lecturas. Desde tu navegador sí se abre.', NO_DEJA = 'Prohíbe la lectura automática.', CON_IA = 'Prohíbe expresamente la lectura con IA.', BLOQUEA = 'Bloquea la lectura automática.', CORTA = 'Su web corta la conexión con programas.', EN_BOE = 'En su web no da la lista de bienes.', SIN_LISTA = 'No he encontrado una lista de subastas en su web.',
   PERSONA = 'Comprueba que quien entra es una persona.';
 const SIN_ACCESO = [
-  ['Portal de Subastas del BOE', 'https://subastas.boe.es/subastas_ava.php', 'Prohíbe la lectura automática. Las de juzgados y Hacienda llegan solas por el BOE, sin decir qué se vende.'],
+  ['Portal de Subastas del BOE', 'https://subastas.boe.es/subastas_ava.php', 'Prohíbe la lectura automática. Las de juzgados y Hacienda llegan solas por el BOE, sin decir qué se vende.', { portal: true }],
   ['Agència Tributària de Catalunya', 'https://atc.gencat.cat/', NO_DEJA, { portal: true, es: /tributaria de catal/ }],
   ['INCASÒL, suelo de la Generalitat', 'https://incasol.gencat.cat/', NO_DEJA, { es: /incasol|institut catala del sol/ }],
   ['ORGT, Diputació de Barcelona', 'https://orgt.diba.cat/es/Informacio/Subhastes/subhastes', EN_BOE, { portal: true, es: /\borgt\b|organisme de gestio tributaria/ }],
