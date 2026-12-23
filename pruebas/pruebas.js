@@ -371,6 +371,8 @@ async function avisos() {
   const bad = { provs: ['06'] }, adif = { es: /\badif\b/ };
   igual('Panel: el boletín que no se lee, según lo que llega de su provincia', [camino(bad, [de('Ayuntamiento de Mérida', 'placsp', '06')]), camino(bad, [de('Ayuntamiento de Jaca', 'placsp', '22')]), camino(bad, [de('Juzgado de Mérida', 'boe_api', '06')])], ['naranja: Llega en parte', 'rojo: No llega', 'rojo: No llega']);
   igual('Panel: el organismo que no se lee solo va en verde si llega solo', [camino(adif, [de('ADIF - Presidencia', 'placsp')]), camino(adif, [de('ADIF', 'placsp')], false), camino(adif, [de('ADIF', 'boe_alertas')]), camino(adif), camino({ portal: true })], ['verde: Llega', 'naranja: Llega, con retraso', 'naranja: Con las alertas', 'rojo: No llega', 'naranja: Con las alertas']);
+  const portal = (alertas, bien = true) => { const c = caminoDe({ portal: true }, [], () => bien, () => 'X', alertas); return `${c.color}: ${c.texto}`; };
+  igual('Panel: los del portal del BOE, según las alertas conectadas', [portal({ completas: true }), portal({ completas: false }), portal({ completas: true }, false), portal(null)], ['verde: Llega', 'naranja: Llega en parte', 'naranja: Llega, con retraso', 'naranja: Con las alertas']);
   igual('Panel: CIDO trae los boletines catalanes', [camino({ por: 'cido', entero: true }), camino({ por: 'cido', entero: true }, [], false)], ['verde: Llega', 'naranja: Llega, con retraso']);
   igual('Sin errores no hay boletines caidos', boletinesCaidos(null), []);
   igual('Que falle algun boletin no avisa', problemasDeFuentes([1, 9].map((h) => ({ ...hace(h, 'boletines', 1), leidas: 50 }))), []);

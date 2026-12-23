@@ -63,6 +63,9 @@ function conSupabase() {
     },
     async peticiones() { return ok(await sb.from('peticiones').select('*')); },
     async sincronizacionLista() { return ok(await sb.rpc('sincronizacion_lista')); },
+    async estadoCorreos() { return ok(await sb.rpc('estado_correos')); },
+    /** Clave nueva para el programa de Google; la anterior deja de valer. */
+    async conectarCorreos() { return ok(await sb.rpc('conectar_correos')); },
     async sincronizar(p_fuente) { return ok(await sb.rpc('sincronizar', { p_fuente })); },
   };
 }
@@ -106,6 +109,8 @@ function conEjemplos() {
     },
     async peticiones() { return [...pedidas]; },
     async sincronizacionLista() { return true; },
+    async estadoCorreos() { return null; },
+    async conectarCorreos() { return 'clave-de-prueba'; },
     async sincronizar(cual) {
       const suyas = cargas.filter((c, i) => (cual === 'todas' || c.fuente === cual) && cargas.findIndex((x) => x.fuente === c.fuente) === i);
       const momento = hace(0);

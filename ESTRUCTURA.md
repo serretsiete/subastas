@@ -157,7 +157,7 @@ Sirve para los filtros y para ubicar cada bien. El INE no da la web de cada ayun
 
 La fase 0 va primero porque decide cuánto detalle tendrán las fichas.
 
-Hecho a 22 de diciembre de 2026: fases 1, 3, 4, el mapa y la pestaña Bancos. Falta el lector de alertas por correo (fases 0 y 2), que espera al primer aviso real.
+Hecho a 22 de diciembre de 2026: fases 1, 3, 4, el mapa y la pestaña Bancos. El lector de alertas por correo (fases 0 y 2) está hecho desde el 23 de diciembre: se conecta en Ajustes, «Alertas del BOE por correo».
 
 ### Mejoras tras comparar con otras webs
 
@@ -176,7 +176,7 @@ Se han mirado subastas.ai, MundoSubastas, Cazasubastas, MapaSubastas y SubastasI
 | 9 | Búsquedas guardadas, con aviso de cuántas nuevas hay | Pendiente |
 | 10 | Cambios de precio de los inmuebles de bancos guardados | Hecha. El precio de hoy se apunta a mano, porque sus portales no dejan copiarlo |
 | 11 | Guía corta con las palabras de las subastas | Pendiente |
-| 12 | Leer en la web las alertas del BOE | Espera al primer correo real |
+| 12 | Leer solas las alertas del BOE | Hecho: Google Apps Script manda los correos (`web/js/correos.js`) y `lectores/correos.mjs` los guarda |
 | 13 | Precios a los que se adjudicaron subastas parecidas | Hecha, con las ventas de ayuntamientos y organismos de la Plataforma de Contratación. Sin el nombre de quien compra; se borran a los dos años |
 
 Los cálculos y riesgos están en `web/js/estudio.js`, y lo que apuntas se guarda en la columna `plan` de `seguimiento`. Los tipos salen de la [Agencia Tributaria de Cataluña](https://atc.gencat.cat/es/tributs/itpajd/tpo/tarifes-tipus/) y las reglas judiciales, de la [Ley de Enjuiciamiento Civil](https://www.boe.es/buscar/act.php?id=BOE-A-2000-323#a670). Si cambian, hay que actualizarlos ahí.

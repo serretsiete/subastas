@@ -54,9 +54,10 @@ export function boletinesSinLeer(ejecuciones, ahora = Date.now()) {
 const LOCAL = /ayuntamiento|ajuntament|concello|diputacio|cabildo|mancomunidad|\budala\b|entidad local|consell/;
 /**
  * Como llegan las subastas de un organismo cuya web no se puede leer: { color, texto, detalle }.
+ * `alertas`: null si los correos no estan conectados; `completas` si cubren toda España.
  * `sana(fuente)` dice si esa fuente esta al dia y `nombre(fuente)` como se llama.
  */
-export function caminoDe(via, subastas, sana, nombre) {
+export function caminoDe(via, subastas, sana, nombre, alertas = null) {
   if (via?.entero) return sana(via.por) ? { color: 'verde', texto: 'Llega', detalle: `Sus anuncios llegan por «${nombre(via.por)}».` } : { color: 'naranja', texto: 'Llega, con retraso', detalle: `Sus anuncios llegan por «${nombre(via.por)}», que hoy no está al día.` };
   const suyas = subastas.filter((s) => {
     const quien = sinAcentos(s.organismo);
@@ -65,10 +66,15 @@ export function caminoDe(via, subastas, sana, nombre) {
   });
   const solas = suyas.filter((s) => s.fuente !== 'boe_alertas' && s.fuente !== 'manual'), cuantas = (xs) => (xs.length === 1 ? 'hay 1 guardada' : `hay ${xs.length} guardadas`);
   if (via?.provs) return solas.length ? { color: 'naranja', texto: 'Llega en parte', detalle: `Las ventas que sus ayuntamientos publican en otros sitios sí llegan: ${cuantas(solas)}. Las que solo salgan en este boletín, no.` } : { color: 'rojo', texto: 'No llega', detalle: '' };
+  if (via?.portal && alertas) {
+    if (!sana('boe_alertas')) return { color: 'naranja', texto: 'Llega, con retraso', detalle: 'Subasta en el portal del BOE. Llega con las alertas del correo, que hoy no están al día.' };
+    return alertas.completas ? { color: 'verde', texto: 'Llega', detalle: `Subasta en el portal del BOE y llega con las alertas del correo${suyas.length ? `: ${cuantas(suyas)}` : ''}.` }
+      : { color: 'naranja', texto: 'Llega en parte', detalle: `Subasta en el portal del BOE: llega lo que cubren tus alertas del correo${suyas.length ? `; ${cuantas(suyas)}` : ''}.` };
+  }
   if (via?.portal) return { color: 'naranja', texto: 'Con las alertas', detalle: `Subasta en el portal del BOE: llega cuando pegas las alertas del correo${suyas.length ? `; ${cuantas(suyas)}` : ''}.` };
   if (via?.por) return { color: 'naranja', texto: 'Llega en parte', detalle: `Llega lo que se publica en «${nombre(via.por)}».` };
   if (solas.length) { const f = solas[0].fuente; return sana(f) ? { color: 'verde', texto: 'Llega', detalle: `Sus ventas llegan por «${nombre(f) ?? "otra vía"}»: ${cuantas(solas)}.` } : { color: 'naranja', texto: 'Llega, con retraso', detalle: `Sus ventas llegan por «${nombre(f) ?? "otra vía"}», que hoy no está al día.` }; }
-  if (suyas.length) return { color: 'naranja', texto: 'Con las alertas', detalle: `Llega cuando pegas las alertas del correo: ${cuantas(suyas)}.` };
+  if (suyas.length) return { color: 'naranja', texto: 'Con las alertas', detalle: `Llega con las alertas del correo: ${cuantas(suyas)}.` };
   return { color: 'rojo', texto: 'No llega', detalle: '' };
 }
 

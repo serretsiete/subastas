@@ -1,12 +1,14 @@
-import { datos, MODO_PRUEBA } from './datos.js?v=26';
-import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir, oficiales } from './imagenes.js?v=26';
-import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, provDe, quizaTerminada, boletinesSinLeer, caminoDe, problemasDeFuentes, salida, semaforo, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=26';
-import { CLASES_BANCO, DIAS_REVISION, PROVINCIAS_BANCO, conPrecio, deBanco, enIdealista, porRevisar, portalDe, portales, preciosDe, revisadoEl, ultimoCambio } from './bancos.js?v=26';
-import { FASES, FASES_BANCO, calendario, coste, parecidas, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=26';
-import { enCanarias, pintarMapa } from './mapa.js?v=26';
-import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=26';
-import { combinar, esDelPortal, leerTexto, provinciaProbable } from './rellenar.js?v=26';
-import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=26';
+import { datos, MODO_PRUEBA } from './datos.js?v=27';
+import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir, oficiales } from './imagenes.js?v=27';
+import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, provDe, quizaTerminada, boletinesSinLeer, caminoDe, problemasDeFuentes, salida, semaforo, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=27';
+import { CLASES_BANCO, DIAS_REVISION, PROVINCIAS_BANCO, conPrecio, deBanco, enIdealista, porRevisar, portalDe, portales, preciosDe, revisadoEl, ultimoCambio } from './bancos.js?v=27';
+import { FASES, FASES_BANCO, calendario, coste, parecidas, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=27';
+import { enCanarias, pintarMapa } from './mapa.js?v=27';
+import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=27';
+import { faltanBusquedas, programaDeGoogle } from './correos.js?v=27';
+import { SUPABASE_URL, SUPABASE_CLAVE_PUBLICA } from './config.js?v=27';
+import { combinar, esDelPortal, leerTexto, provinciaProbable } from './rellenar.js?v=27';
+import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=27';
 
 const DIA = 86_400_000;
 const MAX_FOTOS = 8;
@@ -1270,14 +1272,15 @@ const BOLETINES = {
 };
 /** Los que no contestaron la ultima vez pasan a rojo con los demas. */
 const boletinesEnRojo = () => boletinesSinLeer(lecturas).filter(([n]) => BOLETINES[n]).map(([n, motivo]) => [`Boletín de ${n}`, `https://${BOLETINES[n]}`, motivo]);
-const enPanel = { peticiones: [], lista: false, reloj: 0 };
+const enPanel = { peticiones: [], lista: false, reloj: 0, correos: null };
 const estadoFuente = (k) => semaforo(lecturas, k, enPanel.peticiones.find((p) => p.fuente === k)?.momento);
 const luz = ({ color, texto }) => `<span class="luz ${color}">${esc(texto)}</span>`;
 
 async function leerPanel() {
-  const [e, p, lista] = await Promise.all([datos.ejecuciones(), datos.peticiones().catch(() => []), datos.sincronizacionLista().catch(() => false)]);
+  const [e, p, lista, correos] = await Promise.all([datos.ejecuciones(), datos.peticiones().catch(() => []), datos.sincronizacionLista().catch(() => false), datos.estadoCorreos().catch(() => null)]);
   lecturas = e;
-  Object.assign(enPanel, { peticiones: p, lista });
+  Object.assign(enPanel, { peticiones: p, lista, correos });
+  if (correos?.ultimo) LEIDAS.boe_alertas = 'Alertas del Portal de Subastas del BOE, por correo'; else delete LEIDAS.boe_alertas;
 }
 
 /** De donde sale cada subasta guardada: [organismo, cuantas]. */
@@ -1297,7 +1300,7 @@ function caminosDeOrganismos() {
   const xs = deSubasta();
   return [
     ...boletinesEnRojo().map(([n, url, motivo]) => ({ n, url, motivo, color: 'rojo', texto: 'No contesta' })),
-    ...SIN_ACCESO.map(([n, url, motivo, via]) => ({ n, url, motivo, ...caminoDe(via, xs, (k) => estadoFuente(k).color === 'verde', (k) => LEIDAS[k]) })),
+    ...SIN_ACCESO.map(([n, url, motivo, via]) => ({ n, url, motivo, ...caminoDe(via, xs, (k) => estadoFuente(k).color === 'verde', (k) => LEIDAS[k], enPanel.correos?.ultimo ? { completas: !faltanBusquedas(enPanel.correos.busquedas).length } : null) })),
   ];
 }
 
@@ -1311,12 +1314,13 @@ function listaPanel() {
         ${suyas.length ? `<details><summary>${plural(total, 'subasta', 'subastas')} en curso de ${plural(suyas.length, 'entidad', 'entidades')}</summary><ul>${suyas.map(([o, n]) => `<li><span>${esc(o)}</span><span>${n}</span></li>`).join('')}</ul></details>` : ''}</div>
       <button type="button" class="boton suave" data-accion="sincronizar" data-fuente="${k}" ${x.espera ? 'disabled' : ''} aria-label="Sincronizar ${esc(nombre)}">${x.espera ? 'Leyendo…' : 'Sincronizar'}</button></li>`;
   });
-  const alertas = `<li>${luz({ color: 'naranja', texto: 'A mano' })}<div><strong>Alertas del Portal de Subastas del BOE</strong><span>Te llegan al correo. Copia una entera y pégala para guardar sus subastas.</span></div><a class="boton suave" href="#/rellenar">Pegar alerta</a></li>`;
+  const conectadas = !!enPanel.correos?.ultimo;
+  const alertas = conectadas ? '' : `<li>${luz({ color: 'naranja', texto: 'Sin conectar' })}<div><strong>Alertas del Portal de Subastas del BOE</strong><span>Te llegan al correo. Conéctalas una vez y sus subastas entrarán solas.</span></div><a class="boton suave" href="#/correos">Conectar</a></li>`;
   const caminos = caminosDeOrganismos(), de = (...cs) => caminos.filter((x) => cs.includes(x.color));
   const lista = (xs) => `<ul class="pendientes fuentes cerradas">${xs.map(({ n, url, motivo, color, texto, detalle }) => `<li>${luz({ color, texto })}<div><strong>${n}</strong><span>${detalle ? `${esc(detalle)} ` : ''}${motivo}</span></div><a class="boton suave" href="${url}" target="_blank" rel="noopener noreferrer" aria-label="Abrir ${n}">Abrir su web</a></li>`).join('')}</ul>`;
   const llegan = de('verde', 'naranja').sort((a, b) => (b.color === 'verde') - (a.color === 'verde')), no = de('rojo');
-  return plegado('Las que se leen solas', `<ul class="pendientes fuentes">${filas.join('')}${alertas}</ul>`, { junto: `<span class="num">${filas.length + 1}</span>` })
-    + plegado('Las que llegan por otra vía', `<p class="ambito">Su web no se puede leer, pero sus subastas llegan por otro sitio: en verde, todas las que publican ahí; en naranja, solo una parte o cuando pegas las alertas del correo.</p>${lista(llegan)}`, { junto: `<span class="num">${llegan.length}</span>` })
+  return plegado('Las que se leen solas', `<ul class="pendientes fuentes">${filas.join('')}${alertas}</ul>`, { junto: `<span class="num">${filas.length + (conectadas ? 0 : 1)}</span>` })
+    + plegado('Las que llegan por otra vía', `<p class="ambito">Su web no se puede leer, pero sus subastas llegan por otro sitio: en verde, todas las que publican ahí; en naranja, solo una parte, o lo que cubren tus alertas del correo.</p>${lista(llegan)}`, { junto: `<span class="num">${llegan.length}</span>` })
     + plegado('Las que no llegan', `<p class="ambito">Ábrelas tú y guarda lo que te interese con «Añadir una subasta», en Ajustes.</p>${lista(no)}`, { junto: `<span class="num">${no.length}</span>` });
 }
 
@@ -1325,7 +1329,7 @@ const cifra = (color, n, texto) => `<span class="luz ${color}"><b>${n}</b><span>
 function pintarListaPanel() {
   const caja = document.getElementById('lista-panel');
   if (!caja) return;
-  const xs = Object.keys(LEIDAS).map(estadoFuente), n = (c) => xs.filter((x) => x.color === c).length + (c === 'naranja' ? 1 : 0);
+  const xs = Object.keys(LEIDAS).map(estadoFuente), n = (c) => xs.filter((x) => x.color === c).length + (c === 'naranja' && !enPanel.correos?.ultimo ? 1 : 0);
   const grupos = [...caja.children].map((d) => d.open), abiertas = [...caja.querySelectorAll('.fuentes > li')].map((li) => [...li.querySelectorAll('details')].map((d) => d.open));
   const caminos = caminosDeOrganismos(), c2 = (c) => caminos.filter((x) => x.color === c).length;
   document.getElementById('cuenta-panel').innerHTML = [['verde', n('verde') + c2('verde'), 'al día'], ['naranja', n('naranja'), n('naranja') === 1 ? 'pendiente' : 'pendientes'], ['naranja', c2('naranja'), 'llegan en parte'], ['rojo', n('rojo'), 'sin funcionar'], ['rojo', c2('rojo'), 'no llegan']].map((x) => cifra(...x)).join('');
@@ -1366,12 +1370,34 @@ async function fuentes() {
   pintarListaPanel();
 }
 
+// ---------------------------------------------------------------- Conectar los correos de alerta
+async function correos() {
+  marco('ajustes', '<p class="cargando">Cargando…</p>', franja('Alertas del BOE por correo'));
+  const x = await intentar(async () => (await datos.estadoCorreos()) ?? {});
+  if (!x || location.hash !== '#/correos') return;
+  const faltan = faltanBusquedas(x.busquedas), parado = x.ultimo && Date.now() - new Date(x.ultimo) > 26 * 3_600_000;
+  const pasos = `<p>Un pequeño programa en tu cuenta de Google mira cada hora si hay alertas nuevas y las manda aquí. Funciona con el ordenador apagado.</p>
+    <ol class="pasos"><li>Pulsa este botón para copiar el programa:<br><button class="boton" data-accion="copiar-programa">Copiar el programa</button><div id="programa"></div></li>
+      <li>Abre <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener noreferrer">Google Apps Script</a> con la cuenta que recibe las alertas.</li>
+      <li>Borra lo que haya escrito, pega el programa (Ctrl+V) y guarda (Ctrl+S).</li>
+      <li>Arriba, comprueba que pone <b>conectar</b> y pulsa <b>Ejecutar</b>.</li>
+      <li>Google pide permiso. Como el programa es tuyo y no está en su tienda, avisa de que no lo ha verificado: pulsa <b>Configuración avanzada</b>, <b>Ir a Proyecto sin título</b> y <b>Permitir</b>.</li>
+      <li>Vuelve aquí y recarga la página.</li></ol>
+    <p class="ambito">Google solo ofrece un permiso general sobre el correo, pero el programa solo lee los mensajes de no-responder@boe.es: no envía, cambia ni borra nada. Puedes quitarle el permiso cuando quieras en tu cuenta de Google.</p>`;
+  marco('ajustes', `<a class="volver" href="#/ajustes">← Volver</a><h1>Alertas del BOE por correo</h1>
+    ${x.ultimo ? `<p>${luz(parado ? { color: 'rojo', texto: 'Parado' } : { color: 'verde', texto: 'Conectado' })} Última conexión: ${fecha(x.ultimo)}.</p>
+      ${x.busquedas.length ? `<h2>Búsquedas que han llegado</h2><ul>${x.busquedas.map((b) => `<li>${esc(b)}</li>`).join('')}</ul>` : ''}
+      ${faltan.length ? `<h2>Para que llegue todo</h2><p>Falta recibir una alerta de toda España de: <b>${faltan.join(', ')}</b>. En el <a href="https://subastas.boe.es/subastas_ava.php" target="_blank" rel="noopener noreferrer">Portal de Subastas</a>, haz la búsqueda sin elegir provincia, guárdala como alerta y pon «España» en el nombre, por ejemplo «${faltan[0]} España».</p>` : '<p>Tus alertas cubren toda España.</p>'}
+      <details${parado ? ' open' : ''}><summary>Volver a conectar</summary>${pasos}</details>` : pasos}`);
+}
+
 function ajustes() {
   const ir = (a, titulo, texto) => `<li><a href="#/${a}"><b>${titulo}</b><span>${texto}</span></a></li>`;
   const mal = problemasDeFuentes(lecturas).length;
   marco('ajustes', `<ul class="menu-ajustes">
       ${ir('fuentes', 'Estado de las fuentes', mal ? `<b class="aviso-mal">${plural(mal, 'fuente falla', 'fuentes fallan')}.</b> Mira cuál y vuelve a leerla.` : 'Todo se lee bien. Aquí puedes sincronizar cada organismo.')}
-      ${ir('rellenar', 'Pegar una alerta del BOE', 'Copia el correo entero y se guardan sus subastas.')}
+      ${ir('correos', 'Alertas del BOE por correo', 'Conéctalas y sus subastas entran solas.')}
+      ${ir('rellenar', 'Pegar una alerta o una página del BOE', 'Copia el texto entero y se guardan sus subastas.')}
       ${ir('nueva', 'Añadir una subasta', 'Escribe a mano una que hayas visto en otra web.')}
       ${ir('ayuntamientos', 'Lista de ayuntamientos', `Los ${miles(municipios.size)} de España, con las subastas que tienen ahora.`)}
     </ul>
@@ -1391,7 +1417,7 @@ let dentro = false;
 function pintar() {
   if (!dentro) return login();
   const [, seccion = 'inicio', id] = location.hash.split('/');
-  ({ inicio, favoritas, fuentes, ajustes, ayuntamientos, bancos, 'nuevo-banco': () => formularioBanco(), subasta: () => ficha(+id), nueva: () => formulario(), rellenar: () => pintarRellenar(+id), editar: () => formulario(+id) }[seccion]
+  ({ inicio, favoritas, fuentes, ajustes, ayuntamientos, correos, bancos, 'nuevo-banco': () => formularioBanco(), subasta: () => ficha(+id), nueva: () => formulario(), rellenar: () => pintarRellenar(+id), editar: () => formulario(+id) }[seccion]
     ?? (SECCIONES[seccion]?.tipo ? () => listado(seccion) : inicio))();
 }
 
@@ -1537,6 +1563,14 @@ const acciones = {
 
   },
   exportar() { bajar(`subastas-${new Date().toISOString().slice(0, 10)}.json`, 'application/json', JSON.stringify(subastas.map((s) => ({ ...s, fotos: fotosDe(s.id).map((f) => f.datos) })), null, 2)); },
+  async 'copiar-programa'(b) {
+    b.disabled = true;
+    try {
+      const texto = programaDeGoogle(SUPABASE_URL, SUPABASE_CLAVE_PUBLICA, await datos.conectarCorreos());
+      document.getElementById('programa').innerHTML = `<label>El programa, por si no se ha copiado<textarea rows="5" readonly spellcheck="false">${esc(texto)}</textarea></label>`;
+      try { await navigator.clipboard.writeText(texto); avisar('Programa copiado. Pégalo en Google Apps Script.'); } catch { avisar('Copia el texto del recuadro.', true); }
+    } finally { b.disabled = false; }
+  },
   async sincronizar(b) {
     const cual = b.dataset.fuente;
     b.disabled = true;
