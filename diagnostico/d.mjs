@@ -67,3 +67,19 @@ if (que === 'alava') {
   for (const n of ['2025/091/2025_091_02442', '2025/044/2025_044_01150', '2025/136/2025_136_03445', '2025/069/2025_069_01791']) for (const u of [`https://www.araba.eus/botha/Boletines/${n}_C.pdf`, `https://www.araba.eus/botha/Boletines/${n}_C.xml`]) { const r = await get(u), b = Buffer.from(await r.arrayBuffer()); console.log('=====', r.status, u); if (b.subarray(0, 4).toString() === '%PDF') console.log(execFileSync('pdftotext', ['-layout', '-', '-'], { input: b }).toString().slice(0, 900)); else console.log(b.toString('latin1').slice(0, 900)); }
 }
 if (que === 'hoy') { const t = await (await get('https://www.araba.eus/botha/Inicio/SGBO5001.aspx')).text(); const { BOLETINES } = await import('../lectores/analizar_boletines.mjs'); console.log([...t.matchAll(/id='TitSeccion\d'>(?:<a[^>]*><\/a>)?([^<]*)</g)].map((m) => m[0]).join('\n').slice(0, 2500)); console.log(BOLETINES['Álava'].leer(t).map((x) => `${x.quien} | ${x.titulo}`).join('\n').slice(0, 6000)); }
+if (que === 'ventas') {
+  const dias = Array.from({ length: 365 }, (_, i) => i), Q = /\badif\b|sepes|casa 47|infraestructuras ferroviarias|incas[oò]l|catal[aà] del s|castilla.la mancha|foral de|extremadura|tribut[aà]ria valenciana|vivienda y suelo/i, out = new Map(), perdidas = new Map(); let n = 0;
+  await Promise.all([1, 2, 3, 4, 5].map(async () => { for (let i; (i = dias.shift()) != null;) { const f = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10), j = await sum(f.replaceAll('-', '')).catch(() => null); if (!j) continue; n++; const ya = new Set(anunciosDeSubasta(j).map((a) => a.id));
+    for (const di of l(j.data?.sumario?.diario)) for (const s of l(di.seccion)) if (String(s.codigo).startsWith('5')) for (const dep of l(s.departamento)) for (const x of [...l(dep.item), ...l(dep.epigrafe).flatMap((e) => l(e.item))]) {
+      if (!/subasta|enajenaci|enajenar|\bventa\b|alienaci/i.test(x.titulo)) continue;
+      const t = `${f} ${x.identificador} ${dep.nombre} | ${x.titulo.slice(0, 210)}`;
+      if (Q.test(`${dep.nombre} ${x.titulo}`)) out.set(x.identificador, `${ya.has(x.identificador) ? 'LEIDA' : 'NO'} ${t}`); else if (!ya.has(x.identificador)) perdidas.set(x.identificador, t); } } }));
+  console.log('dias', n); console.log([...out.values()].sort().join('\n')); console.log('--- no leidas', perdidas.size); console.log([...perdidas.values()].sort().reverse().slice(0, 60).join('\n'));
+}
+if (que === 'vasco') {
+  const b = 'https://api.euskadi.eus/procurements/contracting-notices';
+  const pocos = async (u) => { try { const r = await fetch(u, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(25_000) }); return [r.status, await r.text()]; } catch (e) { return [0, e.message]; } };
+  const res = await Promise.all([`${b}?_elements=2&lang=SPANISH&currentPage=1&object=enajenacion`, `${b}?_elements=2&lang=SPANISH&currentPage=1&text=enajenacion`, `${b}?_elements=2&lang=SPANISH&currentPage=1&contract-name=enajenacion`, `${b}?_elements=2&lang=SPANISH&currentPage=1&title=enajenacion`, `${b}/types`, `${b}/authorities?lang=SPANISH&_elements=3`, `${b}/contracting-types?lang=SPANISH`].map(async (u) => [u, ...await pocos(u)]));
+  for (const [u, s, t] of res) { let j = {}; try { j = JSON.parse(t); } catch {} console.log('==', s, u, 'total', j.totalItems, l(j.items).slice(0, 2).map((x) => x.object ?? JSON.stringify(x)).join(' || ').slice(0, 500), s === 200 && !j.items ? t.slice(0, 600) : ''); }
+  for (const u of ['https://api.euskadi.eus/procurements/v3/api-docs', 'https://api.euskadi.eus/procurements/openapi.json', 'https://opendata.euskadi.eus/api-procurements/?api=procurements']) { const [s, t] = await pocos(u); console.log('==', s, u, t.length, [...new Set([...t.matchAll(/"name":\s*"([^"]+)",\s*"in":\s*"query"/g)].map((m) => m[1]))].join(','), [...new Set([...t.matchAll(/https?:[^"' ]*(?:openapi|swagger|api-docs|\.ya?ml)[^"' ]*/g)].map((m) => m[0]))].slice(0, 6).join(' ')); }
+}

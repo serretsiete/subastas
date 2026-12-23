@@ -43,7 +43,17 @@ function puebloDe(titulo, municipios) {
 const MINUSCULAS = /^(?:de|del|la|las|los|el|y|i)$/i;
 const enTitulo = (s) => s.toLowerCase().split(' ').map((w, i) => (i && MINUSCULAS.test(w) ? w : w.replace(/\p{L}/u, (c) => c.toUpperCase()))).join(' ');
 
-const nombreDe = (s) => enTitulo(s.replace(/\.$/, '').replace(/\s*-\s*/g, ' - ')).replace(/(?<=\s)(?:E|En|Para|Por|A|D'|Dels|Les|Els)(?=\s)/g, (x) => x.toLowerCase());
+const nombreDe = (s) => enTitulo(s.replace(/\.$/, '').replace(/\s*-\s*/g, ' - ')).replace(/(?<=\s)(?:E|En|Para|Por|A|Con)(?=\s)/g, (x) => x.toLowerCase()).replace(/ de a coruña$/i, ' de A Coruña').replace(/\bD'(\p{Ll})/gu, (_, l) => `d'${l.toUpperCase()}`).replace('( Opaef)', '(OPAEF)');
+const CCAA = [[/catalu/i, 'Cataluña'], [/canaria/i, 'Canarias'], [/andaluc/i, 'Andalucía'], [/valenciana/i, 'Comunitat Valenciana'], [/extremadura/i, 'Extremadura'], [/castilla.la mancha/i, 'Castilla-La Mancha'], [/castilla y le/i, 'Castilla y León'], [/galicia/i, 'Galicia'], [/arag[oó]n/i, 'Aragón'], [/pa[ií]s vasco|euskadi/i, 'País Vasco']];
+/** Agencia autonomica, diputacion o ayuntamiento que anuncia, y de donde es. Su numero de subasta suele empezar por el codigo postal de su sede. */
+function entidadQueSubasta(titulo, departamento, id, { provincias, municipios }) {
+  const pueblo = titulo.match(/ayuntamiento de (.+)$/i)?.[1], local = pueblo && puebloDe(pueblo.replace(/\s+-\s+/g, '/'), municipios)?.prov;
+  const ccaa = !pueblo && CCAA.find(([r]) => r.test(titulo))?.[1], cp = id.match(/^SUB-\w+-\d{4}-(\d{2})\d{3}00/)?.[1];
+  const suya = ccaa ? null : local ?? (pueblo ? null : buscarProvincia(titulo, provincias)), prov = suya ?? (!ccaa && provincias.some((p) => p.cod === cp) ? cp : null);
+  // "Direccion General de Tributos" no dice de que comunidad.
+  const anonima = !ccaa && !suya && /^(?:sub)?direcci/i.test(titulo);
+  return { organismo: nombreDe(titulo) + (anonima ? ` · ${nombreDe(departamento)}` : ''), detalles: prov ? { prov_organismo: prov } : ccaa ? { ccaa_organismo: ccaa } : {} };
+}
 /** Juzgado que anuncia, con su provincia si se reconoce. El BOE solo pone el nombre del partido. */
 export function juzgadoDe(tal, municipios) {
   const titulo = tal.replace(/^juzgado.*?\bn\S*\s*\d+\s+de\s+/i, '');
@@ -218,16 +228,20 @@ export function analizar({ id, titulo, departamento, juzgado, entidad, fecha, ht
     };
   }
 
-  if (entidad && !portal) return null; // otro anuncio suyo, no una subasta
+  if (entidad) {
+    if (!portal) return null; // otro anuncio suyo, no una subasta
+    const { organismo, detalles } = entidadQueSubasta(titulo, departamento, portal[1], { provincias, municipios });
+    return { ...base, id_oficial: portal[1], enlace: portal[0], organismo, titulo: `Subasta ${portal[1]}`, lotes: [{ tipo: 'sin_clasificar', descripcion: null, detalles }] };
+  }
   if (portal) {
     // Estos anuncios solo traen el identificador: ni bien, ni precio, ni fechas.
     const unidad = titulo.match(/SUBASTAS[\s.]+(?:SEDE\s+)?(.+)$/i)?.[1]?.trim() ?? null;
-    const esAeat = portal[1].startsWith('SUB-AT-'), prov = provinciaDe(unidad ?? '', provincias, municipios) ?? buscarProvincia(entidad ? titulo : departamento, provincias);
+    const esAeat = portal[1].startsWith('SUB-AT-'), prov = provinciaDe(unidad ?? '', provincias, municipios) ?? buscarProvincia(departamento, provincias);
     // Hacienda agrupa a veces por comunidades enteras.
     const ccaa = !prov && unidad ? provincias.find((p) => esencia(p.ccaa) === esencia(unidad))?.ccaa : null;
     return {
       ...base, id_oficial: portal[1], enlace: portal[0],
-      organismo: esAeat ? `Agencia Tributaria${unidad ? ` · ${unidad}` : ''}` : entidad ? nombreDe(titulo) : departamento,
+      organismo: esAeat ? `Agencia Tributaria${unidad ? ` · ${unidad}` : ''}` : departamento,
       titulo: `Subasta ${portal[1]}`,
       lotes: [{ tipo: 'sin_clasificar', descripcion: null, detalles: prov ? { prov_organismo: prov } : ccaa ? { ccaa_organismo: ccaa } : {} }],
     };

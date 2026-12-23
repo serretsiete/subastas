@@ -199,7 +199,7 @@ export const BOLETINES = {
   Álava: {
     prov: '01', ultimo: 'https://www.araba.eus/botha/Inicio/SGBO5001.aspx',
     // Cada anuncio sale en euskera y en castellano: valen los segundos (_C).
-    leer: (h) => porCabeceras(h, /id='TitSeccion2'>(?:<a[^>]*><\/a>)?(?<quien>[^<]*)</, /href="\.\.\/Busquedas\/Resultado\.aspx\?File=(?<u>Boletines\/[^"&]*_C)\.xml[^"]*"[^>]*>(?<t>[^<]+)<\/a>/, (g) => ({ titulo: limpiar(g.t), url: `https://www.araba.eus/botha/${g.u}.pdf` })),
+    leer: (h) => porCabeceras(h, /id='TitSeccion[23]'>(?:<a[^>]*><\/a>)?(?<quien>[^<]*)</, /href="\.\.\/Busquedas\/Resultado\.aspx\?File=(?<u>Boletines\/[^"&]*_C)\.xml[^"]*"[^>]*>(?<t>[^<]+)<\/a>/, (g) => ({ titulo: limpiar(g.t), url: `https://www.araba.eus/botha/${g.u}.pdf` })),
   },
   Soria: {
     prov: '42', ultimo: 'https://bop.dipsoria.es/index.php/mod.menus/mem.detalle/idmenu.147',
@@ -312,7 +312,9 @@ function municipioNombrado(texto, municipios, provs) {
 /** Un anuncio del sumario pasa a subasta solo si vende un bien; si no, null. */
 export function analizarBoletin({ quien, titulo, url }, nombre, publicada, { municipios, provincias = [] }) {
   const { prov, provs, clave } = BOLETINES[nombre];
-  const asunto = provs ? asuntoDe(titulo).replace(/\bVenta de Baños\b/gi, 'V. de Baños') : titulo;
+  // La Hacienda de Alava vende asi lo que quedo sin pujas: no es una venta ya acabada. Firma con el nombre de su departamento, y repite titulos.
+  const foral = nombre === 'Álava' && /^(?:anuncios de )?(?:orden foral|departamento|direcci[oó]n|servicio|diputaci[oó]n foral)/i.test(quien ?? '');
+  const asunto = provs ? asuntoDe(titulo).replace(/\bVenta de Baños\b/gi, 'V. de Baños') : foral ? titulo.replace(/\bmediante gesti[oó]n y adjudicaci[oó]n directas?/i, 'directa de bienes embargados') : titulo;
   if (!VENTA.test(asunto) || (NO_VENTA.test(asunto) && !(provs && /venta forzosa/i.test(asunto))) || NO_BIENES.test(asunto) || RUIDO.test(asunto.replace(DESTINO, '')) || (provs && RUIDO_AUTONOMICO.test(asunto)) || YA_LEIDOS.test(quien ?? '')) return null;
   const texto = sinPersonas(asunto);
   if (!VENTA.test(texto)) return null;
@@ -331,8 +333,8 @@ export function analizarBoletin({ quien, titulo, url }, nombre, publicada, { mun
   const suyo = pueblo && lugar && municipioExacto(lugar, municipios, donde) === cod;
   const bonito = frase(texto), corto = bonito.length > 220 ? `${bonito.slice(0, 219).trimEnd()}…` : bonito;
   return {
-    id_oficial: `BOP-${clave ?? prov}-${publicada.slice(0, 4)}-${huella(sinAcentos(`${quien ?? ''} ${titulo}`))}`, fuente: 'boletines',
-    organismo: (suyo ? null : quien) || (pueblo && (suyo || !provs) ? `Ayuntamiento de ${pueblo}` : `Boletín Oficial de ${nombre}`),
+    id_oficial: `BOP-${clave ?? prov}-${publicada.slice(0, 4)}-${huella(sinAcentos(`${quien ?? ''} ${titulo}${foral ? ` ${url}` : ''}`))}`, fuente: 'boletines',
+    organismo: foral ? 'Diputación Foral de Álava' : (suyo ? null : quien) || (pueblo && (suyo || !provs) ? `Ayuntamiento de ${pueblo}` : `Boletín Oficial de ${nombre}`),
     titulo: corto[0].toUpperCase() + corto.slice(1), publicada, enlace: url,
     lotes: [{
       tipo, descripcion: bonito.slice(0, 1500), cod_provincia: suProvincia, cod_municipio: cod,
