@@ -1,6 +1,6 @@
 // Inmuebles de bancos. Sus portales no dejan copiar los anuncios: aqui solo se preparan
 // los enlaces y se reconocen los que se guardan a mano. Sin pantalla, para poder probarlo.
-import { sinAcentos } from './calculos.js?v=34';
+import { sinAcentos } from './calculos.js?v=35';
 
 export const CLASES_BANCO = { vivienda: 'Viviendas', garaje: 'Garajes', local: 'Locales y naves', terreno: 'Terrenos' };
 export const PROVINCIAS_BANCO = ['25', '08', '17', '43'];

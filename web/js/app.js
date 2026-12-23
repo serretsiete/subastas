@@ -1,14 +1,14 @@
-import { datos, MODO_PRUEBA } from './datos.js?v=34';
-import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir, oficiales } from './imagenes.js?v=34';
-import { ORIGEN, FILTRO_VACIO, LOCAL, cumple, deposito, distancia, precioDe, provDe, quizaTerminada, boletinesSinLeer, caminoDe, problemasDeFuentes, salida, semaforo, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=34';
-import { CLASES_BANCO, DIAS_REVISION, PROVINCIAS_BANCO, conPrecio, deBanco, enIdealista, porRevisar, portalDe, portales, preciosDe, revisadoEl, ultimoCambio } from './bancos.js?v=34';
-import { FASES, FASES_BANCO, calendario, coste, parecidas, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=34';
-import { enCanarias, pintarMapa } from './mapa.js?v=34';
-import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=34';
-import { faltanBusquedas, programaDeGoogle } from './correos.js?v=34';
-import { SUPABASE_URL, SUPABASE_CLAVE_PUBLICA } from './config.js?v=34';
-import { combinar, esDelPortal, leerTexto, provinciaProbable } from './rellenar.js?v=34';
-import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=34';
+import { datos, MODO_PRUEBA } from './datos.js?v=35';
+import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir, oficiales } from './imagenes.js?v=35';
+import { ORIGEN, FILTRO_VACIO, LOCAL, cumple, deposito, distancia, precioDe, provDe, quizaTerminada, boletinesSinLeer, caminoDe, problemasDeFuentes, salida, semaforo, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=35';
+import { CLASES_BANCO, DIAS_REVISION, PROVINCIAS_BANCO, conPrecio, deBanco, enIdealista, porRevisar, portalDe, portales, preciosDe, revisadoEl, ultimoCambio } from './bancos.js?v=35';
+import { FASES, FASES_BANCO, calendario, coste, parecidas, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=35';
+import { enCanarias, pintarMapa } from './mapa.js?v=35';
+import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=35';
+import { faltanBusquedas, programaDeGoogle } from './correos.js?v=35';
+import { SUPABASE_URL, SUPABASE_CLAVE_PUBLICA } from './config.js?v=35';
+import { combinar, esDelPortal, leerTexto, provinciaProbable } from './rellenar.js?v=35';
+import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=35';
 
 const DIA = 86_400_000;
 const MAX_FOTOS = 8;
@@ -584,7 +584,7 @@ function pintarResultados(clave) {
     ${incompletas ? `<p class="ambito">${plural(incompletas, 'no publica', 'no publican')} algún dato de los que filtras. Se muestran igual para que no se te escapen.</p>` : ''}
     ${enMapa[clave] ? '<div id="mapa" class="lienzo"></div><p class="ambito" id="nota-mapa"></p><div id="del-lugar"></div>' : tipo === 'sin_clasificar' ? pendientesHtml(con.slice(0, tope)) : con.length || !sin.length ? rejilla(con.slice(0, tope), tipo, todos.length ? 'Ninguna subasta cumple estos filtros. Prueba a quitar alguno.' : 'Todavía no hay subastas en esta sección. Aparecerán al leerlas o añadirlas.') : ''}
     ${con.length > tope && !enMapa[clave] ? `<div class="mas"><button type="button" class="boton suave" data-accion="mas" data-seccion="${clave}">Ver más (${con.length - tope})</button></div>` : ''}
-    ${viejas.length ? plegado('Probablemente terminadas', `<p class="ambito">Se publicaron hace 25 días o más y no se sabe su fecha de cierre. Casi todas cierran antes de 27 días, pero alguna puede seguir abierta: compruébalo en el portal. La web las revisa cada noche y las borra solas unos 30 días después de terminar.</p>${pendientesHtml(viejas)}`, { junto: `<span class="num">${viejas.length}</span>` }) : ''}
+    ${viejas.length ? plegado('Probablemente terminadas', `<p class="ambito">Se publicaron hace 25 días o más y no se sabe su fecha de cierre. Casi todas cierran antes de 27 días, pero alguna puede seguir abierta: ninguna se borra hasta comprobarlo.</p><p><a class="boton suave" href="#/comprobar">Comprobar si han terminado</a></p>${pendientesHtml(viejas)}`, { junto: `<span class="num">${viejas.length}</span>` }) : ''}
     ${!vacias && sin.length && !enMapa[clave] ? plegado('Con pocos datos', `<p class="ambito">Estos anuncios no publican el precio ni las características, o no dicen dónde está el bien.</p>${rejilla(sin, tipo)}`, { junto: `<span class="num">${sin.length}</span>`, abierto: !con.length }) : ''}`;
   if (enMapa[clave]) intentar(() => mapaDe(r, tipo, f));
 }
@@ -1180,23 +1180,31 @@ async function guardarFormulario(form) {
 }
 
 // ---------------------------------------------------------------- Rellenar con el texto del portal o de una alerta
-function pintarRellenar(id) {
-  const s = id ? buscarSubasta(id) : null, enlace = urlSegura(s?.enlace);
+const porComprobar = () => subastas.filter((s) => quizaTerminada(s) && s.estado === 'activa');
+function pintarRellenar(id, comprobar = false) {
+  const s = id ? buscarSubasta(id) : null, enlace = urlSegura(s?.enlace), dudosas = comprobar ? porComprobar() : [];
+  // Ninguna ha cerrado antes de los 20 dias de pujas.
+  const desde = Math.min(...dudosas.map((x) => Date.parse(x.publicada))) + 20 * DIA, dia = (t) => new Date(t).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Madrid' });
   if (id && !s) return ficha(id);
   marco('', `
     <a class="volver" href="${s ? `#/subasta/${id}` : '#/clasificar'}">← ${s ? 'Volver a la ficha' : 'Volver'}</a>
-    <h1>${s ? 'Rellenar' : 'Rellenar varias'}</h1>
+    <h1>${s ? 'Rellenar' : comprobar ? 'Comprobar si han terminado' : 'Rellenar varias'}</h1>
     ${s ? `<p>${esc(s.titulo)} · ${esc(s.id_oficial)}</p>
     <ol class="pasos"><li>${enlace ? `<a href="${enlace}" target="_blank" rel="noopener noreferrer">Abre esta subasta en el portal</a>` : 'Abre esta subasta en el portal'}.</li>
       <li>Selecciona toda la página (Ctrl+A), cópiala (Ctrl+C) y pégala aquí (Ctrl+V).</li>
       <li>Haz lo mismo con las pestañas «Bienes» o «Lotes» y «Autoridad gestora», una debajo de otra.</li></ol>`
+    : comprobar ? (dudosas.length ? `<p><b>${plural(dudosas.length, 'subasta', 'subastas')}</b> sin comprobar. Ninguna se borra hasta que el portal diga que ha terminado.</p>
+    <ol class="pasos"><li><a href="https://subastas.boe.es/subastas_ava.php" target="_blank" rel="noopener noreferrer">Abre el buscador del Portal de Subastas</a>.</li>
+      <li>En el estado elige <b>Cualquiera</b>. En «Fecha fin Subasta» pon de <b>${dia(desde)}</b> a <b>${dia(Date.now() - DIA)}</b>. En «Resultados por página», <b>500</b>. Pulsa Buscar.</li>
+      <li>Selecciona toda la página (Ctrl+A), cópiala (Ctrl+C) y pégala aquí (Ctrl+V). Si hay más páginas, repítelo con cada una.</li></ol>
+    <p class="ambito">Solo se actualizan las que ya tienes. Las terminadas se borran solas unos 30 días después de cerrar.</p>` : '<p>No hay ninguna por comprobar.</p>')
     : `<p>Con una sola copia se completan hasta 500 subastas:</p>
     <ol class="pasos"><li><a href="https://subastas.boe.es/subastas_ava.php" target="_blank" rel="noopener noreferrer">Abre el buscador del Portal de Subastas</a>.</li>
       <li>Elige <b>Celebrándose</b>, el tipo de bien (por ejemplo, <b>Inmuebles</b>) y, en «Resultados por página», <b>500</b>. Pulsa Buscar.</li>
       <li>Selecciona toda la página (Ctrl+A), cópiala (Ctrl+C) y pégala aquí (Ctrl+V). Si hay más páginas, repítelo con cada una.</li></ol>
     <p class="ambito">También puedes pegar un correo de alerta entero, o varios seguidos.</p>`}
-    <form data-form="rellenar" data-id="${id || ''}">
-      ${s ? '' : `<div class="campos"><label>¿Qué tipo de bien has elegido?<select name="pista">${opcion('', 'No lo sé', '')}${opcion('inmueble', 'Inmuebles', '')}${opcion('vehiculo', 'Vehículos', '')}${opcion('pertenencia', 'Otros bienes muebles', '')}</select></label>
+    <form data-form="rellenar" data-id="${id || ''}" ${comprobar ? 'data-comprobar' : ''}>
+      ${s || comprobar ? '' : `<div class="campos"><label>¿Qué tipo de bien has elegido?<select name="pista">${opcion('', 'No lo sé', '')}${opcion('inmueble', 'Inmuebles', '')}${opcion('vehiculo', 'Vehículos', '')}${opcion('pertenencia', 'Otros bienes muebles', '')}</select></label>
       <label>¿Qué provincia has elegido?<select name="prov">${opcion('', 'Ninguna o varias', '')}${provincias.map((p) => opcion(p.cod, p.nombre, '')).join('')}</select></label></div>`}
       <label>Texto copiado<textarea name="pegado" rows="9" spellcheck="false"></textarea></label>
       <div id="entendido" aria-live="polite"></div>
@@ -1216,8 +1224,10 @@ function entender(form) {
   if (!s && lista.some((x) => !x.id)) return { cambios: [], motivo: 'Falta el identificador de la subasta (SUB-…). Copia también la pestaña de información general.' };
   const fuera = s ? lista.filter((x) => !suya(x)) : lista.filter((x) => descartadas.has(x.id)), ids = fuera.map((x) => x.id).join(', ');
   const nota = !fuera.length ? '' : s ? `El texto trae también datos de otra subasta (${ids}). Esos no se guardan aquí.` : `${fuera.length === 1 ? 'Hay una que descartaste y se queda' : `Hay ${fuera.length} que descartaste y se quedan`} fuera: ${ids}.`;
-  const buenas = lista.filter((x) => !fuera.includes(x));
-  if (!buenas.length) return { cambios: [], motivo: nota };
+  // Una terminada que no estaba guardada no interesa; al comprobar, ninguna nueva.
+  const sobra = (x) => !s && ('comprobar' in form.dataset || ['finalizada', 'cancelada'].includes(x.estado)) && !subastas.some((y) => y.id_oficial === x.id);
+  const buenas = lista.filter((x) => !fuera.includes(x) && !sobra(x));
+  if (!buenas.length) return { cambios: [], motivo: nota || 'Ninguna de estas subastas está en tu web. Prueba con la página siguiente.' };
   return { nota, cambios: buenas.map((x) => {
     const previa = s ?? subastas.find((y) => y.id_oficial === x.id) ?? null;
     return { previa, p: combinar(previa, x, [...municipios]) };
@@ -1250,6 +1260,7 @@ async function guardarRellenado(form) {
   await recargar();
   if (fallos.length) return avisar(`No se han podido guardar ${fallos.length}: ${fallos.slice(0, 3).join(', ')}.`, true);
   avisar(cambios.length === 1 ? 'Datos guardados.' : `${cambios.length} subastas guardadas.`);
+  if ('comprobar' in form.dataset) return pintarRellenar(0, true); // para pegar la pagina siguiente
   location.hash = cambios.length === 1 ? `#/subasta/${ultima}` : '#/inicio';
 }
 
@@ -1419,7 +1430,7 @@ let dentro = false;
 function pintar() {
   if (!dentro) return login();
   const [, seccion = 'inicio', id] = location.hash.split('/');
-  ({ inicio, favoritas, fuentes, ajustes, ayuntamientos, correos, bancos, 'nuevo-banco': () => formularioBanco(), subasta: () => ficha(+id), nueva: () => formulario(), rellenar: () => pintarRellenar(+id), editar: () => formulario(+id) }[seccion]
+  ({ inicio, favoritas, fuentes, ajustes, ayuntamientos, correos, bancos, 'nuevo-banco': () => formularioBanco(), subasta: () => ficha(+id), nueva: () => formulario(), rellenar: () => pintarRellenar(+id), comprobar: () => pintarRellenar(0, true), editar: () => formulario(+id) }[seccion]
     ?? (SECCIONES[seccion]?.tipo ? () => listado(seccion) : inicio))();
 }
 
