@@ -371,6 +371,26 @@ async function base() {
   igual('Meses leídos: se apuntan una vez', +(await uno('select count(*) from public.meses_leidos')), 1);
   await como('authenticated', YO);
   await falla('La web no puede apuntar meses', () => db.query(`select public.apuntar_mes('a', '202610')`));
+
+  // Subastas del portal sin fecha: se dan por terminadas a los 40 dias del anuncio y se borran a los 54.
+  await db.exec('reset role; delete from public.subastas');
+  await como('service_role');
+  const hace = (d) => en(-d).slice(0, 10), portal = (id, d, extra) => importar({ ...boe(id), publicada: hace(d), ...extra });
+  await portal('SUB-JA-55', 55); // de antes de este cambio: se recalcula
+  await db.exec('reset role');
+  await db.exec(await texto('../supabase/15_terminadas.sql'));
+  await como('service_role');
+  for (const d of [30, 42]) await portal(`SUB-JA-${d}`, d);
+  await portal('SUB-JA-FAV', 60);
+  await portal('SUB-JA-REP', 60);
+  await portal('SUB-JA-REP', 3); // el BOE la vuelve a anunciar
+  await portal('SUB-JA-CON', 60, { fin: en(4) });
+  await portal('SUB-JA-SUS', 60, { estado: 'suspendida' });
+  await portal('BOP-1', 60);
+  await db.exec(`reset role; insert into public.seguimiento (subasta_id, favorita) select id, true from public.subastas where id_oficial = 'SUB-JA-FAV'`);
+  igual('Sin fecha: solo se borra la que terminó hace más de 30 días', [await uno('select public.mantenimiento()'), (await db.query('select id_oficial, estado from public.subastas order by 1')).rows.map((r) => `${r.id_oficial} ${r.estado}`).sort()],
+    [1, ['BOP-1 activa', 'SUB-JA-30 activa', 'SUB-JA-42 finalizada', 'SUB-JA-CON activa', 'SUB-JA-FAV activa', 'SUB-JA-REP activa', 'SUB-JA-SUS suspendida']]);
+  await falla('La web sigue sin poder ejecutar la limpieza', async () => { await como('authenticated', YO); await db.query('select public.mantenimiento()'); });
 }
 
 async function avisos() {
