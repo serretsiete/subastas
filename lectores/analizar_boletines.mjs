@@ -7,6 +7,8 @@ import { municipioExacto, municipioTras } from './lugares.mjs';
 const VENTA = /enajenaci|enajenar|subasta|alienaci|alienar|subhasta|\balleaci[oó]n|\ballea(?:r|mento)\b|\bpoxa\b|\bventa\b|\bvenda\b/i;
 // Palabras de anuncios que hablan de ventas sin vender un bien, o de ventas ya acabadas.
 const RUIDO = /ordenan[zç]a|reglament|ambulante|no sedentaria|proyecto|presupuest|pressupost|cr[eé]dit|adjudica|formalizaci|desiert|precios? p[uú]blico|\btasas?\b|loter|actividad|exposici[oó]n|informaci[oó]n p[uú]blica|puntos? de venta|delegaci[oó]n|avocaci|competenc|notificaci|impuesto|establecimiento|explotaci[oó]n|trufa|aproveitament|madeir|chop[oe]|\b[aá]rbol|\ble[nñ]a|correcci[oó]n de error|orzament|\btaxas?\b|desistimiento|suspensi[oó]n|anulaci/i;
+// Para que se usara lo vendido no dice si es una venta: "inmueble para destinarlo a explotacion ganadera".
+const DESTINO = /\b(?:para destinarl[oa]s?|con destino|destinad[oa]s?) a\b[\s\S]*$/i;
 const YA_LEIDOS = /juzgado|tribunal|delegaci[oó]n (?:especial )?de econ|agencia (?:estatal|tributaria)|tesorer[ií]a general/i;
 
 const dos = (n) => String(n).padStart(2, '0');
@@ -311,7 +313,7 @@ function municipioNombrado(texto, municipios, provs) {
 export function analizarBoletin({ quien, titulo, url }, nombre, publicada, { municipios, provincias = [] }) {
   const { prov, provs, clave } = BOLETINES[nombre];
   const asunto = provs ? asuntoDe(titulo).replace(/\bVenta de Baños\b/gi, 'V. de Baños') : titulo;
-  if (!VENTA.test(asunto) || (NO_VENTA.test(asunto) && !(provs && /venta forzosa/i.test(asunto))) || NO_BIENES.test(asunto) || RUIDO.test(asunto) || (provs && RUIDO_AUTONOMICO.test(asunto)) || YA_LEIDOS.test(quien ?? '')) return null;
+  if (!VENTA.test(asunto) || (NO_VENTA.test(asunto) && !(provs && /venta forzosa/i.test(asunto))) || NO_BIENES.test(asunto) || RUIDO.test(asunto.replace(DESTINO, '')) || (provs && RUIDO_AUTONOMICO.test(asunto)) || YA_LEIDOS.test(quien ?? '')) return null;
   const texto = sinPersonas(asunto);
   if (!VENTA.test(texto)) return null;
   const lugar = quien?.replace(/\s*\([^)]*\)\s*$/, '').replace(DE_PUEBLO, '').trim();
