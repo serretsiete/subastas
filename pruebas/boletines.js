@@ -49,6 +49,11 @@ const pueblos = { Granada: 'La Zubia', Huesca: 'Benasque', Sevilla: 'Mairena del
 
 export async function boletines(igual, lugares) {
   const pasar = (n, x) => analizarBoletin(x, n, '2026-12-22', lugares);
+  const cab = (n, t) => `<p id='TitSeccion${n}'>${n === 2 ? "<a name='x'></a>" : ''}${t}</p>`, anun = (n, t) => `<a href="../Busquedas/Resultado.aspx?File=Boletines/2026/143/2026_143_0${n}_C.xml&hl=">${t}</a>`;
+  igual('Álava: firma cada ayuntamiento, y no «Municipios»', BOLETINES.Álava.leer(cab(2, 'Anuncios de Diputacion Foral de Álava') + cab(3, 'Departamento (Departamento de Hacienda)') + anun(1, 'A') + cab(2, 'Udalak') + cab(2, 'Municipios') + cab(3, 'AMURRIOKO UDALA') + cab(3, 'AYUNTAMIENTO DE AMURRIO') + anun(2, 'B')).map((x) => x.quien), ['Departamento (Departamento de Hacienda)', 'AYUNTAMIENTO DE AMURRIO']);
+  const alava = (titulo, url = 'https://www.araba.eus/botha/Boletines/2026/1.pdf') => pasar('Álava', { quien: 'DEPARTAMENTO DE HACIENDA, FINANZAS Y PRESUPUESTOS', titulo, url }), edicto = 'Edicto – Providencia y anuncio de subasta de bienes inmuebles';
+  igual('Hacienda Foral de Álava: subastas, ventas directas y títulos repetidos', [alava(edicto).organismo, alava(edicto).lotes[0].tipo, alava(edicto).id_oficial === alava(edicto, 'https://x/2.pdf').id_oficial, alava('Anuncio de venta mediante gestión y adjudicación directas')?.titulo, alava('Anuncio de adjudicación de obras y venta')],
+    ['Diputación Foral de Álava', 'inmueble', false, 'Anuncio de venta directa de bienes embargados', null]);
   for (const [n, b] of Object.entries(BOLETINES)) {
     const xs = b.leer(muestras[n], 'https://x.es/1.pdf'), s = pasar(n, xs[0]);
     igual(`Boletín de ${n}`, [xs.length, s?.organismo.toLowerCase(), s?.lotes[0].tipo, /^https:\/\/\S+$/.test(s?.enlace ?? '')], [1, (n === 'Andalucía' ? 'Ayuntamientos' : `ayuntamiento de ${pueblos[n]}`).toLowerCase(), 'inmueble', true]);

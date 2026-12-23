@@ -70,9 +70,10 @@ export function caminoDe(via, subastas, sana, nombre, alertas = null, pasadas = 
   if (via?.provs && !solas.length && antes) return { color: 'naranja', texto: 'Llega en parte', detalle: `Las ventas que sus ayuntamientos publican en otros sitios sí llegan: ahora no hay ninguna abierta, pero en el último año ${antes === 1 ? 'llegó 1' : `llegaron ${antes}`}. Las que solo salgan en este boletín, no.` };
   if (via?.provs && via.boe && !solas.length) return { color: 'naranja', texto: 'Llega en parte', detalle: 'Las subastas que los organismos de aquí anuncian en el BOE sí llegan; ahora no hay ninguna guardada. Las que solo salgan en este boletín, no.' };
   if (via?.provs) return solas.length ? { color: 'naranja', texto: 'Llega en parte', detalle: `Las ventas que sus ayuntamientos publican en otros sitios sí llegan: ${cuantas(solas)}. Las que solo salgan en este boletín, no.` } : { color: 'rojo', texto: 'No llega', detalle: '' };
-  if (via?.boe) {
-    const detalle = `Anuncia sus subastas en el BOE, que se lee cada día${suyas.length ? `: ${cuantas(suyas)}` : '. Ahora no hay ninguna guardada'}. El anuncio trae el enlace, pero no dice qué se vende: eso lo completan las alertas del correo.`;
-    return sana('boe_api') ? { color: 'verde', texto: 'Llega', detalle } : { color: 'naranja', texto: 'Llega, con retraso', detalle };
+  if (via?.boe || via?.boletin) {
+    const detalle = via.boletin ? `Publica sus subastas en el ${via.boletin}, que se lee cada día${suyas.length ? `: ${cuantas(suyas)}` : '. Ahora no hay ninguna guardada'}. El precio y el plazo están en el anuncio.`
+      : `Anuncia sus subastas en el BOE, que se lee cada día${suyas.length ? `: ${cuantas(suyas)}` : '. Ahora no hay ninguna guardada'}. El anuncio trae el enlace, pero no dice qué se vende: eso lo completan las alertas del correo.`;
+    return sana(via.boletin ? 'boletines' : 'boe_api') ? { color: 'verde', texto: 'Llega', detalle } : { color: 'naranja', texto: 'Llega, con retraso', detalle };
   }
   if (via?.portal && alertas) {
     if (!sana('boe_alertas')) return { color: 'naranja', texto: 'Llega, con retraso', detalle: 'Subasta en el portal del BOE. Llega con las alertas del correo, que hoy no están al día.' };
