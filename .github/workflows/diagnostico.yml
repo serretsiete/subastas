@@ -5,7 +5,7 @@ jobs:
   d:
     runs-on: ubuntu-latest
     timeout-minutes: 12
-    strategy: { fail-fast: false, matrix: { que: [boe, catalogo] } }
+    strategy: { fail-fast: false, matrix: { que: [justicia, asturias, catalogos, portales] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
