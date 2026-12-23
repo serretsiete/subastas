@@ -1,9 +1,9 @@
 -- Subastas del Portal del BOE de las que solo se sabe cuando se anunciaron. Pegar en SQL Editor y pulsar Run.
 -- El plazo legal de pujas es de 20 dias. En 532 subastas con las dos fechas (diciembre de 2026), el 97 % cerro
 -- entre 23 y 27 dias despues del anuncio y la que mas tardo, a los 38. Por eso:
---   * a los 40 dias se da por terminada;
---   * a los 54 (24 del plazo y 30 mas) se borra.
--- Lo hace solo mantenimiento(), cada noche. El resto de anuncios sin fecha no tiene un plazo fijo: siguen con 90 dias.
+--   * no se borra ninguna hasta comprobar en el portal que ha terminado (en la web, «Comprobar si han terminado»);
+--   * comprobada y sin fecha de cierre, se borra a los 54 dias del anuncio (24 del plazo y 30 mas).
+-- El resto de anuncios sin fecha no tiene un plazo fijo: siguen con 90 dias.
 
 create or replace function public.calcular_borrado() returns trigger
 language plpgsql set search_path = '' as $$
@@ -20,8 +20,9 @@ begin
       then (new.cerrada_el at time zone 'Europe/Madrid')::date + 30
     when greatest(new.fin, new.celebracion) is not null
       then (greatest(new.fin, new.celebracion) at time zone 'Europe/Madrid')::date + 30
+    -- Del portal y sin fecha: no se borra hasta que se compruebe que ha terminado.
     when new.id_oficial like 'SUB-%' and new.publicada is not null
-      then new.publicada + 54
+      then case when new.estado = 'finalizada' then new.publicada + 54 end
     else coalesce(new.publicada, (new.creada at time zone 'Europe/Madrid')::date) + 90
   end;
   new.actualizada := now();
@@ -34,13 +35,6 @@ declare borradas int;
 begin
   update public.subastas set estado = 'finalizada'
    where estado = 'activa' and greatest(fin, celebracion) < now();
-
-  -- Sin fecha, pero anunciadas hace tanto que ya han terminado. Las guardadas no se tocan.
-  update public.subastas s set estado = 'finalizada'
-   where s.estado = 'activa' and s.fin is null and s.celebracion is null
-     and s.id_oficial like 'SUB-%'
-     and s.publicada <= (now() at time zone 'Europe/Madrid')::date - 40
-     and not exists (select 1 from public.seguimiento g where g.subasta_id = s.id and g.favorita);
 
   -- Los lotes y el seguimiento caen por "on delete cascade".
   -- Una favorita sin fecha se conserva hasta que se le ponga una.
