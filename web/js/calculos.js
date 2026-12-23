@@ -14,10 +14,16 @@ function medir(cod) {
   return Math.round(12742 * Math.asin(Math.sqrt(h)));
 }
 
+/** Provincia publicada o, si no la hay, la probable (la pone `provinciaProbable` al cargar, y no se guarda). */
+export const provDe = (l) => l.cod_provincia ?? l.prov_probable ?? null;
+
+/** Un anuncio del portal sin fecha, publicado hace 25 dias o mas: el plazo de pujas es de 20 dias naturales desde que se abre. */
+export const quizaTerminada = (s, ahora = Date.now()) => delPortal(s) && !s.fin && !s.celebracion && !!s.publicada && ahora - Date.parse(s.publicada) >= 25 * 86_400_000;
+
 /** Km en linea recta. Si solo se sabe la provincia se mide hasta su capital (aprox). */
 export function distancia(l) {
   const aprox = !coordenadas[l.cod_municipio];
-  const cod = aprox ? CAPITALES[l.cod_provincia] : l.cod_municipio;
+  const cod = aprox ? CAPITALES[provDe(l)] : l.cod_municipio;
   if (!cod) return null;
   if (!medidas.has(cod)) medidas.set(cod, medir(cod));
   const km = medidas.get(cod);
@@ -27,7 +33,7 @@ export function distancia(l) {
 /** Punto del mapa de un lote: { cod, lat, lon, aprox }. Sin municipio, la capital de provincia. */
 export function situacion(l) {
   const aprox = !coordenadas[l.cod_municipio];
-  const cod = aprox ? CAPITALES[l.cod_provincia] : l.cod_municipio, c = coordenadas[cod];
+  const cod = aprox ? CAPITALES[provDe(l)] : l.cod_municipio, c = coordenadas[cod];
   return c ? { cod, lat: c[0], lon: c[1], aprox } : null;
 }
 
@@ -110,7 +116,7 @@ export function cumple(s, l, f, ccaaDe) {
   const igual = (x, k) => mirar(f[k], x, (v) => sinAcentos(v) === sinAcentos(f[k]));
   const precio = precioDe(s, l);
   const bien = desde(precio, 'min') && hasta(precio, 'max') && hasta(deposito(s, l)?.valor, 'dep')
-    && hasta(distancia(l)?.km, 'dist') && igual(ccaaDe(l.cod_provincia), 'ccaa') && igual(l.cod_provincia, 'prov')
+    && hasta(distancia(l)?.km, 'dist') && igual(ccaaDe(provDe(l)), 'ccaa') && igual(provDe(l), 'prov')
     // Con la provincia publicada y otra distinta, el municipio ya no puede ser.
     && (!f.muni || !l.cod_provincia || l.cod_provincia === f.muni.slice(0, 2)) && igual(l.cod_municipio, 'muni')
     && desde(d.superficie, 'sup') && hasta(d.superficie, 'supmax') && hasta(precio && d.superficie ? precio / d.superficie : null, 'm2')

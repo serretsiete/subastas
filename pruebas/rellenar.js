@@ -1,5 +1,6 @@
 // Pruebas de «Rellenar». Los textos son inventados, con el formato de los correos de alerta y de la ficha del portal.
-import { cantidad, combinar, leerTexto, loteDeTexto, municipioDe, superficieDe } from '../web/js/rellenar.js';
+import { cantidad, combinar, leerTexto, loteDeTexto, provinciaProbable, municipioDe, superficieDe } from '../web/js/rellenar.js';
+import { quizaTerminada } from '../web/js/calculos.js';
 
 const una = (id, desc, lotes = '') => `1. SUBASTA: ${id}${lotes} Estado: Celebrándose\n[Fecha prevista de finalización: 11/01/2027 a las 18:00]\nDescripción: ${desc}\nVer subasta: ${id}${lotes}\n`;
 const correo = (busqueda, ...xs) => `Resultados del día 22/12/2026 :\nMi búsqueda "${busqueda}" (Subastas): ${xs.length} resultados\n${xs.join('')}`;
@@ -23,6 +24,22 @@ export function rellenar(igual, { municipios, provincias }) {
   igual('rellenar: sin bastidor', /ZFA/.test(coches[1].lotes[0].descripcion), false);
   const [piso] = leerTexto(correo('Inmuebles Lleida', una('SUB-JA-2026-3', 'URBANA: mitad indivisa de VIVIENDA sita en Juneda, calle Pinell. LINDA: con Don Fulano')), lugares).lista;
   igual('rellenar: correo con un piso', [piso.lotes[0].cod_municipio, piso.lotes[0].detalles, piso.lotes[0].descripcion.includes('Fulano')], ['25119', { subtipo: 'vivienda', parte: '1/2' }, false]);
+  const probable = (id_oficial, organismo, prov_organismo, descripcion, mas = {}) => provinciaProbable({ id_oficial, organismo }, { tipo: 'inmueble', descripcion, detalles: { prov_organismo }, ...mas }, { municipios });
+  igual('rellenar: provincia probable', [
+    probable('SUB-JA-2026-1', 'Juzgado de Baena', '14', 'URBANA. VIVIENDA'),
+    probable('SUB-JA-2026-1', 'Juzgado de Majadahonda', '28', 'FINCA REGISTRAL N º 2063 DEL REGISTRO DE LA PROPIEDAD DE CEBREROS INSCRITA AL TOMO 459'),
+    probable('SUB-JA-2026-1', 'Juzgado de Torrevieja', '03', 'inscrita en el Registro de la Propiedad Nº 2 DE TORREVIEJA al tomo 3142'),
+    probable('SUB-JA-2026-1', 'Juzgado de Oasis del Sur', undefined, 'inscrita en el Registro de la Propiedad de Adeje, al Tomo 1555'),
+    probable('SUB-AT-2026-1', 'Agencia Tributaria · MADRID', '28', 'SEMANA Nº 13 VIVIENDA EN ROQUETAS DE MAR ALMERÍA'),
+    probable('SUB-AT-2026-1', 'Agencia Tributaria · MADRID', '28', 'VIVIENDA'),
+    probable('SUB-JA-2026-1', 'Juzgado de Baena', '14', 'x', { cod_provincia: '08' }),
+    probable('SUB-JA-2026-1', 'Juzgado de Madrid', '28', 'Local. CRU: 08168000900828.'),
+    probable('SUB-RC-2026-1', 'Organismo Autónomo de Gestión Tributaria del Ayuntamiento de Málaga', undefined, 'TRASTERO'),
+    probable('SUB-JA-2026-1', 'Juzgado de Donostia-san Sebastian', undefined, 'Vivienda'),
+    probable('SUB-RC-2026-1', 'Ayuntamiento de Torrent', undefined, 'Parcela'),
+  ], ['14', '05', '03', '38', '04', null, null, '08', '29', '20', null]);
+  const dia = Date.parse('2026-12-23T12:00:00Z'), vieja = (publicada, mas = {}) => quizaTerminada({ id_oficial: 'SUB-JA-2026-1', publicada, ...mas }, dia);
+  igual('probablemente terminadas', [vieja('2026-11-28'), vieja('2026-12-05'), vieja('2026-11-23', { fin: '2027-01-05' }), vieja('2026-11-23', { id_oficial: 'BOE-B-1' }), vieja(null)], [true, false, false, false, false]);
   const guardada = { id_oficial: 'SUB-JA-2026-3', fuente: 'boe_api', titulo: 'Subasta judicial SUB-JA-2026-3', organismo: 'Juzgado de Lleida', estado: 'activa', publicada: '2026-12-22', enlace: 'https://x', lotes: [{ numero: 1, tipo: 'sin_clasificar', detalles: { prov_organismo: '25' } }] };
   const junta = combinar(guardada, piso, municipios);
   igual('rellenar: completa la que ya estaba', [junta.titulo, junta.organismo, junta.enlace, junta.lotes[0].detalles.prov_organismo], ['Vivienda en Juneda', 'Juzgado de Lleida', 'https://x', '25']);

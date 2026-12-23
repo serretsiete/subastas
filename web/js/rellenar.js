@@ -208,6 +208,29 @@ function provinciaDelTexto(texto, delOrganismo, { provincias, municipios }) {
   return delOrganismo && municipioDe(texto, delOrganismo, municipios) ? delOrganismo : null;
 }
 
+/**
+ * Provincia probable de un inmueble que no la publica: la del registro de la propiedad que nombra;
+ * si no, la del juzgado o ayuntamiento que subasta. Hacienda subasta bienes de toda España: solo vale el texto.
+ */
+export function provinciaProbable(s, l, lugares) {
+  if (l.tipo !== 'inmueble' || l.cod_provincia) return null;
+  // El codigo registral unico (14 cifras) empieza por la provincia del registro.
+  const cru = (l.descripcion ?? '').match(/(?:CRU|IDUFIR|c[oó]digo registral [uú]nico)\D{0,12}((?:0[1-9]|[1-4]\d|5[0-2])\d{12})(?!\d)/i)?.[1];
+  if (cru) return cru.slice(0, 2);
+  const casa = suelto(s.organismo).match(/ (?:ayuntamiento|juzgado) (?:de|del) (.+)$/)?.[1], deCasa = casa && new Set(pueblos(lugares.municipios).filter((y) => y.f === ` ${casa}` || (casa.includes('san sebastian') && y.f === ' donostia ')).map((y) => y.cod.slice(0, 2)));
+  const suya = l.detalles?.prov_organismo ?? (deCasa?.size === 1 ? [...deCasa][0] : null), t = suelto(l.descripcion ?? ''), dichas = new Set();
+  const deHacienda = /^SUB-AT/.test(s.id_oficial ?? '') || /^agencia tributaria/.test(plano(s.organismo));
+  const tras = [/ registro de la propiedad (?:(?:n|no|num|numero) ?\d* )?(?:\d+ )?(?:de |del )/g, ...(deHacienda ? [/ (?:vivienda|piso|local|finca|solar|garaje|apartamento|nave) (?:en )?/g] : [])];
+  for (const r of tras) for (const m of t.matchAll(r)) {
+    const resto = ` ${t.slice(m.index + m[0].length)}`, lista = pueblos(lugares.municipios), x = lista.find((y) => y.f.length > 5 && resto.startsWith(y.f));
+    // El mismo nombre en varias provincias solo vale si una es la de quien subasta.
+    const provs = x ? [...new Set(lista.filter((y) => y.f === x.f).map((y) => y.cod.slice(0, 2)))] : [];
+    if (provs.length === 1) dichas.add(provs[0]); else if (provs.includes(suya)) dichas.add(suya);
+  }
+  if (dichas.size) return dichas.size === 1 ? [...dichas][0] : null;
+  return deHacienda ? null : suya;
+}
+
 /** Hasta 500 subastas de una vez. `busqueda` es lo que se eligio en el portal: { pista, prov }. */
 function leerResultados(texto, lugares, { pista = null, prov = null } = {}) {
   const cabezas = [...texto.matchAll(/^[ \t]*SUBASTA[ \t]+(SUB-[A-Z]{2}-\d{4}-\w+)([^\n]*)$/gim)];

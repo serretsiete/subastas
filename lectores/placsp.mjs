@@ -3,10 +3,10 @@
 // la plataforma. Lo ejecuta GitHub Actions.
 import { execFileSync } from 'node:child_process';
 import { createWriteStream } from 'node:fs';
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Readable } from 'node:stream';
+import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { idDe, leerArchivo, mesesPorLeer, reunir } from './analizar_placsp.mjs';
 import { anotar, consultar, esperar, lugares, pedida, supabase, ultimaLectura } from './comun.mjs';
@@ -19,21 +19,45 @@ const FUENTES = [
 
 /** Baja un paquete mensual y lo descomprime. Falso si ese mes aun no existe. */
 async function bajar(url, carpeta) {
-  const zip = join(carpeta, 'mes.zip');
+  const zip = join(carpeta, 'mes.zip'), tope = Date.now() + 40 * 60_000;
+  const tamano = async () => (await stat(zip).catch(() => null))?.size ?? 0;
   for (let i = 1; ; i++) {
+    const antes = await tamano();
     try {
-      const r = await fetch(url, { signal: AbortSignal.timeout(20 * 60_000) });
+      // Los paquetes grandes tardan y a veces se cortan: se sigue por donde se quedo, si el servidor lo admite.
+      const r = await fetch(url, { headers: antes ? { Range: `bytes=${antes}-` } : {}, signal: AbortSignal.timeout(Math.max(60_000, tope - Date.now())) });
       if (r.status === 404) return false;
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      await pipeline(Readable.fromWeb(r.body), createWriteStream(zip));
-      execFileSync('unzip', ['-q', '-o', '-j', zip, '-d', carpeta]);
-      return true;
+      if (!r.ok && r.status !== 416) throw new Error(`HTTP ${r.status}`); // 416: ya estaba entero
+      if (r.ok) {
+        const seguido = r.status === 206, total = Number(r.headers.get('content-length') ?? 0) + (seguido ? antes : 0);
+        console.log(`${seguido ? 'Continúa' : 'Descarga'} ${url.split('/').at(-1)}: ${Math.round(total / 1e6)} MB`);
+        await pipeline(Readable.fromWeb(r.body), parada(), createWriteStream(zip, { flags: seguido ? 'a' : 'w' }));
+      }
     } catch (e) {
-      console.log(`Intento ${i} fallido: ${e.message}`);
-      if (i === 2) throw e;
+      const mb = Math.round((await tamano()) / 1e6);
+      console.log(`Intento ${i} cortado con ${mb} MB: ${e.message}`);
+      if (i === 8 || Date.now() > tope - 60_000) throw new Error(`${e.message} (${mb} MB bajados)`);
       await esperar(10_000);
+      continue;
+    }
+    try { execFileSync('unzip', ['-q', '-o', '-j', zip, '-d', carpeta]); return true; } catch (e) {
+      await rm(zip, { force: true }); // estropeado: no vale continuarlo
+      if (i >= 2) throw e;
     }
   }
+}
+
+/** Corta la descarga si pasa un minuto sin llegar nada, para reintentar en vez de esperar al limite. */
+function parada() {
+  let reloj;
+  const t = new Transform({
+    transform(trozo, _, listo) { armar(); listo(null, trozo); },
+    flush(listo) { clearTimeout(reloj); listo(); },
+    destroy(e, listo) { clearTimeout(reloj); listo(e); },
+  });
+  const armar = () => { clearTimeout(reloj); reloj = setTimeout(() => t.destroy(new Error('un minuto sin recibir datos')), 60_000); };
+  armar();
+  return t;
 }
 
 /** Suma a `r` los archivos del paquete de un mes. Falso si ese mes no existe. */
@@ -56,7 +80,7 @@ async function guardarAdjudicadas(r) {
 /** Precios de adjudicacion de los doce meses anteriores, del mas reciente al mas antiguo. Cada mes leido se
     apunta: si un mes falla o se acaba el tiempo, la siguiente vez se sigue por los que faltan. */
 async function historia() {
-  const d = new Date(), tope = Date.now() + 75 * 60_000, sinLeer = []; // GitHub corta a las dos horas
+  const d = new Date(), tope = Date.now() + 70 * 60_000, sinLeer = []; // GitHub corta a las dos horas
   const hechos = new Set(process.env.DESDE_CERO === 'true' ? [] : (await consultar('meses_leidos?select=fuente,mes')).map((x) => `${x.fuente} ${x.mes}`));
   for (let i = 1; i <= 12; i++) {
     const mes = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - i, 1)).toISOString().slice(0, 7).replace('-', '');

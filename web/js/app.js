@@ -1,12 +1,12 @@
-import { datos, MODO_PRUEBA } from './datos.js?v=23';
-import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir, oficiales } from './imagenes.js?v=23';
-import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, boletinesCaidos, problemasDeFuentes, salida, semaforo, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=23';
-import { CLASES_BANCO, DIAS_REVISION, PROVINCIAS_BANCO, conPrecio, deBanco, enIdealista, porRevisar, portalDe, portales, preciosDe, revisadoEl, ultimoCambio } from './bancos.js?v=23';
-import { FASES, FASES_BANCO, calendario, coste, parecidas, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=23';
-import { enCanarias, pintarMapa } from './mapa.js?v=23';
-import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=23';
-import { combinar, esDelPortal, leerTexto } from './rellenar.js?v=23';
-import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=23';
+import { datos, MODO_PRUEBA } from './datos.js?v=24';
+import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir, oficiales } from './imagenes.js?v=24';
+import { ORIGEN, FILTRO_VACIO, cumple, deposito, distancia, precioDe, provDe, quizaTerminada, boletinesCaidos, problemasDeFuentes, salida, semaforo, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=24';
+import { CLASES_BANCO, DIAS_REVISION, PROVINCIAS_BANCO, conPrecio, deBanco, enIdealista, porRevisar, portalDe, portales, preciosDe, revisadoEl, ultimoCambio } from './bancos.js?v=24';
+import { FASES, FASES_BANCO, calendario, coste, parecidas, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=24';
+import { enCanarias, pintarMapa } from './mapa.js?v=24';
+import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=24';
+import { combinar, esDelPortal, leerTexto, provinciaProbable } from './rellenar.js?v=24';
+import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=24';
 
 const DIA = 86_400_000;
 const MAX_FOTOS = 8;
@@ -127,6 +127,7 @@ const fotosDe = (id) => fotos.filter((f) => f.subasta_id === id);
 /** El INE escribe "Selva del Camp, La"; aqui, "La Selva del Camp". */
 const natural = (n) => n?.split('/').map((x) => { const [b, art] = x.split(', '); return art ? (art.endsWith("'") ? art + b : `${art} ${b}`) : b; }).join('/');
 const nombreLugar = (l) => {
+  if (!l.cod_provincia && l.prov_probable) return `Probablemente en ${provincia(l.prov_probable)?.nombre}`;
   const p = provincia(l.cod_provincia)?.nombre;
   const m = natural(municipios.get(l.cod_municipio));
   return m && p && m !== p ? `${m}, ${p}` : m ?? p ?? 'Ubicación por revisar';
@@ -414,7 +415,7 @@ function buscarEn(clave, donde, max) {
 function inicio() {
   const vivas = deSubasta().filter((s) => !terminada(s));
   const de = (t) => vivas.filter((s) => s.lotes.some((l) => l.tipo === t));
-  const vacias = de('sin_clasificar').length;
+  const vacias = de('sin_clasificar').filter((s) => !quizaTerminada(s)).length;
   const conocidas = vivas.filter((s) => s.lotes.some((l) => l.tipo !== 'sin_clasificar')), quedan = (s) => limite(s) - Date.now();
   const abiertas = conocidas.filter((s) => estado(s) === 'abierta').sort(porCierre);
   const mias = abiertas.filter((s) => s.seguimiento?.favorita && quedan(s) < 7 * DIA);
@@ -483,7 +484,7 @@ const opcion = (valor, texto, actual) => `<option value="${esc(valor)}" ${String
 const opciones = (obj, actual) => Object.entries(obj).map(([v, t]) => opcion(v, t, actual)).join('');
 
 /** Con algo que mirar: precio, lugar o caracteristicas. */
-const conDatos = (s, tipo) => s.lotes.some((l) => (!tipo || l.tipo === tipo) && (precioDe(s, l) != null || clavesDe(l).length > 0) && !!l.cod_provincia);
+const conDatos = (s, tipo) => s.lotes.some((l) => (!tipo || l.tipo === tipo) && (precioDe(s, l) != null || clavesDe(l).length > 0) && !!provDe(l));
 
 /** Valores que existen de verdad en los datos: [clave, texto]. */
 function presentes(tipo, leer) {
@@ -573,16 +574,17 @@ function pintarResultados(clave) {
   // Lo que ya se ve en las tres preguntas no se repite.
   const todos = activos(tipo, f), puestos = tipo === 'sin_clasificar' ? todos : todos.filter(([k]) => !['dist', 'ccaa', 'prov', 'max'].includes(k));
   const incompletas = f.dato ? 0 : r.length - filtrar(tipo, { ...f, dato: '1' }).length;
-  const tope = (mostradas[clave] ??= POR_PAGINA), sin = tipo === 'sin_clasificar' ? [] : r.filter((s) => !conDatos(s, tipo)), con = sin.length ? r.filter((s) => !sin.includes(s)) : r;
+  const tope = (mostradas[clave] ??= POR_PAGINA), vacias = tipo === 'sin_clasificar', viejas = vacias ? r.filter((s) => quizaTerminada(s)) : [], sin = vacias ? viejas : r.filter((s) => !conDatos(s, tipo)), con = sin.length ? r.filter((s) => !sin.includes(s)) : r;
   document.getElementById('resultados').innerHTML = `
     <div class="cuenta"><span role="status">${plural(r.length, 'resultado', 'resultados')}</span>
       ${puestos.map(([k, t]) => `<button type="button" class="ficha-filtro" data-accion="quitar-filtro" data-seccion="${clave}" data-campo="${k}" aria-label="Quitar filtro ${esc(t)}">${esc(t)} ×</button>`).join('')}
       ${todos.length ? `<button type="button" class="enlace" data-accion="limpiar" data-seccion="${clave}">Quitar todos</button>` : ''}
       ${r.length && tipo !== 'sin_clasificar' ? `<button type="button" class="enlace a-excel" data-accion="excel" data-seccion="${clave}">Descargar para Excel</button>` : ''}</div>
     ${incompletas ? `<p class="ambito">${plural(incompletas, 'no publica', 'no publican')} algún dato de los que filtras. Se muestran igual para que no se te escapen.</p>` : ''}
-    ${enMapa[clave] ? '<div id="mapa" class="lienzo"></div><p class="ambito" id="nota-mapa"></p><div id="del-lugar"></div>' : tipo === 'sin_clasificar' ? pendientesHtml(r.slice(0, tope)) : con.length || !sin.length ? rejilla(con.slice(0, tope), tipo, todos.length ? 'Ninguna subasta cumple estos filtros. Prueba a quitar alguno.' : 'Todavía no hay subastas en esta sección. Aparecerán al leerlas o añadirlas.') : ''}
+    ${enMapa[clave] ? '<div id="mapa" class="lienzo"></div><p class="ambito" id="nota-mapa"></p><div id="del-lugar"></div>' : tipo === 'sin_clasificar' ? pendientesHtml(con.slice(0, tope)) : con.length || !sin.length ? rejilla(con.slice(0, tope), tipo, todos.length ? 'Ninguna subasta cumple estos filtros. Prueba a quitar alguno.' : 'Todavía no hay subastas en esta sección. Aparecerán al leerlas o añadirlas.') : ''}
     ${con.length > tope && !enMapa[clave] ? `<div class="mas"><button type="button" class="boton suave" data-accion="mas" data-seccion="${clave}">Ver más (${con.length - tope})</button></div>` : ''}
-    ${sin.length && !enMapa[clave] ? plegado('Con pocos datos', `<p class="ambito">Estos anuncios no publican el precio ni las características, o no dicen dónde está el bien.</p>${rejilla(sin, tipo)}`, { junto: `<span class="num">${sin.length}</span>`, abierto: !con.length }) : ''}`;
+    ${viejas.length ? plegado('Probablemente terminadas', `<p class="ambito">Se publicaron hace 25 días o más y no se sabe su fecha de cierre. Las pujas suelen durar unos 20 días. Alguna puede seguir abierta o estar suspendida: compruébalo en el portal.</p>${pendientesHtml(viejas)}`, { junto: `<span class="num">${viejas.length}</span>` }) : ''}
+    ${!vacias && sin.length && !enMapa[clave] ? plegado('Con pocos datos', `<p class="ambito">Estos anuncios no publican el precio ni las características, o no dicen dónde está el bien.</p>${rejilla(sin, tipo)}`, { junto: `<span class="num">${sin.length}</span>`, abierto: !con.length }) : ''}`;
   if (enMapa[clave]) intentar(() => mapaDe(r, tipo, f));
 }
 
@@ -595,7 +597,7 @@ async function mapaDe(lista, tipo, f, banco = false) {
     if (!p) continue;
     situadas.add(s);
     const clave = p.cod + (p.aprox ? '~' : '');
-    const g = lugares.get(clave) ?? { ...p, clave, nombre: p.aprox ? `${provincia(l.cod_provincia)?.nombre}, municipio sin publicar` : nombreLugar(l), suyas: new Set() };
+    const g = lugares.get(clave) ?? { ...p, clave, nombre: p.aprox ? `${provincia(provDe(l))?.nombre}, ${l.cod_provincia ? 'municipio sin publicar' : 'provincia probable'}` : nombreLugar(l), suyas: new Set() };
     g.suyas.add(s);
     lugares.set(clave, g);
   }
@@ -1395,6 +1397,8 @@ async function recargar() {
   lecturas = await datos.ejecuciones().catch(() => []); // si falla, la web sigue sirviendo
   descartadas = new Set(await datos.descartadas());
   subastas = (await datos.listar()).map((s) => ({ ...s, seguimiento: Array.isArray(s.seguimiento) ? s.seguimiento[0] ?? null : s.seguimiento }));
+  const lugares = { municipios: [...municipios] };
+  for (const s of subastas) for (const l of s.lotes) { const p = provinciaProbable(s, l, lugares); if (p) l.prov_probable = p; }
 }
 
 async function entrarEnLaWeb() {

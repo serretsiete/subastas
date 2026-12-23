@@ -3,6 +3,7 @@ name: Leer subastas
 on:
   schedule:
     - cron: '23 7,17 * * *' # horas UTC
+    - cron: '10 1 * * *' # de noche, los meses que falten del historial de precios
   workflow_dispatch:
     inputs:
       dias:
@@ -26,14 +27,14 @@ on:
 permissions:
   contents: read
 
-concurrency: leer-${{ inputs.fuente || 'todas' }}
+concurrency: leer-${{ (inputs.historia || github.event.schedule == '10 1 * * *') && 'historia' || inputs.fuente || 'todas' }}
 
 jobs:
   leer:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
-      FUENTE: ${{ inputs.fuente || 'todas' }}
+      FUENTE: ${{ inputs.fuente || (github.event.schedule == '10 1 * * *' && 'placsp' || 'todas') }}
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_CLAVE_SECRETA: ${{ secrets.SUPABASE_CLAVE_SECRETA }}
     steps:
@@ -63,7 +64,7 @@ jobs:
         if: ${{ !cancelled() && contains(fromJSON('["todas","placsp","placsp_autonomicas"]'), env.FUENTE) }}
         run: node lectores/placsp.mjs
         env:
-          HISTORIA: ${{ inputs.historia || 'false' }}
+          HISTORIA: ${{ inputs.historia || github.event.schedule == '10 1 * * *' }}
           DESDE_CERO: ${{ inputs.desde_cero || 'false' }}
       - name: Herramienta para leer PDF
         if: ${{ !cancelled() && contains(fromJSON('["todas","boletines"]'), env.FUENTE) }}
