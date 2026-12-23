@@ -194,6 +194,17 @@ async function lector() {
   igual('Venta directa del Estado: plazo en cifras', estado('Desde hoy hasta el día 12 de enero de 2027.').fin, '2027-01-12T22:59:00.000Z');
   igual('Sumario: ventas del Estado que no dicen «subasta»', anunciosDeSubasta({ data: { sumario: { diario: { seccion: { codigo: '5B', departamento: { nombre: 'H', item: [
     { identificador: 'V', titulo: 'Anuncio en relación con el expediente de venta de un inmueble patrimonial de la Administración General del Estado' }, { identificador: 'N', titulo: 'Anuncio de la Comunidad de Regantes Venta la Chulapa' }] } } } } } }).map((a) => a.id), ['V']);
+  const de5B = (nombre, ...titulos) => anunciosDeSubasta({ data: { sumario: { diario: { seccion: { codigo: '5B', departamento: { nombre, item: titulos.map((titulo, i) => ({ identificador: `E${i}`, titulo })) } } } } } }).map((a) => [a.id, !!a.entidad]);
+  igual('Sumario: agencias y diputaciones que solo ponen su nombre', [de5B('COMUNIDAD AUTÓNOMA DE CANARIAS', 'AGENCIA TRIBUTARIA CANARIA', 'Anuncio de la Consejería sobre un parque eólico', 'Resolución por la que se convoca subasta de fincas'), de5B('MINISTERIO DE HACIENDA', 'U.R. SUBASTAS MURCIA', 'TRIBUNAL')], [[['E0', true], ['E2', false]], [['E0', false]]]);
+  const entidad = (titulo, id, departamento = 'ADMINISTRACIÓN LOCAL') => { const s = analizar({ id: 'E', titulo, departamento, entidad: true, fecha: '2026-12-21', html: html(id ? `Anuncio de subasta administrativa. Dirección electrónica: https://subastas.boe.es/ds.php?id=${id}` : 'Anuncio de otra cosa.') }, lugares); return s && [s.organismo, s.id_oficial, s.lotes[0].tipo, s.lotes[0].detalles]; };
+  igual('Subasta de una agencia, diputación o ayuntamiento', [
+    entidad('AGENCIA TRIBUTARIA CANARIA', 'SUB-RC-2026-3800100126020'), entidad('AYUNTAMIENTO DE SEVILLA LA NUEVA', 'SUB-RC-2026-2860900128609'), entidad('AYUNTAMIENTO DE LAUDIO - LLODIO', 'SUB-GA-2026-0140000110380'),
+    entidad('CONSELL COMARCAL DE LA SELVA', 'SUB-RC-2026-1743000101016'), entidad('SUMA GESTIÓN TRIBUTARIA. DIPUTACIÓN DE ALICANTE', 'SUB-RC-2026-0026I20250102'), entidad('SUBDIRECCIÓN GENERAL DE RECAUDACIÓN. DIRECCIÓN GENERAL DE TRIBUTOS', 'SUB-RC-2026-28010001S2601', 'COMUNIDAD DE MADRID'), entidad('DIPUTACIÓN PROVINCIAL DE A CORUÑA', 'SUB-RC-2026-0083000090035'),
+  ], [
+    ['Agencia Tributaria Canaria', 'SUB-RC-2026-3800100126020', 'sin_clasificar', { ccaa_organismo: 'Canarias' }], ['Ayuntamiento de Sevilla la Nueva', 'SUB-RC-2026-2860900128609', 'sin_clasificar', { prov_organismo: '28' }], ['Ayuntamiento de Laudio - Llodio', 'SUB-GA-2026-0140000110380', 'sin_clasificar', { prov_organismo: '01' }],
+    ['Consell Comarcal de la Selva', 'SUB-RC-2026-1743000101016', 'sin_clasificar', { prov_organismo: '17' }], ['Suma Gestión Tributaria. Diputación de Alicante', 'SUB-RC-2026-0026I20250102', 'sin_clasificar', { prov_organismo: '03' }], ['Subdirección General de Recaudación. Dirección General de Tributos · Comunidad de Madrid', 'SUB-RC-2026-28010001S2601', 'sin_clasificar', { prov_organismo: '28' }], ['Diputación Provincial de A Coruña', 'SUB-RC-2026-0083000090035', 'sin_clasificar', { prov_organismo: '15' }],
+  ]);
+  igual('Otros anuncios de un ayuntamiento: se ignoran', entidad('AYUNTAMIENTO DE MADRID', null), null);
   igual('Hora de verano',fechaMadrid(2027, 7, 1, 14, 0), '2027-07-01T12:00:00.000Z');
   igual('Sumario: objeto único y sección correcta', anunciosDeSubasta({ data: { sumario: { diario: { seccion: [
     { codigo: '3', departamento: { nombre: 'T', item: { identificador: 'A', titulo: 'Subastas de Letras del Tesoro' } } },
@@ -373,6 +384,8 @@ async function avisos() {
   igual('Panel: el organismo que no se lee solo va en verde si llega solo', [camino(adif, [de('ADIF - Presidencia', 'placsp')]), camino(adif, [de('ADIF', 'placsp')], false), camino(adif, [de('ADIF', 'boe_alertas')]), camino(adif), camino({ portal: true })], ['verde: Llega', 'naranja: Llega, con retraso', 'naranja: Con las alertas', 'rojo: No llega', 'naranja: Con las alertas']);
   const portal = (alertas, bien = true) => { const c = caminoDe({ portal: true }, [], () => bien, () => 'X', alertas); return `${c.color}: ${c.texto}`; };
   igual('Panel: los del portal del BOE, según las alertas conectadas', [portal({ completas: true }), portal({ completas: false }), portal({ completas: true }, false), portal(null)], ['verde: Llega', 'naranja: Llega en parte', 'naranja: Llega, con retraso', 'naranja: Con las alertas']);
+  const enBoe = { boe: true, es: /tributaria canaria/ };
+  igual('Panel: el organismo que anuncia en el BOE', [camino(enBoe), camino(enBoe, [], false), camino({ provs: ['34'], boe: true }), camino({ provs: ['34'], boe: true }, [de('Diputación Provincial de Palencia', 'boe_api', '34')])], ['verde: Llega', 'naranja: Llega, con retraso', 'naranja: Llega en parte', 'naranja: Llega en parte']);
   const pasado = caminoDe(bad, [], () => true, () => 'X', null, { '06': 3 });
   igual('Panel: un boletín sin ventas abiertas, pero que llegaron antes', [pasado.color, /llegaron 3/.test(pasado.detalle), caminoDe(bad, [], () => true, () => 'X', null, { 10: 3 }).color], ['naranja', true, 'rojo']);
   igual('Una fuente que ya no se lee no avisa', problemasDeFuentes([hace(1, 'caceres', 1), hace(9, 'caceres', 1), hace(99, 'bizkaia', 1)]), []);

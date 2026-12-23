@@ -43,6 +43,17 @@ function puebloDe(titulo, municipios) {
 const MINUSCULAS = /^(?:de|del|la|las|los|el|y|i)$/i;
 const enTitulo = (s) => s.toLowerCase().split(' ').map((w, i) => (i && MINUSCULAS.test(w) ? w : w.replace(/\p{L}/u, (c) => c.toUpperCase()))).join(' ');
 
+const nombreDe = (s) => enTitulo(s.replace(/\.$/, '').replace(/\s*-\s*/g, ' - ')).replace(/(?<=\s)(?:E|En|Para|Por|A|Con)(?=\s)/g, (x) => x.toLowerCase()).replace(/ de a coruña$/i, ' de A Coruña').replace(/\bD'(\p{Ll})/gu, (_, l) => `d'${l.toUpperCase()}`).replace('( Opaef)', '(OPAEF)');
+const CCAA = [[/catalu/i, 'Cataluña'], [/canaria/i, 'Canarias'], [/andaluc/i, 'Andalucía'], [/valenciana/i, 'Comunitat Valenciana'], [/extremadura/i, 'Extremadura'], [/castilla.la mancha/i, 'Castilla-La Mancha'], [/castilla y le/i, 'Castilla y León'], [/galicia/i, 'Galicia'], [/arag[oó]n/i, 'Aragón'], [/pa[ií]s vasco|euskadi/i, 'País Vasco']];
+/** Agencia autonomica, diputacion o ayuntamiento que anuncia, y de donde es. Su numero de subasta suele empezar por el codigo postal de su sede. */
+function entidadQueSubasta(titulo, departamento, id, { provincias, municipios }) {
+  const pueblo = titulo.match(/ayuntamiento de (.+)$/i)?.[1], local = pueblo && puebloDe(pueblo.replace(/\s+-\s+/g, '/'), municipios)?.prov;
+  const ccaa = !pueblo && CCAA.find(([r]) => r.test(titulo))?.[1], cp = id.match(/^SUB-\w+-\d{4}-(\d{2})\d{3}00/)?.[1];
+  const suya = ccaa ? null : local ?? (pueblo ? null : buscarProvincia(titulo, provincias)), prov = suya ?? (!ccaa && provincias.some((p) => p.cod === cp) ? cp : null);
+  // "Direccion General de Tributos" no dice de que comunidad.
+  const anonima = !ccaa && !suya && /^(?:sub)?direcci/i.test(titulo);
+  return { organismo: nombreDe(titulo) + (anonima ? ` · ${nombreDe(departamento)}` : ''), detalles: prov ? { prov_organismo: prov } : ccaa ? { ccaa_organismo: ccaa } : {} };
+}
 /** Juzgado que anuncia, con su provincia si se reconoce. El BOE solo pone el nombre del partido. */
 export function juzgadoDe(tal, municipios) {
   const titulo = tal.replace(/^juzgado.*?\bn\S*\s*\d+\s+de\s+/i, '');
@@ -63,6 +74,10 @@ export function provinciaDe(nombre, provincias, municipios) {
 // Patrimonio del Estado vende a veces una finca a precio fijo, sin subasta: "expediente de venta de un inmueble patrimonial".
 const VENTA_ESTADO = /expediente de (?:venta|enajenaci[oó]n)(?: directa)? de (?:un |una |varios |varias )?(?:inmueble|finca|solar|parcela|vivienda|local|edificio)/i;
 
+// Agencias autonomicas, diputaciones y ayuntamientos titulan su subasta solo con su nombre, en mayusculas: "AGENCIA TRIBUTARIA CANARIA".
+// Que es una subasta solo se sabe al abrir el anuncio.
+const soloNombre = (seccion, dep, titulo) => String(seccion) === '5B' && !/^(?:MINISTERIO|UNIVERSIDAD)/i.test(dep) && !/\p{Ll}/u.test(titulo);
+
 export function anunciosDeSubasta(sumario) {
   const salida = [];
   for (const diario of lista(sumario?.data?.sumario?.diario)) {
@@ -74,6 +89,10 @@ export function anunciosDeSubasta(sumario) {
         for (const i of items) {
           if (judicial) {
             salida.push({ id: i.identificador, titulo: i.titulo, departamento: dep.nombre, juzgado: true });
+            continue;
+          }
+          if (soloNombre(seccion.codigo, dep.nombre, i.titulo) && !/subasta|enajena/i.test(i.titulo)) {
+            salida.push({ id: i.identificador, titulo: i.titulo, departamento: dep.nombre, entidad: true });
             continue;
           }
           // Guardia Civil, Policia y otros anuncian a veces la venta sin decir "subasta".
@@ -193,7 +212,7 @@ function ventaDelEstado(texto, base, id, enlace, municipios) {
 }
 
 /** Devuelve la subasta lista para guardar, o null si el anuncio no es de una subasta. */
-export function analizar({ id, titulo, departamento, juzgado, fecha, html }, { provincias, municipios }) {
+export function analizar({ id, titulo, departamento, juzgado, entidad, fecha, html }, { provincias, municipios }) {
   const ps = parrafos(html);
   const texto = ps.join('\n');
   const enlaceBoe = `https://www.boe.es/diario_boe/txt.php?id=${id}`;
@@ -209,6 +228,11 @@ export function analizar({ id, titulo, departamento, juzgado, fecha, html }, { p
     };
   }
 
+  if (entidad) {
+    if (!portal) return null; // otro anuncio suyo, no una subasta
+    const { organismo, detalles } = entidadQueSubasta(titulo, departamento, portal[1], { provincias, municipios });
+    return { ...base, id_oficial: portal[1], enlace: portal[0], organismo, titulo: `Subasta ${portal[1]}`, lotes: [{ tipo: 'sin_clasificar', descripcion: null, detalles }] };
+  }
   if (portal) {
     // Estos anuncios solo traen el identificador: ni bien, ni precio, ni fechas.
     const unidad = titulo.match(/SUBASTAS[\s.]+(?:SEDE\s+)?(.+)$/i)?.[1]?.trim() ?? null;

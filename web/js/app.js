@@ -1,14 +1,14 @@
-import { datos, MODO_PRUEBA } from './datos.js?v=28';
-import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir, oficiales } from './imagenes.js?v=28';
-import { ORIGEN, FILTRO_VACIO, LOCAL, cumple, deposito, distancia, precioDe, provDe, quizaTerminada, boletinesSinLeer, caminoDe, problemasDeFuentes, salida, semaforo, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=28';
-import { CLASES_BANCO, DIAS_REVISION, PROVINCIAS_BANCO, conPrecio, deBanco, enIdealista, porRevisar, portalDe, portales, preciosDe, revisadoEl, ultimoCambio } from './bancos.js?v=28';
-import { FASES, FASES_BANCO, calendario, coste, parecidas, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=28';
-import { enCanarias, pintarMapa } from './mapa.js?v=28';
-import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=28';
-import { faltanBusquedas, programaDeGoogle } from './correos.js?v=28';
-import { SUPABASE_URL, SUPABASE_CLAVE_PUBLICA } from './config.js?v=28';
-import { combinar, esDelPortal, leerTexto, provinciaProbable } from './rellenar.js?v=28';
-import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=28';
+import { datos, MODO_PRUEBA } from './datos.js?v=29';
+import { SUBTIPOS, subtipo, clasesDe, refCatastral, exterior, usarClaveGoogle, probarClave, situar, aerea, orientativa, fotoDe, credito, reducir, oficiales } from './imagenes.js?v=29';
+import { ORIGEN, FILTRO_VACIO, LOCAL, cumple, deposito, distancia, precioDe, provDe, quizaTerminada, boletinesSinLeer, caminoDe, problemasDeFuentes, salida, semaforo, sinAcentos, situacion, usarCoordenadas } from './calculos.js?v=29';
+import { CLASES_BANCO, DIAS_REVISION, PROVINCIAS_BANCO, conPrecio, deBanco, enIdealista, porRevisar, portalDe, portales, preciosDe, revisadoEl, ultimoCambio } from './bancos.js?v=29';
+import { FASES, FASES_BANCO, calendario, coste, parecidas, pujaMaxima, riesgos, tablaExcel, tramosJudiciales } from './estudio.js?v=29';
+import { enCanarias, pintarMapa } from './mapa.js?v=29';
+import { abrirPasoAPaso, necesitaPasos } from './oficial.js?v=29';
+import { faltanBusquedas, programaDeGoogle } from './correos.js?v=29';
+import { SUPABASE_URL, SUPABASE_CLAVE_PUBLICA } from './config.js?v=29';
+import { combinar, esDelPortal, leerTexto, provinciaProbable } from './rellenar.js?v=29';
+import { busquedas, estimarCoche, estimarVivienda, fichaCatastro, usarPrecios } from './mercado.js?v=29';
 
 const DIA = 86_400_000;
 const MAX_FOTOS = 8;
@@ -37,30 +37,30 @@ const OTROS_PORTALES = [
   ['Portal de Subastas del BOE', 'https://subastas.boe.es/subastas_ava.php', 'Juzgados, Hacienda y muchos ayuntamientos. Tus alertas de este portal llegan al correo.'],
 ];
 // Organismos que no dejan leer su web. En el panel su color sale de los datos guardados (`caminoDe`): verde si sus subastas llegan por
-// otra via, naranja si llegan en parte o con las alertas del correo, y rojo si no llegan. `es`: su nombre, sin acentos; `portal`: subasta
-// en el portal del BOE; `provs`: provincias de su boletin; `por`: fuente que las trae (`entero`: todas).
+// otra via, naranja si llegan en parte o con las alertas del correo, y rojo si no llegan. `es`: su nombre, sin acentos; `boe`: anuncia
+// cada subasta en el BOE; `portal`: subasta en su portal; `provs`: provincias de su boletin; `por`: fuente que las trae (`entero`: todas).
 const NO_ENTRA = 'No deja entrar al servidor que hace las lecturas. Desde tu navegador sí se abre.', NO_DEJA = 'Prohíbe la lectura automática.', CON_IA = 'Prohíbe expresamente la lectura con IA.', BLOQUEA = 'Bloquea la lectura automática.', CORTA = 'Su web corta la conexión con programas.', EN_BOE = 'En su web no da la lista de bienes.', SIN_LISTA = 'No he encontrado una lista de subastas en su web.',
   PERSONA = 'Comprueba que quien entra es una persona.';
 const SIN_ACCESO = [
   ['Portal de Subastas del BOE', 'https://subastas.boe.es/subastas_ava.php', 'Prohíbe la lectura automática. Las de juzgados y Hacienda llegan solas por el BOE, sin decir qué se vende.', { portal: true }],
-  ['Agència Tributària de Catalunya', 'https://atc.gencat.cat/', NO_DEJA, { portal: true, es: /tributaria de catal/ }],
+  ['Agència Tributària de Catalunya', 'https://atc.gencat.cat/', NO_DEJA, { boe: true, es: /tributaria de catal/ }],
   ['INCASÒL, suelo de la Generalitat', 'https://incasol.gencat.cat/', NO_DEJA, { es: /incasol|institut catala del sol/ }],
   ['ORGT, Diputació de Barcelona', 'https://orgt.diba.cat/es/Informacio/Subhastes/subhastes', EN_BOE, { portal: true, es: /\borgt\b|organisme de gestio tributaria/ }],
-  ['XALOC, Diputació de Girona', 'https://www.xalocgirona.cat/seu-electronica/informacio-publica/seu-electronica-subhastes-xaloc', EN_BOE, { portal: true, es: /xaloc/ }],
+  ['XALOC, Diputació de Girona', 'https://www.xalocgirona.cat/seu-electronica/informacio-publica/seu-electronica-subhastes-xaloc', EN_BOE, { boe: true, es: /xaloc/ }],
   ['Hacienda Foral de Bizkaia', 'https://www.bizkaia.eus/es/subastas', 'Pide escribir el código de una imagen para comprobar que eres una persona.', { es: /foral de bizkaia/ }],
   ['Hacienda Foral de Gipuzkoa', 'https://www.gipuzkoa.eus/es/web/ogasuna/subastas', CON_IA, { es: /foral de gipuzkoa/ }],
   ['Hacienda Foral de Álava', 'https://web.araba.eus/es/hacienda', SIN_LISTA, { es: /foral de alava/ }],
-  ['Hacienda Foral de Navarra', 'https://www.navarra.es/es/tramites/on/-/line/subastas-de-hacienda', EN_BOE, { portal: true, es: /(?:hacienda|comunidad) foral.*navarra/ }],
-  ['Suma, Diputación de Alicante', 'https://www.suma.es/procedimiento-subastas', NO_DEJA, { portal: true, es: /\bsuma\b.*(?:tributaria|alicante)/ }],
-  ['Patronato de Recaudación de Málaga', 'https://www.prpmalaga.es/', BLOQUEA, { es: /patronato de recaudacion.*malaga/ }],
-  ['Diputación de Cáceres', 'https://oargt.dip-caceres.es/subastas-y-enajenaciones/', 'Su web corta la conexión desde donde se hace la lectura.', { portal: true, es: /(?:recaudacion|diputacion).*caceres/ }],
-  ['Diputación de Jaén', 'https://www.dipujaen.es/conoce-diputacion/areas-organismos-empresas/recaudacion/informacion-contribuyente/subastas.html', EN_BOE, { portal: true, es: /diputacion.*jaen/ }],
-  ['OPAEF, Diputación de Sevilla', 'https://www.opaef.es/', EN_BOE, { portal: true, es: /opaef|diputacion.*sevilla/ }],
-  ['Organismo de Recaudación de Badajoz', 'https://oar.dip-badajoz.es/subastas', 'Su web no responde a programas.', { es: /(?:recaudacion|diputacion).*badajoz/ }],
-  ['REGTSA, Diputación de Salamanca', 'https://www.regtsa.es/', SIN_LISTA, { es: /regtsa|diputacion.*salamanca/ }],
-  ['Agència Tributària de les Illes Balears', 'https://sede.atib.es/cva/tramites/contenido/Subastas', 'La página solo carga en un navegador: un programa la recibe vacía.', { es: /tributaria.*(?:illes|islas) balears/ }],
+  ['Hacienda Foral de Navarra', 'https://www.navarra.es/es/tramites/on/-/line/subastas-de-hacienda', EN_BOE, { boe: true, es: /(?:hacienda|comunidad) foral.*navarra/ }],
+  ['Suma, Diputación de Alicante', 'https://www.suma.es/procedimiento-subastas', NO_DEJA, { boe: true, es: /\bsuma\b.*(?:tributaria|alicante)/ }],
+  ['Patronato de Recaudación de Málaga', 'https://www.prpmalaga.es/', BLOQUEA, { boe: true, es: /patronato de recaudacion.*malaga|malaga.*patronato de recaudacion/ }],
+  ['Diputación de Cáceres', 'https://oargt.dip-caceres.es/subastas-y-enajenaciones/', 'Su web corta la conexión desde donde se hace la lectura.', { boe: true, es: /(?:recaudacion|diputacion).*caceres/ }],
+  ['Diputación de Jaén', 'https://www.dipujaen.es/conoce-diputacion/areas-organismos-empresas/recaudacion/informacion-contribuyente/subastas.html', EN_BOE, { boe: true, es: /diputacion.*jaen/ }],
+  ['OPAEF, Diputación de Sevilla', 'https://www.opaef.es/', EN_BOE, { boe: true, es: /opaef|diputacion.*sevilla/ }],
+  ['Organismo de Recaudación de Badajoz', 'https://oar.dip-badajoz.es/subastas', 'Su web no responde a programas.', { boe: true, es: /(?:recaudacion|diputacion).*badajoz/ }],
+  ['REGTSA, Diputación de Salamanca', 'https://www.regtsa.es/', SIN_LISTA, { boe: true, es: /regtsa|diputacion.*salamanca/ }],
+  ['Agència Tributària de les Illes Balears', 'https://sede.atib.es/cva/tramites/contenido/Subastas', 'La página solo carga en un navegador: un programa la recibe vacía.', { boe: true, es: /tributaria.*(?:illes|islas) balear/ }],
   ['Agència Tributària Valenciana', 'https://atv.gva.es/', CON_IA, { es: /tributaria valenciana/ }],
-  ['Agencia Tributaria Canaria', 'https://www3.gobiernodecanarias.org/tributos/atc/', SIN_LISTA, { es: /tributaria canaria/ }],
+  ['Agencia Tributaria Canaria', 'https://www3.gobiernodecanarias.org/tributos/atc/', SIN_LISTA, { boe: true, es: /tributaria canaria/ }],
   ['Junta de Extremadura', 'https://www.juntaex.es/w/5113', 'Explica el trámite, pero no da la lista de lo que vende.', { es: /junta de extremadura/ }],
   ['Junta de Castilla-La Mancha', 'https://www.castillalamancha.es/print/69606', CORTA, { es: /junta de comunidades de castilla/ }],
   ['Adif, inmuebles ferroviarios', 'https://www.adif.es/', BLOQUEA, { es: /\badif\b|administrador de infraestructuras ferroviarias/ }],
@@ -73,7 +73,7 @@ const SIN_ACCESO = [
     ['Valladolid', 'https://bop.sede.diputaciondevalladolid.es/', NO_ENTRA, { provs: ['47'] }],
     ['Salamanca', 'https://sede.diputaciondesalamanca.gob.es/BOP/', NO_ENTRA, { provs: ['37'] }],
     ['Pontevedra', 'https://boppo.depo.gal/', NO_ENTRA, { provs: ['36'] }],
-    ['Navarra', 'https://bon.navarra.es/', NO_ENTRA, { provs: ['31'] }],
+    ['Navarra', 'https://bon.navarra.es/', NO_ENTRA, { provs: ['31'], boe: true }],
     ['Badajoz', 'https://www.dip-badajoz.es/bop/', NO_DEJA, { provs: ['06'] }], ['Girona', 'https://ssl4.ddgi.cat/bopV1/', NO_DEJA, { por: 'cido', entero: true }], ['Lleida', 'https://bop.diputaciolleida.cat/', NO_DEJA, { por: 'cido', entero: true }], ['Tarragona', 'https://www.dipta.cat/ebop/', NO_DEJA, { por: 'cido', entero: true }],
     ['Málaga', 'https://www.bopmalaga.es/', NO_DEJA, { provs: ['29'] }], ['Toledo', 'https://bop.diputoledo.es/', NO_DEJA, { provs: ['45'] }], ['Segovia', 'https://www.dipsegovia.es/bop', NO_DEJA, { provs: ['40'] }], ['Las Palmas', 'https://www.boplaspalmas.net/', NO_DEJA, { provs: ['35'] }],
     ['Illes Balears', 'https://www.caib.es/eboibfront/es/', NO_DEJA, { provs: ['07'] }],
@@ -81,7 +81,7 @@ const SIN_ACCESO = [
     ['Jaén', 'https://bop.dipujaen.es/', NO_ENTRA, { provs: ['23'] }], ['La Rioja', 'https://web.larioja.org/bor-portada', NO_ENTRA, { provs: ['26'] }], ['Cuenca', 'https://www.dipucuenca.es/boletin', NO_ENTRA, { provs: ['16'] }], ['Burgos', 'https://bopbur.diputaciondeburgos.es/', CORTA, { provs: ['09'] }], ['Albacete', 'https://bop.dipualba.es/', NO_DEJA, { provs: ['02'] }],
     ['Extremadura', 'https://doe.juntaex.es/', CON_IA, { provs: ['06', '10'] }], ['Castilla-La Mancha', 'https://docm.jccm.es/', NO_DEJA, { provs: ['02', '13', '16', '19', '45'] }], ['la Generalitat Valenciana', 'https://dogv.gva.es/es/alertas-del-diari-oficial', NO_DEJA + ' Ofrece avisos por correo si te apuntas en su web.', { provs: ['03', '12', '46'] }],
     ['Gipuzkoa', 'https://egoitza.gipuzkoa.eus/', CON_IA, { provs: ['20'] }],
-    ['Palencia', 'https://www.diputaciondepalencia.es/servicios/boletin-oficial-provincia', 'Solo publica el boletín en PDF y prohíbe que lo lea un programa.', { provs: ['34'] }],
+    ['Palencia', 'https://www.diputaciondepalencia.es/servicios/boletin-oficial-provincia', 'Solo publica el boletín en PDF y prohíbe que lo lea un programa.', { provs: ['34'], boe: true }],
   ].map(([n, ...resto]) => [`Boletín de ${n}`, ...resto]),
 ];
 const CORAZON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.500S3.500 15.400 3.500 9.300A4.700 4.700 0 0 1 12 6.600a4.700 4.700 0 0 1 8.500 2.700c0 6.100-8.500 11.200-8.500 11.200z"/></svg>';
